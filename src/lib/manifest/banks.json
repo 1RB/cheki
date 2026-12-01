@@ -811,21 +811,21 @@
       "registry": "confirmed"
     },
     "type": "bank",
-    "status": "in-development",
+    "status": "live",
     "parser": "zemen",
     "responseType": "pdf",
     "requiresAccount": false,
-    "endpoint": "https://share.zemenbank.com/rt/{ref}/pdf",
-    "endpointFormat": "https://share.zemenbank.com/rt/{REFERENCE}/pdf",
+    "endpoint": "https://share.zemenbank.com/ft/{ref}/pdf",
+    "endpointFormat": "https://share.zemenbank.com/ft/{SHARE_TOKEN}/pdf",
     "color": "#1B75BB",
     "initials": "ZB",
-    "notes": "Unknown refs return HTTP 404 JSON {\"messages\":\"Transaction not found.\"} (checked 2026-10-10). Another verifier's docs describe the share token as 24 characters (an 8-character prefix plus the 16-character reference); another open-source app builds the URL from the bare reference. Neither is proven yet, so paste the full share link.",
-    "description": "Zemen Bank is an Ethiopian commercial bank. Zemen receipts are published as PDF documents accessible via a public URL containing the transaction reference.",
-    "referenceFormat": "Full Zemen share link (share.zemenbank.com/rt/{token}/pdf) is preferred. The token may be 24 characters (8-character prefix plus the 16-character reference); a bare reference is unconfirmed.",
-    "referenceExample": "ZM12345678",
+    "notes": "Token = last 8 digits of the payer account + the 16-character reference (confirmed on a real receipt, 2026-12-01). The bare reference, the /rt/ path, a wrong prefix and the full 10-digit account all return HTTP 404 JSON {\"messages\":\"Transaction not found.\"}. The receipt QR encodes the same share link.",
+    "description": "Zemen Bank is an Ethiopian commercial bank. Zemen receipts are bilingual VAT invoice PDFs at a public share link built from the payer account and the transaction reference.",
+    "referenceFormat": "16 letters and digits printed as Reference No (e.g. 108IBET250000001), plus the last 8 digits of the payer account. Or paste the share link, or scan the receipt QR, which carry both.",
+    "referenceExample": "108IBET250000001",
     "howToVerify": [
-      "Get the transaction reference from the customer's Zemen receipt",
-      "cheki fetches the receipt PDF from Zemen's public endpoint",
+      "Paste the Zemen share link, scan the receipt QR, or enter the Reference No and the last 8 digits of the payer's account",
+      "cheki fetches the receipt PDF from Zemen's public share endpoint",
       "Payment data is extracted from the PDF and returned as structured JSON"
     ],
     "useCases": [
@@ -835,13 +835,13 @@
     ],
     "faq": [
       {
-        "q": "When will Zemen verification be available?",
-        "a": "Zemen verification is in development. The public endpoint is known and the parser is being built. Follow the GitHub repository for updates."
+        "q": "Can I check a Zemen receipt with just the reference number?",
+        "a": "No. Zemen's share link needs the last 8 digits of the payer's account in front of the reference. Paste the share link or scan the receipt QR, which carry both, or enter the reference with the payer account's last 8 digits."
       }
     ],
     "seo": {
       "title": "Zemen Bank Receipt Check Online: Free Verifier",
-      "description": "Verify a Zemen Bank transfer receipt instantly. Paste the reference to confirm amount, sender and date against Zemen's own record. Free, no signup.",
+      "description": "Verify a Zemen Bank transfer receipt instantly. Paste the share link or scan the QR to confirm amount, sender and date against Zemen's own record. Free, no signup.",
       "keywords": [
         "zemen receipt check",
         "Zemen Bank receipt verification",
@@ -854,23 +854,72 @@
       {
         "id": "zemen-share-pdf",
         "status": "current",
-        "label": "Share link",
+        "label": "Share link or receipt QR",
         "parser": "zemen",
-        "endpoint": "https://share.zemenbank.com/rt/{ref}/pdf",
-        "link": "https://share.zemenbank.com/rt/{ref}/pdf",
+        "endpoint": "https://share.zemenbank.com/ft/{ref}/pdf",
+        "link": "https://share.zemenbank.com/ft/{ref}/pdf",
         "linkHosts": [
           "share.zemenbank.com"
         ],
         "inputs": [
           {
             "name": "link",
-            "label": "Share link"
+            "label": "Share link or receipt QR",
+            "example": "https://share.zemenbank.com/ft/12345678108IBET250000001/pdf"
           }
         ],
+        "refPattern": {
+          "source": "^[0-9]{8}[A-Za-z0-9]{16}$",
+          "flags": ""
+        },
         "responseType": "pdf",
         "receiptPage": "pdf",
-        "confidence": "inferred",
-        "evidence": "Unknown token answers HTTP 404 JSON (cheki, 2026-10-10). Another verifier describes a 24-character token and a PDF; not confirmed with a real receipt."
+        "since": "2025-10",
+        "confidence": "verified",
+        "evidence": "A real Zemen internet-banking receipt (Oct 2025) answered HTTP 200 PDF at /ft/{8-digit payer account suffix}{16-char reference}/pdf; the bare reference, /rt/, a wrong prefix and the full account answered 404 JSON (cheki, 2026-12-01).",
+        "notes": "The 24-character share token: the payer account's last 8 digits followed by the 16-character reference. The receipt QR encodes the same link."
+      },
+      {
+        "id": "zemen-reference-account",
+        "status": "current",
+        "label": "Reference No + last 8 digits of the payer account",
+        "parser": "zemen",
+        "endpoint": "https://share.zemenbank.com/ft/{account}{ref}/pdf",
+        "link": "https://share.zemenbank.com/ft/{account}{ref}/pdf",
+        "linkHosts": [
+          "share.zemenbank.com"
+        ],
+        "inputs": [
+          {
+            "name": "reference",
+            "label": "Reference No",
+            "example": "108IBET250000001"
+          },
+          {
+            "name": "account",
+            "label": "Payer account (last 8 digits)",
+            "digits": 8
+          }
+        ],
+        "refPattern": {
+          "source": "^[A-Za-z0-9]{16}$",
+          "flags": ""
+        },
+        "responseType": "pdf",
+        "receiptPage": "pdf",
+        "since": "2025-10",
+        "confidence": "verified",
+        "evidence": "A real Zemen internet-banking receipt (Oct 2025) answered HTTP 200 PDF at /ft/{8-digit payer account suffix}{16-char reference}/pdf; the bare reference, /rt/, a wrong prefix and the full account answered 404 JSON (cheki, 2026-12-01).",
+        "notes": "The 8-digit prefix ends with the 4 digits the receipt shows for the payer account (103****XXXX), so it is the payer's account, not the recipient's.",
+        "missingHint": "Zemen needs the last 8 digits of the payer's account as well as the reference. Paste the share link or scan the receipt QR instead."
+      }
+    ],
+    "endpointHistory": [
+      {
+        "date": "2026-12-01",
+        "formatId": "zemen-share-pdf",
+        "change": "Path is /ft/, not /rt/; token is the payer account's last 8 digits + the 16-character reference. Parser rebuilt on a real receipt; status live.",
+        "source": "cheki probe"
       }
     ]
   },

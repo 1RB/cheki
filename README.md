@@ -64,7 +64,7 @@ Confirmed results are cached in memory for 6 hours, so checking the same receipt
 
 ## Supported banks
 
-**12 live banks** (six in beta) and 19 in research. From cheki.et, 10 are checked directly with the bank; Telebirr and M-Pesa go through their official receipt pages until a local relay exists. The source of truth is [`src/lib/manifest/banks.json`](src/lib/manifest/banks.json); `GET /api/banks` returns it, including each bank's receipt formats, current first.
+**13 live banks** (six in beta) and 18 in research. From cheki.et, 11 are checked directly with the bank; Telebirr and M-Pesa go through their official receipt pages until a local relay exists. The source of truth is [`src/lib/manifest/banks.json`](src/lib/manifest/banks.json); `GET /api/banks` returns it, including each bank's receipt formats, current first.
 
 | Bank | `id` | What to send | Notes |
 |------|------|--------------|-------|
@@ -79,6 +79,7 @@ Confirmed results are cached in memory for 6 hours, so checking the same receipt
 | ZamZam Bank | `zamzam` | Receipt link (`receipt.zamzambank.com.et/receipt/…`) or its numeric id | Beta |
 | CBE Birr | `cbebirr` | Receipt number (TID, e.g. `DTS41AB2C90`) + the payer's phone number, or the receipt QR (it carries both) | Beta. An empty page back usually means the number and phone don't match |
 | Bunna Bank | `bunna` | Receipt link (`online.bunnabanksc.com/receipt/#/…`) or the receipt QR | Beta. The transaction number printed on the receipt does not work on its own |
+| Zemen Bank | `zemen` | Share link (`share.zemenbank.com/ft/…/pdf`) or the receipt QR, or the Reference No + last 8 digits of the payer's account | The reference alone does not work: Zemen's token is the payer account's last 8 digits followed by the reference |
 | Wegagen Bank | `wegagen` | Share link (`transinfo.wegagenbanksc.com.et:8183/?id=…`) or the 24-character share id after `?id=` | Beta. The 16-character Reference No printed on the receipt is not a lookup key on its own |
 
 References are not case-sensitive for CBE FT references, BOA, Telebirr, M-Pesa, Dashen and CBE Birr, whose receipts print them in capitals: `det0sample` is checked as `DET0SAMPLE`, and spaces or dashes typed inside are dropped. CBE Receipt IDs, Awash and eBirr links, Siinqee references and ZamZam ids are used exactly as given; Bunna tokens keep their case (only their URL encoding is normalised).
@@ -86,9 +87,9 @@ References are not case-sensitive for CBE FT references, BOA, Telebirr, M-Pesa, 
 Beta means the bank is live but not yet confirmed with enough real receipts. [cheki.et/endpoints](https://cheki.et/endpoints) shows every format with a dated changelog, and [cheki.et/status](https://cheki.et/status) shows the daily endpoint health check.
 
 <details>
-<summary>In research (19)</summary>
+<summary>In research (18)</summary>
 
-Zemen Bank has a parser and is waiting on a confirmed real receipt. The others need a receipt and an endpoint: Nib, Ahadu, KAAFI, Abay, Addis International, Amhara, Berhan, Enat, Global Bank Ethiopia, Lion International, Oromia International, Hibret, Hijra, Shabelle, Goh Betoch, Tsedey, Gadaa, Rammis.
+These need a receipt and an endpoint: Nib, Ahadu, KAAFI, Abay, Addis International, Amhara, Berhan, Enat, Global Bank Ethiopia, Lion International, Oromia International, Hibret, Hijra, Shabelle, Goh Betoch, Tsedey, Gadaa, Rammis.
 
 </details>
 

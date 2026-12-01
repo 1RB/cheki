@@ -1,20 +1,129 @@
 /**
  * Zemen Bank parser.
  *
- * Endpoint: https://share.zemenbank.com/rt/{ref}/pdf
- * Response: PDF with structured text
- * Requires: only the transaction reference number (no account needed)
+ * Endpoint: https://share.zemenbank.com/ft/{token}/pdf
+ *   token = last 8 digits of the PAYER's account + the 16-character reference
+ *   (e.g. 12345678 + 108IBET250000001). Confirmed on a real receipt on
+ *   2026-12-01: the 24-character token answers HTTP 200 with a PDF, while the
+ *   bare reference, the /rt/ path, a wrong prefix or the full account all
+ *   answer HTTP 404 JSON {"messages":"Transaction not found."}.
+ * Response: a bilingual (Amharic / English) VAT invoice PDF.
+ * Requires: the reference AND the payer account's last 8 digits, or the share
+ *   link / receipt QR (which carries both).
  */
 import { BaseParser } from "./base";
 import type { ParsedReceipt } from "../core/types";
+import { parseMoney } from "../core/money";
+
+/** Account digits Zemen puts in front of the reference in a share token. */
+export const ZEMEN_ACCOUNT_DIGITS = 8;
+
+/**
+ * English labels in the order the receipt prints them. Each English label is
+ * preceded by its Amharic twin ("የከፋይ ስም/ Payer name:"), so a value is the
+ * text from its label to the next label, minus that trailing Amharic label.
+ */
+const LABELS = [
+  "Invoice No.:",
+  "Payer name:",
+  "Payer account no.:",
+  "Payer TIN:",
+  "Recipient name:",
+  "Recipient account no.:",
+  "Payment order number:",
+  "Reference No:",
+  "Transaction status:",
+  "Settled Amount",
+  "Service Charge",
+  "VAT 15%",
+  "Total Amount Paid",
+  "Total amount in word:",
+  "Payment reason:",
+] as const;
+
+type Label = (typeof LABELS)[number];
+
+const MAX_TEXT = 20_000;
+const MAX_VALUE = 200;
+
+function isEthiopic(code: number): boolean {
+  return code >= 0x1200 && code <= 0x139f;
+}
+
+/**
+ * The value printed after a label: every value on this receipt is Latin text,
+ * and the next field starts with its Amharic label, so a value ends at the
+ * first Ethiopic character. Linear, no regex.
+ */
+function valueBeforeEthiopic(raw: string): string {
+  let end = 0;
+  while (end < raw.length && !isEthiopic(raw.charCodeAt(end))) end++;
+  return raw.slice(0, end).trim();
+}
+
+/** Each label's value, found in one forward pass. */
+function zemenFields(text: string): Partial<Record<Label, string>> {
+  const out: Partial<Record<Label, string>> = {};
+  const hits: { label: Label; start: number; end: number }[] = [];
+  let from = 0;
+  for (const label of LABELS) {
+    const idx = text.indexOf(label, from);
+    if (idx === -1) continue;
+    hits.push({ label, start: idx, end: idx + label.length });
+    from = idx + label.length;
+  }
+  for (let i = 0; i < hits.length; i++) {
+    const next = i + 1 < hits.length ? hits[i + 1].start : text.length;
+    const raw = text.slice(hits[i].end, Math.min(next, hits[i].end + MAX_VALUE * 4));
+    const value = valueBeforeEthiopic(raw).slice(0, MAX_VALUE).trim();
+    if (value) out[hits[i].label] = value;
+  }
+  return out;
+}
+
+/** "ETB 20,000.00" → 20000. Takes the amount after "ETB" so a row number ("1 Internet Banking") is skipped. */
+function etbAmount(value: string | undefined): number | undefined {
+  if (!value) return undefined;
+  const at = value.indexOf("ETB");
+  return parseMoney(at === -1 ? value : value.slice(at + 3));
+}
+
+/** The receipt date sits after "Date" and an Ethiopic or ASCII colon: "ቀን/Date፡ 20-Oct-2025". */
+function zemenDate(text: string): string | undefined {
+  const m = text.slice(0, 2000).match(/Date\s{0,3}[:\u1361]\s{0,3}(\d{1,2}-[A-Za-z]{3}-\d{4})/);
+  return m ? m[1] : undefined;
+}
+
+/** "1****6626 COMMERCIAL BANK OF ETHIOPIA" → account + bank. */
+function splitAccountAndBank(value: string | undefined): { account?: string; bank?: string } {
+  if (!value) return {};
+  const m = value.match(/^([0-9*Xx]{4,30})\s{0,5}(.{0,120})$/);
+  if (!m) return { account: value };
+  return { account: m[1], bank: m[2].trim() || undefined };
+}
 
 export class ZemenParser extends BaseParser {
   readonly bankId = "zemen";
   readonly bankName = "Zemen Bank";
   readonly responseType = "pdf" as const;
+  /**
+   * Zemen is looked up by its share token ({payer account last 8}{reference}),
+   * the same way CBE's legacy link is; the receipt prints only the 16-character
+   * reference, so a pasted token never equals it.
+   */
+  readonly referenceIsOpaqueToken = true;
 
-  buildUrl(ref: string): string {
-    return `https://share.zemenbank.com/rt/${encodeURIComponent(ref)}/pdf`;
+  /**
+   * `ref` is the 16-character reference and `account` the payer account (its
+   * last 8 digits are used). A full 24-character token passed as `ref` with
+   * no account is accepted too, so a pasted share link still works.
+   */
+  buildUrl(ref: string, account?: string): string {
+    // A full share token already carries the account digits.
+    const isToken = ref.length === ZEMEN_ACCOUNT_DIGITS + 16 && /^\d{8}/.test(ref);
+    const suffix = isToken ? "" : (account || "").replace(/\D/g, "").slice(-ZEMEN_ACCOUNT_DIGITS);
+    const token = suffix ? `${suffix}${ref}` : ref;
+    return `https://share.zemenbank.com/ft/${encodeURIComponent(token)}/pdf`;
   }
 
   parse(data: string | Buffer, _contentType: string): ParsedReceipt {
@@ -22,75 +131,40 @@ export class ZemenParser extends BaseParser {
     if (!buf.toString("ascii", 0, 4).includes("%PDF")) {
       return { verified: false };
     }
-    // PDF parsing is async; verifier calls extractPdfText + parseZemenPdfText separately.
+    // PDF parsing is async; the verifier calls extractPdfText + parsePdfText.
     return { verified: false };
   }
 
-  static parsePdfText(text: string): ParsedReceipt {
-    if (!text || (!text.includes("Zemen") && !text.includes("ETTB"))) {
-      return { verified: false };
-    }
+  static parsePdfText(input: string): ParsedReceipt {
+    if (!input || typeof input !== "string") return { verified: false };
+    const text = input.slice(0, MAX_TEXT);
+    if (!text.includes("Zemen Bank")) return { verified: false };
 
-    // Zemen PDF labels - we extract values by finding each label and slicing to the next
-    const labels = [
-      "Transaction Reference:",
-      "Transaction Date:",
-      "Transaction Amount:",
-      "Service Charge",
-      "VAT",
-      "Total Amount",
-      "Sender Name:",
-      "Sender Account:",
-      "Receiver Name:",
-      "Receiver Account:",
-      "Receiver Bank:",
-      "Narrative:",
-      "Payment Reason:",
-      "Status:",
-      "Currency:",
-    ];
-
-    const values: Record<string, string> = {};
-    for (let i = 0; i < labels.length; i++) {
-      const label = labels[i];
-      const startIdx = text.indexOf(label);
-      if (startIdx === -1) continue;
-      const valueStart = startIdx + label.length;
-      let valueEnd = text.length;
-      for (let j = i + 1; j < labels.length; j++) {
-        const nextIdx = text.indexOf(labels[j], valueStart);
-        if (nextIdx !== -1) {
-          valueEnd = nextIdx;
-          break;
-        }
-      }
-      values[label] = text.slice(valueStart, valueEnd).trim();
-    }
-
-    // Parse amount - Zemen amounts may be prefixed with ETB or just numeric
-    let amount: number | undefined;
-    const amountRaw = values["Transaction Amount:"] || values["Total Amount"];
-    if (amountRaw) {
-      const m = amountRaw.match(/(?:ETB\s*)?([0-9,]+\.\d{2})/);
-      if (m) amount = parseFloat(m[1].replace(/,/g, ""));
-    }
+    const v = zemenFields(text);
+    const recipient = splitAccountAndBank(v["Recipient account no.:"]);
+    const amount = etbAmount(v["Settled Amount"]);
+    const serviceFee = etbAmount(v["Service Charge"]);
+    const vat = etbAmount(v["VAT 15%"]);
+    const totalPaid = etbAmount(v["Total Amount Paid"]);
+    const reference = v["Reference No:"]?.split(/\s/)[0];
 
     return {
-      verified: !!(
-        (values["Sender Name:"] || values["Receiver Name:"]) &&
-        amount &&
-        (values["Transaction Reference:"] || text.includes("ETTB"))
-      ),
-      senderName: values["Sender Name:"],
-      senderAccount: values["Sender Account:"],
-      receiverName: values["Receiver Name:"],
-      receiverAccount: values["Receiver Account:"],
+      verified: !!((v["Payer name:"] || v["Recipient name:"]) && amount && amount > 0 && reference),
+      senderName: v["Payer name:"],
+      senderAccount: v["Payer account no.:"],
+      receiverName: v["Recipient name:"],
+      receiverAccount: recipient.account,
       amount,
-      currency: values["Currency:"] || "ETB",
-      date: values["Transaction Date:"],
-      reference: values["Transaction Reference:"],
-      reason: values["Narrative:"] || values["Payment Reason:"],
-      transactionStatus: values["Status:"],
+      currency: "ETB",
+      date: zemenDate(text),
+      reference,
+      reason: v["Payment reason:"],
+      transactionStatus: v["Transaction status:"],
+      invoiceNumber: v["Invoice No.:"],
+      serviceFee,
+      serviceFeeVat: vat,
+      totalPaid,
+      amountInWords: v["Total amount in word:"],
     };
   }
 

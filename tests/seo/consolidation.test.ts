@@ -72,7 +72,7 @@ describe("redirect table", () => {
     const redirects = await nextConfig.redirects!();
     const cbe = redirects.find((r) => r.source === "/verify/verify-cbe-receipt-online");
     expect(cbe?.destination).toBe("/banks/cbe");
-    expect(redirects.find((r) => r.source === "/verify/check-zemen-payment-online")?.destination).toBe("/banks");
+    expect(redirects.find((r) => r.source === "/verify/check-zemen-payment-online")?.destination).toBe("/banks/zemen");
   });
 });
 

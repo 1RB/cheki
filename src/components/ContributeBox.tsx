@@ -24,7 +24,7 @@ interface Props {
   requiresAccount?: boolean;
   requiresPhone?: boolean;
   accountLabel?: string;
-  /** Ask for the full share link first (e.g. Zemen, where the bare reference format is unconfirmed). */
+  /** Ask for the full share link first (e.g. eBirr tenants, where the link carries a token the receipt does not print). */
   preferLink?: boolean;
   linkExample?: string;
   /** "link" when the bank's receipt URL template is known, otherwise lead with a screenshot. */

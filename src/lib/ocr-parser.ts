@@ -148,7 +148,8 @@ const OCR_PATTERNS: { bank: string; pattern: RegExp; confidence: OcrParseConfide
   // Dashen: observed PDF format (B22WDTI000000001) and app format (OBTI00000000000000000001).
   { bank: "dashen", pattern: /\b[A-Z][A-Z0-9]{2,6}\d{9,}\b/i, confidence: "high" },
   // Zemen.
-  { bank: "zemen", pattern: /\bZM[A-Z0-9]{6,}\b/i, confidence: "medium" },
+  // Reference No, e.g. 108IBET250000001 (3 digits, channel letters, 9 digits; seen 2026-12-01).
+  { bank: "zemen", pattern: /\b\d{3}[A-Z]{3,5}\d{9}\b/, confidence: "medium" },
   // CBE Birr.
   { bank: "cbebirr", pattern: /\bCB[A-Z0-9]{6,}\b/i, confidence: "medium" },
   // eBirr tenants.
