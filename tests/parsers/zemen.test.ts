@@ -36,6 +36,14 @@ const zemenText = (o: { status?: string; amount?: string } = {}) =>
   "የክፍያ ምክንያት/ Payment reason: ETHIOPAY TRANSFER";
 
 describe("ZemenParser.parsePdfText", () => {
+  it("accepts a receipt only when its Reference No matches the lookup token's last 16 characters", () => {
+    expect(ZemenParser.parsePdfText(zemenText(), `12345678${REF}`).verified).toBe(true);
+    expect(ZemenParser.parsePdfText(zemenText(), REF).verified).toBe(true);
+    expect(ZemenParser.parsePdfText(zemenText(), REF.toLowerCase()).verified).toBe(true);
+    expect(ZemenParser.parsePdfText(zemenText(), "12345678108IBET259999999").verified).toBe(false);
+    expect(ZemenParser.parsePdfText(zemenText(), "108IBET259999999").verified).toBe(false);
+  });
+
   it("reads the bilingual VAT invoice", () => {
     const r = ZemenParser.parsePdfText(zemenText());
     expect(r).toMatchObject({

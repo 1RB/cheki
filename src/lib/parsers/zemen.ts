@@ -135,7 +135,23 @@ export class ZemenParser extends BaseParser {
     return { verified: false };
   }
 
-  static parsePdfText(input: string): ParsedReceipt {
+  /**
+   * The 16-character reference a lookup asked for: the last 16 characters of
+   * a 24-character share token, or the reference itself. Case and spaces are
+   * ignored, as Zemen prints references in upper case.
+   */
+  static expectedReference(lookup: string): string {
+    const clean = lookup.replace(/\s/g, "").toUpperCase();
+    return clean.length > 16 ? clean.slice(-16) : clean;
+  }
+
+  /**
+   * `lookup` is the token or reference the receipt was fetched with. When it
+   * is given, the receipt is accepted only if its Reference No equals the
+   * lookup's last 16 characters, since the gate's own reference check is
+   * skipped for this opaque-token bank. Uploaded PDFs have no lookup.
+   */
+  static parsePdfText(input: string, lookup?: string): ParsedReceipt {
     if (!input || typeof input !== "string") return { verified: false };
     const text = input.slice(0, MAX_TEXT);
     if (!text.includes("Zemen Bank")) return { verified: false };
@@ -148,8 +164,11 @@ export class ZemenParser extends BaseParser {
     const totalPaid = etbAmount(v["Total Amount Paid"]);
     const reference = v["Reference No:"]?.split(/\s/)[0];
 
+    const matchesLookup =
+      lookup === undefined || (!!reference && reference.toUpperCase() === ZemenParser.expectedReference(lookup));
+
     return {
-      verified: !!((v["Payer name:"] || v["Recipient name:"]) && amount && amount > 0 && reference),
+      verified: !!((v["Payer name:"] || v["Recipient name:"]) && amount && amount > 0 && reference && matchesLookup),
       senderName: v["Payer name:"],
       senderAccount: v["Payer account no.:"],
       receiverName: v["Recipient name:"],

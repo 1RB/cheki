@@ -421,11 +421,13 @@ export class Verifier {
     // still text-extracted here. Either way the result goes through the gate.
     const pdfParsers: Record<
       string,
-      { extract: (b: Buffer) => Promise<string>; parse: (t: string) => ParsedReceipt; hint: string; htmlOk?: boolean }
+      { extract: (b: Buffer) => Promise<string>; parse: (t: string, requested: string) => ParsedReceipt; hint: string; htmlOk?: boolean }
     > = {
       cbe: { extract: CBEParser.extractPdfText, parse: CBEParser.parsePdfText, hint: "The reference or account may be incorrect." },
       dashen: { extract: DashenParser.extractPdfText, parse: DashenParser.parsePdfText, hint: "Check the FT Ref.", htmlOk: true },
-      zemen: { extract: ZemenParser.extractPdfText, parse: ZemenParser.parsePdfText, hint: "Check the reference number." },
+      // Zemen's gate check is skipped (opaque token), so the parser itself
+      // requires the receipt's Reference No to match the token's tail.
+      zemen: { extract: ZemenParser.extractPdfText, parse: (t, requested) => ZemenParser.parsePdfText(t, requested), hint: "Check the reference number." },
     };
     const pdf = Object.hasOwn(pdfParsers, id) ? pdfParsers[id] : undefined;
 
@@ -433,7 +435,7 @@ export class Verifier {
       const buf = Buffer.isBuffer(data) ? data : Buffer.from(data);
       const isPdf = buf.toString("ascii", 0, 4).includes("%PDF");
       if (isPdf) {
-        const parsed = pdf.parse(await pdf.extract(buf));
+        const parsed = pdf.parse(await pdf.extract(buf), requestedReference);
         if (!parsed.verified) {
           return err({
             kind: "EXTRACTION_ERROR",
