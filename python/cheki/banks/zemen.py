@@ -2,6 +2,7 @@ from io import BytesIO
 
 import pdfplumber
 import requests
+from urllib.parse import quote
 
 from cheki.banks.base import BankVerifier
 from cheki.errors import ReceiptNotFoundError, UpstreamError
@@ -12,14 +13,23 @@ class ZemenVerifier(BankVerifier):
     """Zemen Bank receipt verifier.
 
     Zemen serves a public PDF receipt at:
-        https://share.zemenbank.com/rt/<REFERENCE>/pdf
+        https://share.zemenbank.com/ft/<TOKEN>/pdf
+
+    TOKEN is the last 8 digits of the payer's account followed by the
+    16-character reference (confirmed on a real receipt, 2026-12-01). Pass the
+    24-character token from a share link or QR as ``reference``, or the
+    reference with ``account_number`` (the payer's account). The reference
+    alone is not found.
     """
 
     BANK_CODE = "zemen"
     BANK_NAME = "Zemen Bank"
 
     def verify(self, reference: str, **kwargs: object) -> VerificationResult:
-        url = f"https://share.zemenbank.com/rt/{reference}/pdf"
+        account = "".join(ch for ch in str(kwargs.get("account_number", "") or "") if ch.isdigit())[-8:]
+        is_token = len(reference) == 24 and reference[:8].isdigit()
+        token = reference if is_token or not account else f"{account}{reference}"
+        url = f"https://share.zemenbank.com/ft/{quote(token, safe='')}/pdf"
         try:
             resp = self._get(url)
         except requests.RequestException as exc:

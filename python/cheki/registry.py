@@ -67,7 +67,7 @@ _FAILURE_STATUS = re.compile(
 # 16-character reference, a prefix of it (no direct verifier here either).
 # "siinqee-ebirr" is Siinqee's legacy eBirr route. Siinqee's current format is looked up by the
 # transaction reference itself, so "siinqee" is not exempt (no direct verifier for it either).
-_REFERENCE_IS_OPAQUE_TOKEN = frozenset({"awash", "ebirr", "siinqee-ebirr", "cbe-new", "zamzam", "bunna", "wegagen"})
+_REFERENCE_IS_OPAQUE_TOKEN = frozenset({"awash", "ebirr", "siinqee-ebirr", "cbe-new", "zamzam", "bunna", "wegagen", "zemen"})
 
 _DEPRECATION = (
     "cheki.verify() (direct verification) is deprecated and will be removed in the next major "

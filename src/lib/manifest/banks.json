@@ -812,6 +812,8 @@
     },
     "type": "bank",
     "status": "live",
+    "beta": true,
+    "betaNote": "Beta: Zemen's share-link format and parser are confirmed on one real receipt (internet banking, Oct 2025). Receipts from other Zemen channels (mobile app, branch) have not been seen yet, so treat a result as provisional until more confirm the parser.",
     "parser": "zemen",
     "responseType": "pdf",
     "requiresAccount": false,
