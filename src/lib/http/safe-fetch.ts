@@ -102,10 +102,48 @@ export function withoutCredentials(headers: Record<string, string>): Record<stri
   return out;
 }
 
+/**
+ * TLS certificate failures Node reports (on `error.cause.code`). cheki never
+ * skips certificate checks; these only pick a clearer fixed message. Seen on
+ * 2026-12-02: Hijra's and Rammis' receipt hosts served expired certificates.
+ */
+const CERT_EXPIRED_CODES = new Set(["CERT_HAS_EXPIRED"]);
+const CERT_INVALID_CODES = new Set([
+  "CERT_NOT_YET_VALID",
+  "DEPTH_ZERO_SELF_SIGNED_CERT",
+  "SELF_SIGNED_CERT_IN_CHAIN",
+  "UNABLE_TO_GET_ISSUER_CERT",
+  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+  "ERR_TLS_CERT_ALTNAME_INVALID",
+]);
+
+export const CERT_EXPIRED_MESSAGE =
+  "The bank's security certificate has expired, so cheki will not connect to it. This is on the bank's side; try again once the bank renews it.";
+export const CERT_INVALID_MESSAGE =
+  "The bank's security certificate could not be verified, so cheki will not connect to it.";
+
+/** The TLS error code on a fetch failure (undici puts it on `cause`), if any. */
+function tlsCode(e: unknown): string | undefined {
+  const cause = e instanceof Error ? (e as Error & { cause?: unknown }).cause : undefined;
+  for (const x of [cause, e]) {
+    const code = x && typeof x === "object" ? (x as { code?: unknown }).code : undefined;
+    if (typeof code === "string" && (CERT_EXPIRED_CODES.has(code) || CERT_INVALID_CODES.has(code))) return code;
+  }
+  return undefined;
+}
+
+/** True when the fetch failed on the bank's TLS certificate (a retry will not help). */
+export function isCertificateError(e: unknown): boolean {
+  return tlsCode(e) !== undefined;
+}
+
 /** Fixed, non-leaky description of a fetch failure. */
 export function describeFetchError(e: unknown): string {
   if (e instanceof HostNotAllowedError) return e.message;
   if (e instanceof ResponseTooLargeError) return e.message;
+  const tls = tlsCode(e);
+  if (tls) return CERT_EXPIRED_CODES.has(tls) ? CERT_EXPIRED_MESSAGE : CERT_INVALID_MESSAGE;
   if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError" || /timeout/i.test(e.message))) {
     return "The bank did not answer in time.";
   }

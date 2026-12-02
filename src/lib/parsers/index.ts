@@ -19,6 +19,10 @@ import { AwashParser } from "./awash";
 import { ZamZamParser } from "./zamzam";
 import { BunnaParser } from "./bunna";
 import { WegagenParser } from "./wegagen";
+import { HijraParser } from "./hijra";
+import { RammisParser } from "./rammis";
+import { AbayParser } from "./abay";
+import { KaafiParser } from "./kaafi";
 
 // Register all parsers
 registerParser(new CBEParser());
@@ -36,6 +40,10 @@ registerParser(new AwashParser());
 registerParser(new ZamZamParser());
 registerParser(new BunnaParser());
 registerParser(new WegagenParser());
+registerParser(new HijraParser());
+registerParser(new RammisParser());
+registerParser(new AbayParser());
+registerParser(new KaafiParser());
 
 // Re-export for convenience
 export { CBEParser, CBENewParser } from "./cbe";
@@ -51,6 +59,10 @@ export { AwashParser } from "./awash";
 export { ZamZamParser } from "./zamzam";
 export { BunnaParser } from "./bunna";
 export { WegagenParser } from "./wegagen";
+export { HijraParser } from "./hijra";
+export { RammisParser } from "./rammis";
+export { AbayParser } from "./abay";
+export { KaafiParser } from "./kaafi";
 export { BaseParser } from "./base";
 export {
   registerParser,

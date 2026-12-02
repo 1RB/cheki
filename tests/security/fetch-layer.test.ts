@@ -161,3 +161,19 @@ describe("TLS verification", () => {
     }
   });
 });
+
+describe("describeFetchError: TLS certificate failures", () => {
+  const tls = (code: string) => Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error(code), { code }) });
+
+  it("names an expired or unverifiable bank certificate with a fixed message, never the raw error", async () => {
+    const { describeFetchError, isCertificateError, CERT_EXPIRED_MESSAGE, CERT_INVALID_MESSAGE } = await import("@/lib/http/safe-fetch");
+    expect(describeFetchError(tls("CERT_HAS_EXPIRED"))).toBe(CERT_EXPIRED_MESSAGE);
+    expect(describeFetchError(tls("UNABLE_TO_VERIFY_LEAF_SIGNATURE"))).toBe(CERT_INVALID_MESSAGE);
+    expect(describeFetchError(tls("ERR_TLS_CERT_ALTNAME_INVALID"))).toBe(CERT_INVALID_MESSAGE);
+    expect(isCertificateError(tls("CERT_HAS_EXPIRED"))).toBe(true);
+    // Anything else stays the generic, non-leaky message.
+    expect(describeFetchError(tls("ECONNREFUSED"))).toBe("Could not connect to the bank.");
+    expect(isCertificateError(tls("ECONNREFUSED"))).toBe(false);
+    expect(describeFetchError(new Error("x"))).toBe("Could not connect to the bank.");
+  });
+});

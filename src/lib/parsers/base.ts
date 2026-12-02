@@ -24,6 +24,7 @@ import { assertAllowedUrl } from "../security/hosts";
 import {
   safeFetch,
   describeFetchError,
+  isCertificateError,
   MAX_PDF_BYTES,
   MAX_TEXT_BYTES,
   ResponseTooLargeError,
@@ -215,8 +216,11 @@ export abstract class BaseParser {
       message: describeFetchError(e),
       ...(fallbackUrl ? { fallbackUrl } : {}),
     };
-    // An oversized body or a blocked host will not change on a retry.
-    const retryable = !(e instanceof ResponseTooLargeError) && !(e instanceof Error && e.name === "HostNotAllowedError");
+    // An oversized body, a blocked host or a bad bank certificate will not change on a retry.
+    const retryable =
+      !(e instanceof ResponseTooLargeError) &&
+      !(e instanceof Error && e.name === "HostNotAllowedError") &&
+      !isCertificateError(e);
     return { result: err(error), retryable };
   }
 

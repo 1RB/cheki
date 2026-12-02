@@ -25,12 +25,15 @@ const BANK_TEXT_CLUES: { code: string; keywords: string[] }[] = [
   { code: "telebirr", keywords: ["TELEBIRR", "ETHIO TELECOM", "ETHIOTELECOM", "transactioninfo.ethiotelecom", "የቴሌብር", "telebirr Transaction information"] },
   { code: "dashen", keywords: ["DASHEN", "DASHEN SUPERAPP", "DASHEN BANK", "MONEY SUCCESSFULLY SENT", "BACK TO HOME"] },
   { code: "boa", keywords: ["BANK OF ABYSSINIA", "ABYSSINIA"] },
+  // Abay's receipt header; its Reference No alone is not a lookup key (the share link is).
+  { code: "abay", keywords: ["ABAY BANK"] },
   { code: "zemen", keywords: ["ZEMEN BANK", "ZEMEN"] },
   { code: "cbe", keywords: ["COMMERCIAL BANK OF ETHIOPIA", "CBE", "ኮሜርሻል ባንክ ኦፍ ኢትዮጵያ", "CBE BIRR", "CBEBIRR"] },
   { code: "mpesa", keywords: ["M-PESA", "MPESA", "SAFARICOM"] },
   { code: "siinqee", keywords: ["SIINQEE", "SINQEE", "SIINQEE BANK"] },
   { code: "ebirr", keywords: ["EBIRR", "NIB", "WEGAGEN", "AHADU", "KAAFI"] },
   { code: "hijra", keywords: ["HIJRA"] },
+  { code: "rammis", keywords: ["RAMMIS"] },
   { code: "goh", keywords: ["GOH"] },
 ];
 

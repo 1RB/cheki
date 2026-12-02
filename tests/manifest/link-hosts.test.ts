@@ -39,6 +39,9 @@ const SAMPLE: Record<string, string> = {
   "transinfo.wegagenbanksc.com.et:8183": "https://transinfo.wegagenbanksc.com.et:8183/?id=ABC123DEF456GHI789JKL012",
   "online.bunnabanksc.com": "https://online.bunnabanksc.com/receipt/#/SAMPLETOKEN01",
   "receipt.zamzambank.com.et": "https://receipt.zamzambank.com.et/receipt/9876543210",
+  "abaymobile.com.et": "https://abaymobile.com.et/info/000FTRM25000000100000000001",
+  "receipt.hijradigital.com": "https://receipt.hijradigital.com/pdf?refNo=1234567",
+  "invoice.rammisbank.et": "https://invoice.rammisbank.et/pdf?refNo=123456",
 };
 
 /**
@@ -47,7 +50,6 @@ const SAMPLE: Record<string, string> = {
  */
 const UNRECOGNISED = [
   "receipt.ahadubank.com",
-  "abaymobile.com.et",
   "receipt.amharabank.com.et",
   "transaction.amharabank.com.et",
   "transactioninfo.berhanonline.et",
@@ -68,7 +70,7 @@ for (const bank of getAllBanks()) {
 
 describe("linkHosts", () => {
   it("recognises a sample link to a bank that documents every host it claims", () => {
-    expect(Object.keys(SAMPLE).length).toBe(19);
+    expect(Object.keys(SAMPLE).length).toBe(22);
     for (const [host, url] of Object.entries(SAMPLE)) {
       const hit = detectBankFromUrl(url);
       expect(hit, `${host}: ${url}`).not.toBeNull();
@@ -77,7 +79,7 @@ describe("linkHosts", () => {
   });
 
   it("stays unrecognised on the reported-only hosts", () => {
-    expect(UNRECOGNISED.length).toBe(6);
+    expect(UNRECOGNISED.length).toBe(5);
     for (const host of UNRECOGNISED) {
       expect(detectBankFromUrl(`https://${host}/receipt/SAMPLE`), host).toBeNull();
     }

@@ -18,7 +18,8 @@
  *   - Siinqee Bank references (receipts.siinqeebank.com:871/generate/{ref},
  *     or "Ref:" in the SMS) can hold a lowercase letter (SYN000a...), so they
  *     are case-sensitive and only trimmed.
- *   - ZamZam receipt ids are digits; spaces are dropped, nothing else.
+ *   - ZamZam receipt ids and Hijra / Rammis refNos are digits; spaces are
+ *     dropped, nothing else.
  *   - Bunna receipt tokens are base64 from the link fragment (case-sensitive).
  *     Only their encoding is made canonical (canonicalBunnaToken), so a link,
  *     the receipt QR and a pasted token are one receipt and one cache entry.
@@ -69,7 +70,7 @@ const CASE_RULES: Readonly<Record<string, CaseRule>> = Object.freeze({
 });
 
 /** Banks whose receipt id is digits only: spaces are dropped, there is no case. */
-const DIGIT_BANKS = new Set(["zamzam"]);
+const DIGIT_BANKS = new Set(["zamzam", "hijra", "rammis"]);
 
 /**
  * One spelling of a Bunna receipt token: URL-decoded once, "+" restored where

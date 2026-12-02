@@ -41,6 +41,9 @@ import { ZamZamParser } from "../parsers/zamzam";
 import { BunnaParser } from "../parsers/bunna";
 import { WegagenParser } from "../parsers/wegagen";
 import { SiinqeeParser } from "../parsers/siinqee";
+import { HijraParser } from "../parsers/hijra";
+import { RammisParser } from "../parsers/rammis";
+import { AbayParser } from "../parsers/abay";
 import { verificationGate, gateFailureMessage, gateErrorCode } from "./gate";
 import { checkAccountSuffix, checkPhone, checkReference } from "../security/reference";
 import { selectFormat, fillTemplate, extraFieldNeeds, accountDigitsFor, DEFAULT_ACCOUNT_DIGITS } from "../manifest/formats";
@@ -421,11 +424,15 @@ export class Verifier {
     // still text-extracted here. Either way the result goes through the gate.
     const pdfParsers: Record<
       string,
-      { extract: (b: Buffer) => Promise<string>; parse: (t: string) => ParsedReceipt; hint: string; htmlOk?: boolean }
+      { extract: (b: Buffer) => Promise<string>; parse: (t: string, requested: string) => ParsedReceipt; hint: string; htmlOk?: boolean }
     > = {
       cbe: { extract: CBEParser.extractPdfText, parse: CBEParser.parsePdfText, hint: "The reference or account may be incorrect." },
       dashen: { extract: DashenParser.extractPdfText, parse: DashenParser.parsePdfText, hint: "Check the FT Ref.", htmlOk: true },
-      zemen: { extract: ZemenParser.extractPdfText, parse: ZemenParser.parsePdfText, hint: "Check the reference number." },
+      zemen: { extract: ZemenParser.extractPdfText, parse: (t) => ZemenParser.parsePdfText(t), hint: "Check the reference number." },
+      // Hijra and Rammis: when the receipt prints its own reference (TNX-REF)
+      // the parser requires it to equal the refNo asked for.
+      hijra: { extract: HijraParser.extractPdfText, parse: (t, requested) => HijraParser.parsePdfText(t, requested), hint: "Check the number after refNo= in the receipt QR link." },
+      rammis: { extract: RammisParser.extractPdfText, parse: (t, requested) => RammisParser.parsePdfText(t, requested), hint: "Check the number after refNo= in the receipt QR link." },
     };
     const pdf = Object.hasOwn(pdfParsers, id) ? pdfParsers[id] : undefined;
 
@@ -433,7 +440,7 @@ export class Verifier {
       const buf = Buffer.isBuffer(data) ? data : Buffer.from(data);
       const isPdf = buf.toString("ascii", 0, 4).includes("%PDF");
       if (isPdf) {
-        const parsed = pdf.parse(await pdf.extract(buf));
+        const parsed = pdf.parse(await pdf.extract(buf), requestedReference);
         if (!parsed.verified) {
           return err({
             kind: "EXTRACTION_ERROR",
@@ -587,6 +594,25 @@ export class Verifier {
           // under another reference is a mismatch; anything else Siinqee did
           // not confirm is amber "not confirmed", never "no such receipt".
           code: miss === "reference" ? "gate:reference" : "unconfirmed",
+        });
+      }
+      return ok(parsed);
+    }
+
+    // Abay: looked up by a 27-character share token the receipt never prints
+    // whole (the gate treats it as opaque), so parseInfo requires the
+    // receipt's Reference No to be the token's first 16 characters.
+    if (id === "abay") {
+      const { parsed, miss } = AbayParser.parseInfo(data, requestedReference);
+      if (!parsed.verified) {
+        return err({
+          kind: "EXTRACTION_ERROR",
+          bank: manifestEntry.name,
+          message:
+            miss === "reference"
+              ? "The bank returned a receipt with a different reference than the one in the link."
+              : "Could not read the Abay Bank receipt page. Check that the whole link was copied, or scan the receipt QR.",
+          code: miss === "reference" ? "gate:reference" : "unreadable",
         });
       }
       return ok(parsed);

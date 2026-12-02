@@ -20,6 +20,10 @@
  *   - transinfo.wegagenbanksc.com.et:8183/?id={SHARE_ID} → Wegagen (24-char
  *     share id; the printed 16-character Reference No is not the key)
  *   - receipts.siinqeebank.com:871/generate/{ref} → Siinqee (the reference)
+ *   - receipt.hijradigital.com/pdf?refNo={digits} → Hijra (the receipt QR)
+ *   - invoice.rammisbank.et/pdf?refNo={digits}    → Rammis (the receipt QR)
+ *   - abaymobile.com.et/info/{token} (or /download-pdf/, /download-png/,
+ *     /vat/) → Abay (27-character token: reference + 11 digits)
  *   - transactioninfo.ebirr.com/{tenant}-Ebirr/receipt/{digits} → eBirr (or
  *     Siinqee for its tenant). Only opens on Ethiopian networks, so it is
  *     never fetched: `localOnlyUrl` carries the link rebuilt on the fixed host.
@@ -61,7 +65,7 @@ const EBIRR_LOCAL_TENANTS: Record<string, string> = {
   nib: "ebirr",
   wegagen: "ebirr",
   ahadu: "ebirr",
-  coop: "ebirr",
+  coopay: "ebirr",
   siinqee: "siinqee",
 };
 
@@ -130,7 +134,7 @@ const EBIRR_ROUTING: Record<string, string> = {
   kaafimf: "kaafi",
   // Cooperative Bank of Oromia (COOPay-Ebirr). Not Siinqee Bank, which grew
   // out of the OCSSCO microfinance institution.
-  coop: "ebirr",
+  coopay: "ebirr",
 };
 
 /**
@@ -348,6 +352,26 @@ export function detectBankFromUrl(input: string): DetectedReceipt | null {
       if (parts.length === 2 && parts[0].toLowerCase() === "generate" && parts[1]) {
         // A link copied out of an SMS can carry the sentence's full stop.
         return { bank: "siinqee", reference: parts[1].replace(/[.,;:!?]+$/, "") };
+      }
+    }
+
+    // Hijra: https://receipt.hijradigital.com/pdf?refNo={REFNO}
+    // Rammis: https://invoice.rammisbank.et/pdf?refNo={REFNO}
+    // The link in the receipt QR. Exactly those hosts and that path; only the
+    // numeric refNo is taken, and the parser rebuilds the URL on its fixed host.
+    if (host === "receipt.hijradigital.com" || host === "invoice.rammisbank.et") {
+      const refNo = url.searchParams.get("refNo")?.trim();
+      if (url.pathname.replace(/\/+$/, "").toLowerCase() === "/pdf" && refNo && /^\d{1,12}$/.test(refNo)) {
+        return { bank: host === "receipt.hijradigital.com" ? "hijra" : "rammis", reference: refNo };
+      }
+    }
+
+    // Abay: https://abaymobile.com.et/info/{TOKEN} and the same token under
+    // /download-pdf/, /download-png/ and /vat/. Only the token is taken.
+    if (host === "abaymobile.com.et") {
+      const parts = url.pathname.split("/").filter(Boolean);
+      if (parts.length === 2 && /^(?:info|download-pdf|download-png|vat)$/i.test(parts[0]) && /^[A-Za-z0-9]{27}$/.test(parts[1])) {
+        return { bank: "abay", reference: parts[1].toUpperCase() };
       }
     }
 

@@ -385,7 +385,7 @@ export const articles: Article[] = [
     slug: "ethiopian-bank-receipt-formats",
     title: "Ethiopian Bank Receipt Formats: A Complete Reference",
     description:
-      "Ethiopian bank receipt reference formats, endpoint URLs and response types in one place: CBE, Telebirr, BOA, M-Pesa, Dashen, Awash, CBE Birr, Siinqee, eBirr, ZamZam, Bunna, Wegagen, and Zemen in development.",
+      "Ethiopian bank receipt reference formats, endpoint URLs and response types in one place: CBE, Telebirr, BOA, M-Pesa, Dashen, Awash, CBE Birr, Siinqee, eBirr, ZamZam, Bunna, Wegagen, KAAFI, Abay, Hijra, Rammis, and Zemen in development.",
     category: "technical",
     excerpt:
       `A reference for Ethiopian bank receipt formats. Reference patterns, endpoint URLs, required fields, and response types for the ${LIVE_BANK_COUNT} live banks and wallets (${DIRECT_BANK_COUNT} checked directly from cheki.et), plus the ones still in research.`,
@@ -619,7 +619,7 @@ export const articles: Article[] = [
         headers: ["Field", "Value"],
         rows: [
           ["URL format", "https://receipt.ebirr.com/{tenant}/{token}"],
-          ["Tenant codes", "nib (Nib International), wegagen (Wegagen), ahadu (Ahadu), kaafimf (KAAFI Microfinance)"],
+          ["Tenant codes", "nib (Nib International), wegagen (Wegagen), ahadu (Ahadu), kaafimf (KAAFI Microfinance), coopay (Cooperative Bank of Oromia, COOPay-Ebirr)"],
           ["Response format", "HTML"],
           ["Input needed", "Full receipt URL or tenant/token string (e.g., nib/abc123)"],
           ["Account number required", "No"],
@@ -676,6 +676,52 @@ export const articles: Article[] = [
       },
       { type: "text", text: "The share id is 24 letters and digits: the 16-character Reference No printed on the receipt, then the first 4 digits of the account the record is filed under, the debit/credit flag and the transaction code, so the printed Reference No on its own never answers. The record names both sides with account numbers that Wegagen does not always mask and that cheki masks itself, the amount, the date (Addis Ababa time) and Wegagen's own reference. The receipt page's QR carries the same share link inside its prose, so cheki reads the id out of it and checks it exactly like a pasted link. The service answers intermittently, so cheki retries once, which is why support is in beta." },
 
+      { type: "heading", text: "KAAFI Microfinance (beta)" },
+      {
+        type: "table",
+        headers: ["Field", "Value"],
+        rows: [
+          ["URL format", "https://receipt.ebirr.com/kaafimf/{TOKEN}"],
+          ["Token", "22 letters, digits, - and _ (tenant-scoped: the same token under another tenant is not found)"],
+          ["Response format", "HTML (eBirr's bilingual receipt page; an unknown token answers HTTP 200 with \"Not Found Page\")"],
+          ["Input needed", "The eBirr receipt link from the Kaafi Ebirr app, or kaafimf/{token}"],
+          ["Account number required", "No"],
+          ["Geo-blocked", "No"],
+        ],
+      },
+      { type: "text", text: "KAAFI's receipts are eBirr pages in a bilingual layout (Amharic and English labels, each value in the row under its label). The page prints a 12-digit receipt number but never the token in the link, so the match rests on eBirr answering that token under KAAFI's tenant, and cheki also requires KAAFI's name on the page. The sender's and receiver's wallet numbers are masked by cheki. Two real receipts have been checked, which is why KAAFI support is in beta." },
+
+      { type: "heading", text: "Abay Bank (beta)" },
+      {
+        type: "table",
+        headers: ["Field", "Value"],
+        rows: [
+          ["URL format", "https://abaymobile.com.et/info/{TOKEN}"],
+          ["Token", "27 characters: the 16-character Reference No (e.g. 000FTRM250000001) followed by 11 digits"],
+          ["Response format", "HTML (an unknown token answers HTTP 404)"],
+          ["Input needed", "The share link, or the 27 characters after /info/"],
+          ["Account number required", "No"],
+          ["Geo-blocked", "No"],
+        ],
+      },
+      { type: "text", text: "The Reference No printed on the receipt does not work on its own: Abay's token adds 11 digits, which end with the digits the receipt shows for the payer account, so they are probably the end of that account. cheki checks that the page's Reference No equals the token's first 16 characters and shows the amount, the date, both sides (accounts masked by Abay) and the fee. Two real receipts have been checked, which is why Abay support is in beta." },
+
+      { type: "heading", text: "Hijra Bank and Rammis Bank (beta)" },
+      {
+        type: "table",
+        headers: ["Field", "Value"],
+        rows: [
+          ["Hijra URL format", "https://receipt.hijradigital.com/pdf?refNo={REFNO}"],
+          ["Rammis URL format", "https://invoice.rammisbank.et/pdf?refNo={REFNO}"],
+          ["refNo", "Digits (7 on Hijra receipts, 6 on Rammis receipts seen so far)"],
+          ["Response format", "PDF (an unknown refNo answers HTTP 404 with an empty body)"],
+          ["Input needed", "The link in the receipt QR, or the number after refNo= (TNX-REF on newer Rammis receipts)"],
+          ["Account number required", "No"],
+          ["Geo-blocked", "No"],
+        ],
+      },
+      { type: "text", text: "Both banks use the same receipt template from the same vendor: the QR printed on the receipt links to a public PDF. Hijra's receipt does not print the refNo, so the match rests on Hijra answering that refNo; newer Rammis receipts print it as TNX-REF, and cheki requires it to match. Rammis' newer layout prints full account numbers, which cheki masks. refNos look sequential, so cheki checks one at a time and never a range. In December 2026 both receipt hosts were serving expired TLS certificates; cheki never skips certificate checks, so these checks fail until the banks renew them." },
+
       { type: "heading", text: "Other Ethiopian banks (researching)" },
       { type: "text", text: `These are in development: cheki does not yet have a confirmed public receipt endpoint for them, or has not seen a real receipt that its parser reads. ${inDevelopmentBankList()}.` },
       { type: "callout", variant: "tip", title: "Help us add more banks", text: "If you have a receipt from one of these banks with a QR code or receipt link, use the private Help us add box on that bank's page at https://cheki.et/banks. It goes to the maintainers and is not published. In public, open a bank request issue with only the host and a redacted pattern (every reference, token and account replaced with X), never a full link or reference." },
@@ -711,7 +757,7 @@ export const articles: Article[] = [
     relatedPages: ["/endpoints", "/banks"],
     seo: {
       title: "Ethiopian Bank Receipt Formats: Complete Reference",
-      description: "Ethiopian bank receipt reference formats, endpoint URLs and response types: CBE, Telebirr, BOA, M-Pesa, Dashen, Awash, CBE Birr, Siinqee, eBirr, ZamZam, Bunna, Wegagen, and Zemen in development.",
+      description: "Ethiopian bank receipt reference formats, endpoint URLs and response types: CBE, Telebirr, BOA, M-Pesa, Dashen, Awash, CBE Birr, Siinqee, eBirr, ZamZam, Bunna, Wegagen, KAAFI, Abay, Hijra, Rammis, and Zemen in development.",
       keywords: ["ethiopian bank receipt format", "ethiopian bank receipt formats", "cbe receipt format", "telebirr receipt format", "boa receipt json", "CBE FT reference", "telebirr transaction ID format", "BOA receipt endpoint", "ethiopian bank API", "receipt verification reference pattern"],
     },
   },
@@ -1252,7 +1298,7 @@ export const articles: Article[] = [
         rows: [
           ["Live, checked directly", String(DIRECT_BANK_COUNT), directBankList()],
           ["Live, via the official receipt page", String(LIVE_BANK_COUNT - DIRECT_BANK_COUNT), linkOutNote()],
-          ["In development", String(IN_DEVELOPMENT_BANK_COUNT), "Every other bank on the banks page, including Zemen and the eBirr tenants (Nib, Ahadu, KAAFI). Each goes live once a real receipt confirms its parser."],
+          ["In development", String(IN_DEVELOPMENT_BANK_COUNT), "Every other bank on the banks page, including Zemen and the eBirr tenants Nib and Ahadu. Each goes live once a real receipt confirms its parser."],
         ],
       },
 

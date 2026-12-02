@@ -87,8 +87,10 @@ describe("eBirr / Siinqee SSRF (review C1)", () => {
     expect(getParser("siinqee-ebirr")!.buildUrl("SQ12345678")).toBe("https://receipt.ebirr.com/siinqee/SQ12345678");
     expect(getParser("siinqee-ebirr")!.buildUrl("siinqee/SQ12345678")).toBe("https://receipt.ebirr.com/siinqee/SQ12345678");
     expect(() => getParser("siinqee-ebirr")!.buildUrl("nib/SQ12345678")).toThrow();
-    // "coop" is Cooperative Bank of Oromia, not Siinqee.
-    expect(() => getParser("siinqee-ebirr")!.buildUrl("coop/SQ12345678")).toThrow();
+    // "coopay" is Cooperative Bank of Oromia, not Siinqee; "coop" is no tenant at all.
+    expect(() => getParser("siinqee-ebirr")!.buildUrl("coopay/SQ12345678")).toThrow();
+    expect(() => getParser("ebirr")!.buildUrl("coop/SQ12345678")).toThrow();
+    expect(getParser("ebirr")!.buildUrl("coopay/SQ12345678")).toBe("https://receipt.ebirr.com/coopay/SQ12345678");
     // Siinqee Bank's own host: rebuilt from the reference, never a pasted URL.
     expect(getParser("siinqee")!.buildUrl("SYN000a000000001")).toBe("https://receipts.siinqeebank.com:871/generate/SYN000a000000001");
     expect(() => getParser("siinqee")!.buildUrl("https://receipts.siinqeebank.com:871/generate/SYN000a000000001")).toThrow();

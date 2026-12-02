@@ -64,7 +64,7 @@ Confirmed results are cached in memory for 6 hours, so checking the same receipt
 
 ## Supported banks
 
-**12 live banks** (six in beta) and 19 in research. From cheki.et, 10 are checked directly with the bank; Telebirr and M-Pesa go through their official receipt pages until a local relay exists. The source of truth is [`src/lib/manifest/banks.json`](src/lib/manifest/banks.json); `GET /api/banks` returns it, including each bank's receipt formats, current first.
+**16 live banks** (ten in beta) and 15 in research. From cheki.et, 14 are checked directly with the bank; Telebirr and M-Pesa go through their official receipt pages until a local relay exists. The source of truth is [`src/lib/manifest/banks.json`](src/lib/manifest/banks.json); `GET /api/banks` returns it, including each bank's receipt formats, current first.
 
 | Bank | `id` | What to send | Notes |
 |------|------|--------------|-------|
@@ -75,20 +75,24 @@ Confirmed results are cached in memory for 6 hours, so checking the same receipt
 | Dashen Bank | `dashen` | FT Ref (16 letters and digits) | Old Dashen Super App links are read for their FT Ref |
 | Awash Bank | `awash` | Share link from the SMS | |
 | Siinqee Bank | `siinqee` | Receipt link (`receipts.siinqeebank.com:871/generate/…`) or the reference after "Ref:" in the SMS, exactly as printed | Beta. Case-sensitive. Older `receipt.ebirr.com/siinqee/…` links are still accepted |
-| eBirr | `ebirr` | Receipt link (`receipt.ebirr.com/{tenant}/{token}`) | Also reads eBirr links issued for Nib, Wegagen, Ahadu and KAAFI. `transactioninfo.ebirr.com` links only open on Ethiopian networks: cheki.et gives the link back |
+| eBirr | `ebirr` | Receipt link (`receipt.ebirr.com/{tenant}/{token}`) | Also reads eBirr links issued for Nib, Wegagen, Ahadu, KAAFI and Coopbank (tenant `coopay`). `transactioninfo.ebirr.com` links only open on Ethiopian networks: cheki.et gives the link back |
 | ZamZam Bank | `zamzam` | Receipt link (`receipt.zamzambank.com.et/receipt/…`) or its numeric id | Beta |
 | CBE Birr | `cbebirr` | Receipt number (TID, e.g. `DTS41AB2C90`) + the payer's phone number, or the receipt QR (it carries both) | Beta. An empty page back usually means the number and phone don't match |
 | Bunna Bank | `bunna` | Receipt link (`online.bunnabanksc.com/receipt/#/…`) or the receipt QR | Beta. The transaction number printed on the receipt does not work on its own |
 | Wegagen Bank | `wegagen` | Share link (`transinfo.wegagenbanksc.com.et:8183/?id=…`) or the 24-character share id after `?id=` | Beta. The 16-character Reference No printed on the receipt is not a lookup key on its own |
+| KAAFI Microfinance | `kaafi` | eBirr receipt link (`receipt.ebirr.com/kaafimf/…`) or `kaafimf/{token}` | Beta. Wallet numbers on the page are masked by cheki |
+| Abay Bank | `abay` | Share link (`abaymobile.com.et/info/…`) or its 27-character token | Beta. The 16-character Reference No alone does not work: the token adds 11 digits |
+| Hijra Bank | `hijra` | Receipt QR link (`receipt.hijradigital.com/pdf?refNo=…`) or the refNo | Beta. The receipt does not print the refNo. Hijra's receipt host currently serves an expired TLS certificate, so checks fail until Hijra renews it |
+| Rammis Bank | `rammis` | Receipt QR link (`invoice.rammisbank.et/pdf?refNo=…`) or the refNo (TNX-REF on newer receipts) | Beta. Rammis' receipt host currently serves an expired TLS certificate, so checks fail until Rammis renews it |
 
-References are not case-sensitive for CBE FT references, BOA, Telebirr, M-Pesa, Dashen and CBE Birr, whose receipts print them in capitals: `det0sample` is checked as `DET0SAMPLE`, and spaces or dashes typed inside are dropped. CBE Receipt IDs, Awash and eBirr links, Siinqee references and ZamZam ids are used exactly as given; Bunna tokens keep their case (only their URL encoding is normalised).
+References are not case-sensitive for CBE FT references, BOA, Telebirr, M-Pesa, Dashen and CBE Birr, whose receipts print them in capitals: `det0sample` is checked as `DET0SAMPLE`, and spaces or dashes typed inside are dropped. CBE Receipt IDs, Awash and eBirr links, Siinqee references, ZamZam ids and Hijra / Rammis refNos are used exactly as given (Abay tokens are uppercased); Bunna tokens keep their case (only their URL encoding is normalised).
 
 Beta means the bank is live but not yet confirmed with enough real receipts. [cheki.et/endpoints](https://cheki.et/endpoints) shows every format with a dated changelog, and [cheki.et/status](https://cheki.et/status) shows the daily endpoint health check.
 
 <details>
-<summary>In research (19)</summary>
+<summary>In research (15)</summary>
 
-Zemen Bank has a parser and is waiting on a confirmed real receipt. The others need a receipt and an endpoint: Nib, Ahadu, KAAFI, Abay, Addis International, Amhara, Berhan, Enat, Global Bank Ethiopia, Lion International, Oromia International, Hibret, Hijra, Shabelle, Goh Betoch, Tsedey, Gadaa, Rammis.
+Zemen Bank has a parser and is waiting on a confirmed real receipt. The others need a receipt and an endpoint: Nib, Ahadu, Addis International, Amhara, Berhan, Enat, Global Bank Ethiopia, Lion International, Oromia International, Hibret, Shabelle, Goh Betoch, Tsedey, Gadaa.
 
 </details>
 
