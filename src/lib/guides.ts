@@ -390,7 +390,7 @@ export const articles: Article[] = [
     excerpt:
       `A reference for Ethiopian bank receipt formats. Reference patterns, endpoint URLs, required fields, and response types for the ${LIVE_BANK_COUNT} live banks and wallets (${DIRECT_BANK_COUNT} checked directly from cheki.et), plus the ones still in research.`,
     date: "2026-06-18",
-    updated: "2026-11-16",
+    updated: "2026-12-02",
     readTime: "6 min",
     content: [
       { type: "text", text: `This is a technical reference for the Ethiopian bank and mobile wallet receipt systems cheki supports, plus the ones still in research. If you're building a verification system, integrating payments, or just want to understand how Ethiopian bank receipts work, start here. It covers what we have checked so far: ${IN_DEVELOPMENT_BANK_COUNT} more are in development.` },
@@ -415,6 +415,10 @@ export const articles: Article[] = [
           ["ZamZam (beta)", "JSON", "Receipt link, or the number at the end of it"],
           ["Bunna (beta)", "JSON", "Receipt link, or the receipt QR code"],
           ["Wegagen (beta)", "JSON", "Share link from the receipt page, the 24 characters after ?id=, or the receipt QR code"],
+          ["KAAFI (beta)", "HTML page (eBirr)", "eBirr receipt link (receipt.ebirr.com/kaafimf/...) or kaafimf/{token}"],
+          ["Abay (beta)", "HTML page", "Share link (abaymobile.com.et/info/...) or its 27-character token; the Reference No alone does not work"],
+          ["Hijra (beta)", "PDF", "The link in the receipt QR (receipt.hijradigital.com/pdf?refNo=...) or the refNo"],
+          ["Rammis (beta)", "PDF", "The link in the receipt QR (invoice.rammisbank.et/pdf?refNo=...) or the refNo (TNX-REF on newer receipts)"],
         ],
       },
       { type: "text", text: "The sections below give each bank's endpoint, reference pattern and the fields its receipt carries." },
@@ -720,7 +724,7 @@ export const articles: Article[] = [
           ["Geo-blocked", "No"],
         ],
       },
-      { type: "text", text: "Both banks use the same receipt template from the same vendor: the QR printed on the receipt links to a public PDF. Hijra's receipt does not print the refNo, so the match rests on Hijra answering that refNo; newer Rammis receipts print it as TNX-REF, and cheki requires it to match. Rammis' newer layout prints full account numbers, which cheki masks. refNos look sequential, so cheki checks one at a time and never a range. In December 2026 both receipt hosts were serving expired (otherwise valid) TLS certificates; cheki verifies them via a temporary key pin while the bank's certificate is expired (pin expires 2027-01-01): only those two hosts, only the bank's own key, and the chain and hostname are still checked." },
+      { type: "text", text: "Both banks use the same receipt template from the same vendor: the QR printed on the receipt links to a public PDF. Hijra's receipt does not print the refNo, so the match rests on Hijra answering that refNo; newer Rammis receipts print it as TNX-REF, and cheki requires it to match. Rammis' newer layout prints full account numbers, which cheki masks. refNos look sequential, so cheki checks one at a time and never a range. Since November 2026 both receipt hosts have served expired (otherwise valid) TLS certificates (Hijra's since 2026-11-10, Rammis' since 2026-11-22); cheki verifies them via a temporary key pin while the bank's certificate is expired (pin expires 2027-01-01): only those two hosts, only the bank's own key, and the chain and hostname are still checked." },
 
       { type: "heading", text: "Other Ethiopian banks (researching)" },
       { type: "text", text: `These are in development: cheki does not yet have a confirmed public receipt endpoint for them, or has not seen a real receipt that its parser reads. ${inDevelopmentBankList()}.` },
@@ -734,7 +738,7 @@ export const articles: Article[] = [
         rows: [
           ["BOA QR payload (base64, AES block-aligned)", "BOA"],
           ["Telebirr Payment QR Code", "Telebirr"],
-          ["Receipt link on a known bank host (mbreciept.cbe.com.et, cs.bankofabyssinia.com, receipts.dashenbanksc.com, awashpay.awashbank.com:8225, cbepay1.cbe.com.et, receipt.ebirr.com, receipts.siinqeebank.com:871, receipt.zamzambank.com.et, transinfo.wegagenbanksc.com.et:8183, ...)", "The bank the host belongs to"],
+          ["Receipt link on a known bank host (mbreciept.cbe.com.et, cs.bankofabyssinia.com, receipts.dashenbanksc.com, awashpay.awashbank.com:8225, cbepay1.cbe.com.et, receipt.ebirr.com, receipts.siinqeebank.com:871, receipt.zamzambank.com.et, transinfo.wegagenbanksc.com.et:8183, online.bunnabanksc.com, abaymobile.com.et, receipt.hijradigital.com, invoice.rammisbank.et, ...)", "The bank the host belongs to"],
           ["Starts with FT, fHCx or v2-", "CBE (an FT reference also fits BOA's pattern)"],
           ["Starts with a Telebirr prefix (DET, CHQ, DAB, DJA, DEL, ADQ, DEP, CHG, DF, ...)", "Telebirr"],
           ["2 letters + a digit", "BOA"],
@@ -751,7 +755,7 @@ export const articles: Article[] = [
       { q: "What format does CBE use for receipts?", a: "Current CBE receipts carry a Receipt ID, shared as a mbreciept.cbe.com.et link or QR code; the receipt itself is JSON from mb.cbe.com.et with the payer, receiver, masked accounts, amount, date and reference. Older receipts were PDFs at apps.cbe.com.et:100, looked up by FT reference plus the last 8 digits of the receiving account, a legacy format cheki still accepts." },
       { q: "Are these bank endpoints official APIs?", a: "No. They are the public endpoints the banks use for their own receipt sharing, not documented APIs. None needs a user sign-in, though CBE's expects two app headers and ZamZam's a credential, both shipped in the bank's own public web app." },
       { q: "Can the banks change or remove these endpoints?", a: "Yes. If a bank changes their endpoint, cheki needs to update its parser. Because cheki is open source, anyone can submit a fix. This is an advantage over closed services like check.et." },
-      { q: "Which banks require an account number?", a: "BOA requires the last 5 digits of the account on the receipt, which a full BOA slip link can carry. CBE's current receipts (the mbreciept link or Receipt ID) need no account number; only an older CBE receipt with just an FT reference needs the last 8 digits. CBE Birr needs the payer's phone, which its receipt QR code and link already carry. Awash and eBirr need the full receipt link; Siinqee takes its receipt link or the reference from its SMS. Telebirr, M-Pesa and Dashen work from the receipt link or the transaction reference, and Wegagen from its share link or the 24 characters after ?id=." },
+      { q: "Which banks require an account number?", a: "BOA requires the last 5 digits of the account on the receipt, which a full BOA slip link can carry. CBE's current receipts (the mbreciept link or Receipt ID) need no account number; only an older CBE receipt with just an FT reference needs the last 8 digits. CBE Birr needs the payer's phone, which its receipt QR code and link already carry. Awash and eBirr need the full receipt link; Siinqee takes its receipt link or the reference from its SMS. Telebirr, M-Pesa and Dashen work from the receipt link or the transaction reference, and Wegagen from its share link or the 24 characters after ?id=. KAAFI takes its eBirr receipt link, Abay its share link or 27-character token, and Hijra and Rammis the link in the receipt QR or its refNo. None of these needs an account number." },
     ],
     related: ["cbe-receipt-qr-code", "boa-qr-code-receipts", "telebirr-receipt-qr-code", "payment-verification-api-guide"],
     relatedPages: ["/endpoints", "/banks"],

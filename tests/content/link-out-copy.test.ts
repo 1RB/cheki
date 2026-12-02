@@ -49,6 +49,48 @@ describe("link-out banks: counts", () => {
     expect(read("README.md")).toContain(`From cheki.et, ${DIRECT_BANK_COUNT} are checked directly with the bank`);
     expect(read("public/llms.txt")).toContain(`The hosted API checks ${DIRECT_BANK_COUNT} directly`);
   });
+
+  // package.json, composer.json and the SDK docs cannot import the manifest,
+  // so these pin their hand-written lists to it.
+  const short = (b: { shortName?: string; name: string }) => b.shortName ?? b.name;
+  const directNames = getAllBanks().filter((b) => b.status === "live" && b.id !== "cbe-new" && !b.geoBlocked).map(short);
+  const liveNames = getAllBanks().filter((b) => b.status === "live" && b.id !== "cbe-new").map(short);
+  const betaNames = getAllBanks().filter((b) => b.status === "live" && b.beta).map(short);
+
+  it("package.json and the README intro name every directly checked bank", () => {
+    const pkg = JSON.parse(read("package.json")).description as string;
+    expect(pkg).toContain(`${DIRECT_BANK_COUNT} banks and wallets checked directly`);
+    const intro = read("README.md").split("\n").find((l) => l.startsWith("Checks CBE"))!;
+    for (const n of directNames) {
+      expect(pkg, n).toContain(n);
+      expect(intro, n).toContain(n);
+    }
+  });
+
+  it("SDK package descriptions name every live bank", () => {
+    for (const f of ["composer.json", "sdks/php/composer.json", "sdks/typescript/package.json"]) {
+      const desc = JSON.parse(read(f)).description as string;
+      for (const n of liveNames) expect(desc, `${f}: ${n}`).toContain(n);
+    }
+  });
+
+  it("SDK docs list every beta bank", () => {
+    const lines: [string, RegExp][] = [
+      ["sdks/typescript/src/index.ts", /Live, but the parser[^\n]*today\)/],
+      ["sdks/typescript/index.d.ts", /Live, but the parser[^\n]*today\)/],
+      ["sdks/go/types.go", /receipts \([^)]*today\)/],
+      ["sdks/php/src/Bank.php", /Live, but[^\n]*today\)/],
+      ["sdks/dart/lib/src/models.dart", /Live, but not yet confirmed[^;]*?today\)/],
+      ["python/cheki/client_types.py", /Live, but not yet confirmed[^=]*?today\)/],
+      ["README.md", /`beta` is true for [^\n]*today/],
+    ];
+    for (const [f, re] of lines) {
+      const m = read(f).match(re);
+      expect(m, f).not.toBeNull();
+      const text = m![0].replace(/\s*(\/\/\/|#:)\s*/g, " ");
+      for (const n of betaNames) expect(text, `${f}: ${n}`).toContain(n);
+    }
+  });
 });
 
 describe("link-out banks: no copy says cheki.et checks them", () => {

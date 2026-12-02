@@ -1,6 +1,6 @@
 # cheki Go SDK
 
-Go client for the [cheki](https://cheki.et) receipt verification API: verify Ethiopian bank transfer receipts from CBE, Telebirr, BOA, Dashen, M-Pesa (beta: not yet confirmed with a real receipt), Awash, Siinqee (beta: built from real receipts, not yet fetched live), eBirr, ZamZam (beta: one receipt shape confirmed so far), CBE Birr (beta: two real receipts confirmed so far), Bunna (beta: one real receipt confirmed so far) and Wegagen (beta: three real share links confirmed so far) (the live banks; `GetBanks` lists the current set).
+Go client for the [cheki](https://cheki.et) receipt verification API: verify Ethiopian bank transfer receipts from CBE, Telebirr, BOA, Dashen, M-Pesa (beta: not yet confirmed with a real receipt), Awash, Siinqee (beta: built from real receipts, not yet fetched live), eBirr, ZamZam (beta: one receipt shape confirmed so far), CBE Birr (beta: two real receipts confirmed so far), Bunna (beta: one real receipt confirmed so far), Wegagen (beta: three real share links confirmed so far), KAAFI (beta: two real receipts confirmed so far), Abay (beta: two real receipts confirmed so far), Hijra (beta: three real receipts confirmed so far) and Rammis (beta: two real receipts confirmed so far) (the live banks; `GetBanks` lists the current set).
 
 From the hosted API at cheki.et, Telebirr and M-Pesa come back as a 502 with `FallbackURL` (the official receipt page), because they block cloud servers. Send the user there to check the amount and receiver; direct checks return once a local relay is live.
 

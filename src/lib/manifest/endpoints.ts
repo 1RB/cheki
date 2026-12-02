@@ -803,7 +803,7 @@ export const endpointDocs: EndpointDoc[] = [
     ],
     changelog: [
       { date: "2026-12-01", note: "Live (beta): three real receipt QR links answered with the receipt PDF; parser added." },
-      { date: "2026-12-02", note: "The host's TLS certificate has expired; cheki cannot fetch receipts until the bank renews it." },
+      { date: "2026-12-02", note: "The host's TLS certificate has expired, so a normal fetch fails until the bank renews it." },
       { date: "2026-12-02", note: "Verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-01-01." },
     ],
     parserSource: "src/lib/parsers/hijra.ts",
@@ -844,7 +844,7 @@ export const endpointDocs: EndpointDoc[] = [
     ],
     changelog: [
       { date: "2026-12-01", note: "Live (beta): two real receipt QR links (two layouts) answered with the receipt PDF; parser added." },
-      { date: "2026-12-02", note: "The host's TLS certificate has expired; cheki cannot fetch receipts until the bank renews it." },
+      { date: "2026-12-02", note: "The host's TLS certificate has expired, so a normal fetch fails until the bank renews it." },
       { date: "2026-12-02", note: "Verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-01-01." },
     ],
     parserSource: "src/lib/parsers/rammis.ts",
