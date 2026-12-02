@@ -720,7 +720,7 @@ export const articles: Article[] = [
           ["Geo-blocked", "No"],
         ],
       },
-      { type: "text", text: "Both banks use the same receipt template from the same vendor: the QR printed on the receipt links to a public PDF. Hijra's receipt does not print the refNo, so the match rests on Hijra answering that refNo; newer Rammis receipts print it as TNX-REF, and cheki requires it to match. Rammis' newer layout prints full account numbers, which cheki masks. refNos look sequential, so cheki checks one at a time and never a range. In December 2026 both receipt hosts were serving expired TLS certificates; cheki never skips certificate checks, so these checks fail until the banks renew them." },
+      { type: "text", text: "Both banks use the same receipt template from the same vendor: the QR printed on the receipt links to a public PDF. Hijra's receipt does not print the refNo, so the match rests on Hijra answering that refNo; newer Rammis receipts print it as TNX-REF, and cheki requires it to match. Rammis' newer layout prints full account numbers, which cheki masks. refNos look sequential, so cheki checks one at a time and never a range. In December 2026 both receipt hosts were serving expired (otherwise valid) TLS certificates; cheki verifies them via a temporary key pin while the bank's certificate is expired (pin expires 2027-01-01): only those two hosts, only the bank's own key, and the chain and hostname are still checked." },
 
       { type: "heading", text: "Other Ethiopian banks (researching)" },
       { type: "text", text: `These are in development: cheki does not yet have a confirmed public receipt endpoint for them, or has not seen a real receipt that its parser reads. ${inDevelopmentBankList()}.` },

@@ -82,8 +82,8 @@ Confirmed results are cached in memory for 6 hours, so checking the same receipt
 | Wegagen Bank | `wegagen` | Share link (`transinfo.wegagenbanksc.com.et:8183/?id=…`) or the 24-character share id after `?id=` | Beta. The 16-character Reference No printed on the receipt is not a lookup key on its own |
 | KAAFI Microfinance | `kaafi` | eBirr receipt link (`receipt.ebirr.com/kaafimf/…`) or `kaafimf/{token}` | Beta. Wallet numbers on the page are masked by cheki |
 | Abay Bank | `abay` | Share link (`abaymobile.com.et/info/…`) or its 27-character token | Beta. The 16-character Reference No alone does not work: the token adds 11 digits |
-| Hijra Bank | `hijra` | Receipt QR link (`receipt.hijradigital.com/pdf?refNo=…`) or the refNo | Beta. The receipt does not print the refNo. Hijra's receipt host currently serves an expired TLS certificate, so checks fail until Hijra renews it |
-| Rammis Bank | `rammis` | Receipt QR link (`invoice.rammisbank.et/pdf?refNo=…`) or the refNo (TNX-REF on newer receipts) | Beta. Rammis' receipt host currently serves an expired TLS certificate, so checks fail until Rammis renews it |
+| Hijra Bank | `hijra` | Receipt QR link (`receipt.hijradigital.com/pdf?refNo=…`) or the refNo | Beta. The receipt does not print the refNo. Hijra's receipt host serves an expired certificate: verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-01-01 |
+| Rammis Bank | `rammis` | Receipt QR link (`invoice.rammisbank.et/pdf?refNo=…`) or the refNo (TNX-REF on newer receipts) | Beta. Rammis' receipt host serves an expired certificate: verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-01-01 |
 
 References are not case-sensitive for CBE FT references, BOA, Telebirr, M-Pesa, Dashen and CBE Birr, whose receipts print them in capitals: `det0sample` is checked as `DET0SAMPLE`, and spaces or dashes typed inside are dropped. CBE Receipt IDs, Awash and eBirr links, Siinqee references, ZamZam ids and Hijra / Rammis refNos are used exactly as given (Abay tokens are uppercased); Bunna tokens keep their case (only their URL encoding is normalised).
 

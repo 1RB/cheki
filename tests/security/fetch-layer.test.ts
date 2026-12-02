@@ -148,6 +148,16 @@ describe("reference validation and encoding (review M1)", () => {
 });
 
 describe("TLS verification", () => {
+  it("the key pin is the only place TLS reports instead of rejecting, and only for its two hosts", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/lib/http/cert-pin.ts", "utf8");
+    expect(src.match(/rejectUnauthorized\s*:\s*false/g)).toHaveLength(1);
+    const { EXPIRED_CERT_PINS } = await import("@/lib/http/cert-pin");
+    expect(Object.keys(EXPIRED_CERT_PINS).sort()).toEqual(["invoice.rammisbank.et", "receipt.hijradigital.com"]);
+    const fetchSrc = readFileSync("src/lib/http/safe-fetch.ts", "utf8");
+    expect(fetchSrc).toMatch(/isPinnedHost\(u\.hostname\.toLowerCase\(\)\)/);
+  });
+
   it("has no rejectUnauthorized: false left in the bank fetch code", async () => {
     const { readFileSync, readdirSync } = await import("node:fs");
     const path = await import("node:path");
@@ -156,6 +166,9 @@ describe("TLS verification", () => {
       for (const f of readdirSync(dir)) {
         if (!f.endsWith(".ts")) continue;
         const src = readFileSync(path.join(dir, f), "utf8");
+        // The one exception: the temporary key pin, whose connector decides
+        // every connection itself (tests/security/cert-pin.test.ts).
+        if (dir === "src/lib/http" && f === "cert-pin.ts") continue;
         expect(src, `${dir}/${f}`).not.toMatch(/rejectUnauthorized\s*:\s*false/);
       }
     }
