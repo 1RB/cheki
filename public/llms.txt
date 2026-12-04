@@ -59,7 +59,7 @@ SDKs, all at version 1.6.0 and tested against one shared set of response fixture
 - [API reference](https://cheki.et/docs): every endpoint, request field, response field and error code
 - [Developers](https://cheki.et/developers): SDK quick starts for TypeScript, Python, PHP, Go and Dart
 - [Endpoints](https://cheki.et/endpoints): every bank's receipt formats and endpoint URLs, with a dated changelog
-- [Status](https://cheki.et/status): the daily endpoint health check per bank
+- [Status](https://cheki.et/status): the hourly endpoint health check per bank, with 7-day uptime
 - [Banks](https://cheki.et/banks): live and in-development banks, with a page per bank
 
 ## API

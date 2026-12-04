@@ -4,6 +4,14 @@ Every cheki SDK ships the same version: npm `cheki-verify` (and `@1rb/cheki-veri
 
 ## Unreleased
 
+**Endpoint status v2: hourly, with retries, hysteresis and history**
+- The endpoint check runs hourly instead of daily. Each bank gets up to 3 attempts (0 s, 3 s, 10 s apart), and every failure is recorded with a machine code: `ECONNRESET`, `ECONNREFUSED`, `ETIMEDOUT`, a TLS code, `HTTP_<status>` or `SHAPE_CHANGED`, never a message body.
+- Hysteresis: one failed run shows a bank as degraded, two in a row as down, one good run brings it back. A bank our checker gets no answer from shows as "unreachable from our checker", not "down", since it may be the network path rather than the bank.
+- A rolling 7-day history (`/status-history.json`) gives each bank its uptime and last failure on `/status`. Results go to the `status-data` branch, not `main`, so the hourly run never redeploys; `/status`, `/endpoints`, `/status.json` and `/api/health` read it at runtime (5-minute revalidation) with the bundled `public/status.json` as fallback.
+- Optional real-traffic signal: with `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN` (or Vercel KV's names) set, `/api/verify` and `/api/verify/batch` count per bank per hour whether the bank answered (ok, not found, endpoint error, timeout). Bank, outcome and hour only; fire-and-forget; a no-op without a store.
+- `GET /api/health` uses the same probe and rule: per bank it adds `attempts`, `state` (the /status state with this probe applied), `errorCode` on a failure, and `unexpected-response` as a status; the envelope adds `statusGeneratedAt`. Additive: existing fields are unchanged. The TypeScript SDK types gain the new optional fields.
+- An optional self-hosted runner labelled `addis` can probe Telebirr and M-Pesa from an Ethiopian network (`docs/status.md`).
+
 **Siinqee Bank receipts (beta)**
 - cheki reads Siinqee Bank receipts from `receipts.siinqeebank.com:871/generate/{reference}`, the link in Siinqee's SMS. The page is keyed by the reference alone, so the 16-character reference after "Ref:" in the SMS works typed too (bank `siinqee`). It is case-sensitive (it can hold a lowercase letter, e.g. `SYN000a000000001`) and never uppercased.
 - The receipt page is read as HTML or, when the body is a PDF, through PDF text extraction; fields are taken by label, so the markup does not matter. Verified only when the page says "Transaction is successful" and its Reference No equals the reference asked for exactly. Amount: Transferred Amount (Amount on an incoming instant payment), then Total Amount. Charge Amount, VAT Amount and Total Amount map to `serviceFee`, `serviceFeeVat` and `totalPaid` when numeric. Accounts keep Siinqee's mask (at most 4 digits either side) or are remasked. The customer block (name, phone, TIN, branch) is never returned or kept.

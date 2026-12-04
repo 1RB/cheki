@@ -5,7 +5,7 @@
  * response type, geo-blocking and input fields. This file adds what a
  * contributor needs on top (where to find each placeholder, traps, the
  * unknown-reference error shape, gotchas, a dated changelog) plus the probe
- * the daily health check sends. Both the /endpoints page and
+ * the hourly health check sends. Both the /endpoints page and
  * scripts/health-check.ts read it, and tests/manifest/endpoints.test.ts fails
  * when a manifest bank has no entry here, so the docs cannot drift.
  */

@@ -24,6 +24,7 @@ import { assertAllowedUrl } from "../security/hosts";
 import {
   safeFetch,
   describeFetchError,
+  isTimeoutError,
   MAX_PDF_BYTES,
   MAX_TEXT_BYTES,
   ResponseTooLargeError,
@@ -121,7 +122,7 @@ export abstract class BaseParser {
 
   /**
    * The bank-specific headers every fetch sends (requestHeaders), for the
-   * daily health probe so it asks the endpoint the same way the parser does.
+   * hourly health probe so it asks the endpoint the same way the parser does.
    * Server-side only: never put these in a response.
    */
   probeHeaders(): Record<string, string> {
@@ -190,6 +191,7 @@ export abstract class BaseParser {
           kind: "ENDPOINT_ERROR" as const,
           bank: this.bankName,
           message: `${this.bankName} server is currently unavailable (HTTP ${resp.status}).`,
+          cause: "http" as const,
         }),
         retryable: true,
       };
@@ -200,6 +202,7 @@ export abstract class BaseParser {
           kind: "ENDPOINT_ERROR" as const,
           bank: this.bankName,
           message: `${this.bankName} refused the request (HTTP ${resp.status}).`,
+          cause: "http" as const,
         }),
         retryable: false,
       };
@@ -214,6 +217,7 @@ export abstract class BaseParser {
       bank: this.bankName,
       message: describeFetchError(e),
       ...(fallbackUrl ? { fallbackUrl } : {}),
+      cause: isTimeoutError(e) ? "timeout" : "network",
     };
     // An oversized body or a blocked host will not change on a retry.
     const retryable = !(e instanceof ResponseTooLargeError) && !(e instanceof Error && e.name === "HostNotAllowedError");

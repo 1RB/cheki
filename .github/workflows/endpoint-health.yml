@@ -1,25 +1,33 @@
 name: Endpoint health
 
-# Daily check that every bank receipt endpoint still answers a known-fake
-# reference in the expected shape. Results go to public/status.json, which
-# the /status and /endpoints pages read and https://cheki.et/status.json serves.
+# Hourly check that every bank receipt endpoint still answers a known-fake
+# reference in the expected shape. Each bank gets up to 3 attempts (0 s, 3 s,
+# 10 s apart); a run that fails all of them makes the bank "degraded", two
+# failed runs in a row make it "down", one good run brings it back
+# (src/lib/status/model.ts). A rolling 7-day history gives each bank its
+# uptime. See docs/status.md.
+#
+# Where the results go: the `status-data` branch, never main. Every commit
+# to main redeploys production, and the history changes every hour, so the
+# commit job force-pushes status.json and status-history.json as one orphan
+# commit to `status-data` (no growing history, no notifications; Vercel only
+# builds main, see vercel.json). /status, /status.json and /api/health read
+# the branch at runtime (src/lib/status/source.ts) and revalidate every
+# 5 minutes. public/status.json on main is only the bundled fallback.
 #
 # GitHub runners are outside Ethiopia, so geo-restricted endpoints (Telebirr,
-# M-Pesa) are recorded as "not-checked". A self-hosted runner on an Ethiopian
-# network can set CHEKI_CHECK_GEO=1 to check them too.
+# M-Pesa) are "not-checked". Setting the repository variable
+# CHEKI_ADDIS_RUNNER to "true" adds a probe from a self-hosted runner
+# labelled `addis` for those banks (docs/status.md explains the setup and
+# its security trade-offs). It is optional and off by default.
 #
-# status.json is only committed when a result changes (timestamps ignored).
-# Every commit to main redeploys production, and a deploy starts fresh
-# instances and a fresh CDN cache, which throws away the 5-minute /api/health
-# cache. A daily timestamp-only commit would do that every day for nothing.
-#
-# The probe job runs repo code and dependencies, so it only gets a read-only
-# token (not even persisted to disk). The commit job runs no repo code: it
-# downloads the file, checks its shape and size, and pushes it.
+# The probe jobs run repo code and dependencies, so they only get a
+# read-only token (not even persisted to disk). The commit job runs no repo
+# code: it downloads the files, checks their shape and size, and pushes them.
 
 on:
   schedule:
-    - cron: "17 4 * * *" # 07:17 Addis Ababa time
+    - cron: "17 * * * *" # every hour at :17
   workflow_dispatch:
 
 permissions:
@@ -30,13 +38,41 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  probe-addis:
+    # Optional Ethiopian vantage for geo-restricted banks. Skipped unless the
+    # repository variable CHEKI_ADDIS_RUNNER is "true".
+    if: vars.CHEKI_ADDIS_RUNNER == 'true'
+    runs-on: [self-hosted, addis]
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci --ignore-scripts
+      - name: Probe geo-restricted banks from Addis
+        env:
+          CHEKI_RUNNER: ${{ vars.CHEKI_ADDIS_RUNNER_NAME || 'self-hosted runner (Addis Ababa, ET)' }}
+        run: npx tsx scripts/health-check.ts --only-geo --emit-probes "$RUNNER_TEMP/geo-probes.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: geo-probes
+          path: ${{ runner.temp }}/geo-probes.json
+          retention-days: 1
+
   probe:
+    needs: probe-addis
+    # Runs whether the Addis probe was skipped, failed or worked.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
-    outputs:
-      changed: ${{ steps.diff.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,39 +85,44 @@ jobs:
 
       - run: npm ci --ignore-scripts
 
+      - name: Read the previous run from the status-data branch
+        run: |
+          mkdir -p "$RUNNER_TEMP/prev" "$RUNNER_TEMP/out"
+          if git fetch --depth=1 origin status-data 2>/dev/null; then
+            git show FETCH_HEAD:status.json > "$RUNNER_TEMP/prev/status.json" || true
+            git show FETCH_HEAD:status-history.json > "$RUNNER_TEMP/prev/status-history.json" || true
+          fi
+          # First run: start from the bundled snapshot and an empty history.
+          [ -s "$RUNNER_TEMP/prev/status.json" ] || cp public/status.json "$RUNNER_TEMP/prev/status.json"
+
+      - uses: actions/download-artifact@v4
+        if: needs.probe-addis.result == 'success'
+        continue-on-error: true
+        with:
+          name: geo-probes
+          path: ${{ runner.temp }}/geo
+
       - name: Probe bank endpoints
         env:
           CHEKI_RUNNER: GitHub Actions (ubuntu-latest)
         run: |
-          cp public/status.json "$RUNNER_TEMP/status.previous.json"
-          npx tsx scripts/health-check.ts
+          npx tsx scripts/health-check.ts \
+            --previous "$RUNNER_TEMP/prev/status.json" \
+            --history "$RUNNER_TEMP/prev/status-history.json" \
+            --extra-probes "$RUNNER_TEMP/geo/geo-probes.json" \
+            --out-dir "$RUNNER_TEMP/out"
 
-      - name: Did any result change?
-        id: diff
-        run: |
-          node -e '
-            const fs = require("fs");
-            const strip = (f) => {
-              const j = JSON.parse(fs.readFileSync(f, "utf8"));
-              delete j.generatedAt;
-              for (const b of j.banks ?? []) delete b.checkedAt;
-              return JSON.stringify(j);
-            };
-            const changed = strip(process.env.RUNNER_TEMP + "/status.previous.json") !== strip("public/status.json");
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, "changed=" + changed + "\n");
-            console.log(changed ? "Results changed." : "No result changed; nothing to commit.");
-          '
-
-      - if: steps.diff.outputs.changed == 'true'
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: status-json
-          path: public/status.json
+          name: status-data
+          path: |
+            ${{ runner.temp }}/out/status.json
+            ${{ runner.temp }}/out/status-history.json
           retention-days: 3
 
   commit:
     needs: probe
-    if: needs.probe.outputs.changed == 'true'
+    if: ${{ !cancelled() && needs.probe.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -91,26 +132,42 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: status-json
+          name: status-data
           path: ${{ runner.temp }}/status
 
-      - name: Validate and commit status.json
+      - name: Validate and push to the status-data branch
         run: |
-          f="$RUNNER_TEMP/status/status.json"
-          size=$(stat -c %s "$f")
-          if [ "$size" -gt 262144 ]; then echo "status.json is too large ($size bytes)"; exit 1; fi
+          s="$RUNNER_TEMP/status/status.json"
+          h="$RUNNER_TEMP/status/status-history.json"
+          [ "$(stat -c %s "$s")" -le 262144 ] || { echo "status.json is too large"; exit 1; }
+          [ "$(stat -c %s "$h")" -le 1048576 ] || { echo "status-history.json is too large"; exit 1; }
           node -e '
-            const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            const fs = require("fs");
+            const j = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            const code = (c) => c === undefined || (typeof c === "string" && /^[A-Z0-9_]{1,40}$/.test(c));
             const ok = typeof j.generatedAt === "string" && Array.isArray(j.banks) && j.banks.length < 200 &&
               j.banks.every((b) => typeof b.id === "string" && /^[a-z0-9-]{1,40}(:[a-z0-9-]{1,40})?$/.test(b.id) &&
-                ["live", "in-development", "degraded", "not-checked"].includes(b.status) &&
+                ["live", "in-development", "degraded", "down", "not-checked"].includes(b.status) &&
                 (b.observed === undefined || (typeof b.observed === "string" && b.observed.length <= 200)) &&
-                (b.detail === undefined || (typeof b.detail === "string" && b.detail.length <= 500)));
-            if (!ok) { console.error("status.json failed validation"); process.exit(1); }
-          ' "$f"
-          cp "$f" public/status.json
+                (b.detail === undefined || (typeof b.detail === "string" && b.detail.length <= 500)) &&
+                code(b.errorCode) && (b.lastFailure === undefined || code(b.lastFailure.code)) &&
+                (b.uptime7d === undefined || (typeof b.uptime7d === "number" && b.uptime7d >= 0 && b.uptime7d <= 100)));
+            const h = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+            const hok = Array.isArray(h.runs) && h.runs.length <= 400 && h.runs.every((r) =>
+              typeof r.at === "string" && r.r && typeof r.r === "object" &&
+              Object.entries(r.r).every(([k, v]) => /^[a-z0-9-]{1,40}(:[a-z0-9-]{1,40})?$/.test(k) && /^(o|[ux]:[A-Z0-9_]{1,40})$/.test(v)));
+            if (!ok || !hok) { console.error("status data failed validation"); process.exit(1); }
+          ' "$s" "$h"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/status.json
-          git commit -m "chore(status): endpoint health $(date -u +%Y-%m-%d)"
-          git push
+          # One orphan commit, replaced every run: the history lives in the
+          # JSON, not in git, so the branch never grows.
+          git checkout --orphan status-data-next
+          git rm -rq --cached .
+          git clean -fdxq
+          cp "$s" "$h" .
+          printf '%s\n' "Written hourly by .github/workflows/endpoint-health.yml and force-pushed as a single commit." \
+            "Read by cheki.et/status, cheki.et/status.json and /api/health. Do not edit by hand." > README.md
+          git add status.json status-history.json README.md
+          git commit -qm "chore(status): endpoint health $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push --force origin HEAD:refs/heads/status-data

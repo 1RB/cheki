@@ -34,7 +34,10 @@ describe("og a/b", () => {
   it("rewrites only the arms, before the / page", async () => {
     const r = await nextConfig.rewrites!();
     expect(Array.isArray(r)).toBe(false);
-    const before = (r as { beforeFiles: { source: string; destination: string; has?: { value?: string }[] }[] }).beforeFiles;
+    const all = (r as { beforeFiles: { source: string; destination: string; has?: { value?: string }[] }[] }).beforeFiles;
+    // The other beforeFiles rewrites serve the live status files (src/lib/status/source.ts).
+    const before = all.filter((x) => !x.source.startsWith("/status"));
+    expect(all.filter((x) => x.source.startsWith("/status")).map((x) => x.destination)).toEqual(["/api/status", "/api/status/history"]);
     expect(before.map((x) => x.destination)).toEqual(OG_ARMS.map((a) => `/ab/${a}`));
     expect(before.every((x) => x.source === "/" && x.has?.[0]?.value)).toBe(true);
   });

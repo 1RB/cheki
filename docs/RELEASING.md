@@ -81,7 +81,9 @@ intermediate `main`:
 2. Pause builds: set the project's Ignored Build Step to `exit 0`
    (Settings → Git, or `PATCH /v9/projects/{id}` with
    `{"commandForIgnoringBuildStep": "exit 0"}`). Every push, including the
-   daily `status.json` commit, is then skipped.
+   rare manual commit, is then skipped. (The hourly endpoint check never
+   commits to `main`: it pushes to the `status-data` branch, which Vercel
+   does not build.)
 3. Merge the PRs in order with merge commits, and wait for CI on `main`.
 4. Restore the Ignored Build Step to its previous value (unset by default).
 5. Redeploy `main` once and wait until it is Ready.

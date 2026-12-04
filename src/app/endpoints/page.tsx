@@ -9,8 +9,10 @@ import { BankJump } from "@/components/reference/BankJump";
 import { changelogFor, getEndpointRows, REPO_URL, REPORT_CHANGE_URL, THIRD_PARTY_PROVIDER_LIST, type EndpointRow, type PlaceholderDoc } from "@/lib/manifest/endpoints";
 import { primaryFormat, secondaryFormats, isSupportedFormat, templateHost } from "@/lib/manifest/formats";
 import type { ReceiptFormat } from "@/lib/core/types";
-import { getBankHealth, healthStatusFor, statusFile } from "@/lib/status-data";
-import { bankState, formatStatusTag, STATE_LABEL, type BankState } from "@/lib/status-view";
+import { getBankHealth, healthStateFor } from "@/lib/status-data";
+import { loadStatus } from "@/lib/status/source";
+import type { StatusFile } from "@/lib/health";
+import { formatStatusTag, STATE_LABEL, type BankState } from "@/lib/status-view";
 import { formatAbsolute, parseTimestamp } from "@/lib/time/relative";
 import { MAINTAINER_PERSON, PUBLISHER } from "@/lib/site-schema";
 import "@/components/reference/reference.css";
@@ -74,8 +76,8 @@ function fmtLabel(rt: ReceiptFormat["responseType"]): string {
   return rt === "pdf" ? "PDF" : rt === "json" ? "JSON" : "HTML";
 }
 
-function stateOf(row: EndpointRow): BankState {
-  return bankState(row.bank, healthStatusFor(row.bank));
+function stateOf(row: EndpointRow, status: StatusFile): BankState {
+  return healthStateFor(row.bank, status);
 }
 
 function Placeholders({ items }: { items: PlaceholderDoc[] }) {
@@ -101,8 +103,8 @@ function Placeholders({ items }: { items: PlaceholderDoc[] }) {
   );
 }
 
-function FormatSummary({ f, bankId }: { f: ReceiptFormat; bankId: string }) {
-  const health = getBankHealth(`${bankId}:${f.id}`);
+function FormatSummary({ f, bankId, status }: { f: ReceiptFormat; bankId: string; status: StatusFile }) {
+  const health = getBankHealth(`${bankId}:${f.id}`, status);
   const template = f.link ?? f.endpoint;
   const tag = formatStatusTag(f);
   return (
@@ -142,7 +144,7 @@ function Disclosure({ title, meta, children }: { title: string; meta?: string; c
   );
 }
 
-function EndpointPanel({ row }: { row: EndpointRow }) {
+function EndpointPanel({ row, status }: { row: EndpointRow; status: StatusFile }) {
   const { bank, doc } = row;
   const template = bank.endpointFormat ?? bank.endpoint;
   const live = bank.status === "live";
@@ -156,7 +158,7 @@ function EndpointPanel({ row }: { row: EndpointRow }) {
   const newerUnsupported = others.filter((f) => f.status === "current" && !isSupportedFormat(f));
   const older = others.filter((f) => !newerUnsupported.includes(f));
   const changelog = changelogFor(row);
-  const health = getBankHealth(bank.id);
+  const health = getBankHealth(bank.id, status);
   const gotchas = [
     ...(bank.geoBlocked ? ["Geo-restricted: only Ethiopian IP addresses get an answer. CI runners abroad mark it as not checked."] : []),
     ...doc.gotchas,
@@ -167,7 +169,7 @@ function EndpointPanel({ row }: { row: EndpointRow }) {
         <h2 id={`${bank.id}-title`}><a href={`#${bank.id}`}>{doc.label}</a></h2>
         <span className="ep-fullname">{bank.name}</span>
         {bank.beta && <span className="ep-flag">Beta</span>}
-        <StatusDot state={stateOf(row)} />
+        <StatusDot state={stateOf(row, status)} />
       </header>
 
       {live && bank.beta && bank.betaNote && (
@@ -228,7 +230,7 @@ function EndpointPanel({ row }: { row: EndpointRow }) {
 
         {older.length > 0 && (
           <Disclosure title="Older receipts" meta={`${older.length} format${older.length === 1 ? "" : "s"}`}>
-            {older.map((f) => <FormatSummary key={f.id} f={f} bankId={bank.id} />)}
+            {older.map((f) => <FormatSummary key={f.id} f={f} bankId={bank.id} status={status} />)}
             {(doc.legacy ?? []).map((l) => (
               <div key={l.formatId} style={{ marginTop: 8 }}>
                 <Placeholders items={l.placeholders} />
@@ -241,7 +243,7 @@ function EndpointPanel({ row }: { row: EndpointRow }) {
 
         {newerUnsupported.length > 0 && (
           <Disclosure title={current ? "Also reported, not supported yet" : "Reported receipt host, not supported yet"} meta={`${newerUnsupported.length}`}>
-            {newerUnsupported.map((f) => <FormatSummary key={f.id} f={f} bankId={bank.id} />)}
+            {newerUnsupported.map((f) => <FormatSummary key={f.id} f={f} bankId={bank.id} status={status} />)}
           </Disclosure>
         )}
 
@@ -293,7 +295,11 @@ function Stub({ row }: { row: EndpointRow }) {
   );
 }
 
-export default function EndpointsPage() {
+// Health dots read the hourly status model (src/lib/status/source.ts), the same file /status reads.
+export const revalidate = 300;
+
+export default async function EndpointsPage() {
+  const { status } = await loadStatus();
   // Parser aliases (cbe-new) are documented on their bank's panel.
   const rows = getEndpointRows().filter((r) => !r.doc.aliasOf);
   const withEndpoint = rows.filter(hasEndpoint);
@@ -307,7 +313,7 @@ export default function EndpointsPage() {
     headline: TITLE,
     description: DESCRIPTION,
     url: "https://cheki.et/endpoints",
-    dateModified: statusFile.generatedAt,
+    dateModified: status.generatedAt,
     proficiencyLevel: "Expert",
     inLanguage: "en",
     author: MAINTAINER_PERSON,
@@ -335,7 +341,7 @@ export default function EndpointsPage() {
         <div className="ep-intro">
           <h1 className="ref-h1">Ethiopian bank receipt endpoints</h1>
           <p className="ref-small">
-            Only live banks are verified; in-development banks are documented here but cheki does not check their receipts yet. Daily endpoint health is on the <Link href="/status">status page</Link> (<code>GET /api/health</code> gives a reachability snapshot, cached for 5 minutes).
+            Only live banks are verified; in-development banks are documented here but cheki does not check their receipts yet. Hourly endpoint health, with 7-day uptime, is on the <Link href="/status">status page</Link> (<code>GET /api/health</code> gives a fresh reading by the same rule, cached for 5 minutes).
           </p>
           <p className="ref-small">
             Calling cheki instead of the banks? See the <Link href="/docs">API docs</Link>. Requests are rate limited per IP (verify 30 per minute, batch 5 per minute with up to 20 receipts each); over the limit you get a 429 with a Retry-After header.
@@ -348,7 +354,7 @@ export default function EndpointsPage() {
         <div className="ep-layout">
           <BankJump
             groups={[
-              ...navGroups.map((g) => ({ label: g.label, banks: g.rows.map((r) => ({ id: r.bank.id, label: r.doc.label, state: STATE_LABEL[stateOf(r)] })) })),
+              ...navGroups.map((g) => ({ label: g.label, banks: g.rows.map((r) => ({ id: r.bank.id, label: r.doc.label, state: STATE_LABEL[stateOf(r, status)] })) })),
               { label: "No endpoint yet", banks: stubs.map((r) => ({ id: r.bank.id, label: r.doc.label, state: "No endpoint" })) },
             ]}
           />
@@ -358,7 +364,7 @@ export default function EndpointsPage() {
                 <p className="ep-nav-title">{g.label}</p>
                 <ul>
                   {g.rows.map((r) => {
-                    const s = stateOf(r);
+                    const s = stateOf(r, status);
                     return (
                       <li key={r.bank.id}>
                         <a href={`#${r.bank.id}`} className="sd" data-tone={s === "working" ? "green" : s === "down" ? "red" : s === "geo" ? "amber" : "neutral"}>
@@ -382,7 +388,7 @@ export default function EndpointsPage() {
           </nav>
 
           <div className="ep-main">
-            {withEndpoint.map((r) => <EndpointPanel key={r.bank.id} row={r} />)}
+            {withEndpoint.map((r) => <EndpointPanel key={r.bank.id} row={r} status={status} />)}
 
             {stubs.length > 0 && (
               <section className="ep-panel" id="no-endpoint" aria-labelledby="no-endpoint-title">

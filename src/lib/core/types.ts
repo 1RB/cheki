@@ -61,7 +61,18 @@ export function isNotFoundCode(code: ChekiErrorCode | undefined): boolean {
 export type ChekiError =
   | { kind: "BANK_NOT_SUPPORTED"; bank: string; suggestion?: string; message?: string }
   | { kind: "REF_ERROR"; bank: string; message: string }
-  | { kind: "ENDPOINT_ERROR"; bank: string; message: string; fallbackUrl?: string }
+  | {
+      kind: "ENDPOINT_ERROR";
+      bank: string;
+      message: string;
+      fallbackUrl?: string;
+      /**
+       * Internal: what went wrong at the endpoint (no answer in time, no
+       * connection, an HTTP error). Feeds the per-bank traffic counters
+       * (src/lib/status/traffic.ts); never sent in a response.
+       */
+      cause?: "timeout" | "network" | "http";
+    }
   | {
       kind: "EXTRACTION_ERROR";
       bank: string;

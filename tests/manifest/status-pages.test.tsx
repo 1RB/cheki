@@ -11,9 +11,17 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { getEndpointRows } from "@/lib/manifest/endpoints";
 import { isSupportedFormat, secondaryFormats } from "@/lib/manifest/formats";
-import { bankState, isStale, listNames, measuredFrom, summarize, STALE_AFTER_MS } from "@/lib/status-view";
-import StatusPage from "@/app/status/page";
+import { bankState, isStale, listNames, measuredFrom, stateMeaning, summarize, STALE_AFTER_MS, STALE_AFTER_DAILY_MS, STATE_LABEL } from "@/lib/status-view";
+import { StatusView } from "@/components/status/StatusView";
 import EndpointsPage from "@/app/endpoints/page";
+import { statusFile } from "@/lib/status-data";
+import type { StatusFile } from "@/lib/health";
+
+// Pages read the live status model; in tests they get the bundled file.
+vi.mock("@/lib/status/source", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/status/source")>();
+  return { ...real, loadStatus: async () => ({ status: real.bundledStatus, source: "bundled" as const }) };
+});
 
 vi.mock("@/components/Chrome", () => ({ Nav: () => null, Footer: () => null }));
 vi.mock("next/link", () => ({ default: ({ href, children, prefetch: _p, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => <a href={href} {...rest}>{children}</a> }));
@@ -25,17 +33,29 @@ describe("status-view", () => {
   const live = { status: "live" as const, geoBlocked: false };
   it("maps probe outcomes to the reader's words", () => {
     expect(bankState(live, "live")).toBe("working");
-    expect(bankState(live, "degraded")).toBe("down");
+    // One failed run is degraded, never down; down needs two in a row.
+    expect(bankState(live, "degraded")).toBe("degraded");
+    expect(bankState(live, "degraded", "unreachable")).toBe("degraded");
+    expect(bankState(live, "down")).toBe("down");
+    expect(bankState(live, "down", "unexpected-response")).toBe("down");
+    // No answer at all is "unreachable from our checker", not "bank down".
+    expect(bankState(live, "down", "unreachable")).toBe("unreachable");
+    expect(STATE_LABEL.unreachable).toMatch(/from our checker/);
+    expect(stateMeaning("unreachable", "Siinqee", "GitHub's cloud")).toMatch(/network between our checker and the bank/);
+    expect(stateMeaning("degraded", "Awash", "GitHub's cloud", "unreachable")).toMatch(/often a blip/);
     expect(bankState({ status: "live", geoBlocked: true }, "not-checked")).toBe("geo");
     // An unanswered probe on a bank that is not geo-blocked is neither green nor red.
     expect(bankState({ status: "live" }, "not-checked")).toBe("unknown");
     expect(bankState({ status: "in-development" }, "live")).toBe("unsupported");
     expect(bankState({ status: "in-development" }, "degraded")).toBe("unsupported");
+    expect(bankState({ status: "in-development" }, "down")).toBe("unsupported");
   });
 
   it("the headline counts live banks only, and turns amber when one is down", () => {
     expect(summarize(["working", "working", "geo", "unsupported"])).toMatchObject({ live: 3, working: 2, geo: 1, down: 0, tone: "green" });
     expect(summarize(["working", "down"]).tone).toBe("amber");
+    expect(summarize(["working", "degraded"])).toMatchObject({ working: 1, degraded: 1, tone: "amber" });
+    expect(summarize(["working", "unreachable"])).toMatchObject({ working: 1, unreachable: 1, tone: "amber" });
     expect(summarize(["down"]).tone).toBe("red");
     expect(summarize(["unsupported"]).tone).toBe("neutral");
     // Unanswered probes are never green.
@@ -48,10 +68,13 @@ describe("status-view", () => {
     expect(measuredFrom("GitHub Actions (ubuntu-latest)")).toMatch(/outside Ethiopia/);
   });
 
-  it("flags a snapshot older than 36 hours as possibly stale", () => {
+  it("flags a snapshot as possibly stale after 3 hours (hourly) or 36 hours (an old daily file)", () => {
     const t = Date.parse("2026-10-10T18:08:27Z");
+    expect(STALE_AFTER_MS).toBe(3 * 60 * 60 * 1000);
     expect(isStale("2026-10-10T18:08:27Z", t + STALE_AFTER_MS - 1)).toBe(false);
     expect(isStale("2026-10-10T18:08:27Z", t + STALE_AFTER_MS + 1)).toBe(true);
+    expect(isStale("2026-10-10T18:08:27Z", t + STALE_AFTER_DAILY_MS - 1, "daily")).toBe(false);
+    expect(isStale("2026-10-10T18:08:27Z", t + STALE_AFTER_DAILY_MS + 1, "daily")).toBe(true);
     expect(isStale(undefined, t)).toBe(true);
     expect(isStale("garbage", t)).toBe(true);
   });
@@ -62,16 +85,18 @@ describe("status-view", () => {
   });
 });
 
-describe("server HTML", () => {
-  const status = renderToStaticMarkup(<StatusPage />);
-  const endpoints = renderToStaticMarkup(<EndpointsPage />);
+describe("server HTML", async () => {
+  const status = renderToStaticMarkup(<StatusView status={statusFile} />);
+  const endpoints = renderToStaticMarkup(await EndpointsPage());
   const banks = getEndpointRows().filter((r) => !r.doc.aliasOf);
 
   it("/status answers first, then lists every bank", () => {
     expect(status).toMatch(/\d+ of \d+ banks working/);
     for (const r of banks) expect(status, r.bank.id).toContain(`id="${r.bank.id}"`);
     expect(status).toMatch(/outside Ethiopia/);
-    expect(status).toContain("There is no uptime history yet");
+    expect(status).toContain("only two failed runs in a row mark it");
+    expect(status).toContain("unreachable from our checker");
+    expect(status).not.toContain("There is no uptime history yet");
   });
 
   it("/endpoints keeps an anchor for every bank and its content in the HTML", () => {
@@ -91,8 +116,8 @@ describe("server HTML", () => {
   });
 });
 
-describe("format tags and sections on /endpoints", () => {
-  const html = renderToStaticMarkup(<EndpointsPage />);
+describe("format tags and sections on /endpoints", async () => {
+  const html = renderToStaticMarkup(await EndpointsPage());
   // What the page actually renders: non-alias rows with an endpoint (the
   // stub rows render "Reported host" lines instead of FormatSummary).
   const rendered = getEndpointRows().filter(
@@ -126,6 +151,40 @@ describe("format tags and sections on /endpoints", () => {
   });
 });
 
+describe("/status with an hourly (v2) status file", () => {
+  const at = "2026-12-04T10:17:00Z";
+  const v2: StatusFile = {
+    ...statusFile,
+    schemaVersion: 2,
+    cadence: "hourly",
+    generatedAt: at,
+    banks: statusFile.banks.map((b) => {
+      if (b.id === "awash") return { ...b, status: "degraded", failureKind: "unreachable", errorCode: "ECONNRESET", attempts: 3, consecutiveFailures: 1, lastFailure: { at, code: "ECONNRESET", kind: "unreachable" }, uptime7d: 99.4, runs7d: 168 };
+      if (b.id === "siinqee") return { ...b, status: "down", failureKind: "unreachable", errorCode: "ETIMEDOUT", attempts: 3, consecutiveFailures: 2, lastFailure: { at, code: "ETIMEDOUT", kind: "unreachable" }, uptime7d: 97, runs7d: 168 };
+      if (b.id === "dashen") return { ...b, status: "down", failureKind: "unexpected-response", errorCode: "HTTP_503", attempts: 3, consecutiveFailures: 4 };
+      return b.status === "not-checked" ? b : { ...b, uptime7d: 100, runs7d: 168 };
+    }),
+  };
+  const html = renderToStaticMarkup(
+    <StatusView status={v2} traffic={{ cbe: { last24h: { ok: 90, notFound: 7, endpointError: 2, timeout: 1 }, lastHour: { ok: 4, notFound: 0, endpointError: 0, timeout: 0 } } }} />,
+  );
+
+  it("words one failed run, no answer, and a changed answer differently", () => {
+    expect(html).toContain("Degraded");
+    expect(html).toContain("Unreachable from our checker");
+    expect(html).toMatch(/Dashen<\/span> is down/);
+    expect(html).toMatch(/Our checker can&#x27;t reach <span class="st-nowrap">Siinqee/);
+    expect(html).toMatch(/Awash<\/span> failed the last check/);
+    expect(html).toContain("Measured hourly");
+  });
+
+  it("shows 7-day uptime, the last failure's code and real-check counts", () => {
+    expect(html).toContain("99.4% of 168 hourly checks answered as expected");
+    expect(html).toContain("<code>ECONNRESET</code> (no answer)");
+    expect(html).toContain("last 24 hours: 97% of 100 checks reached the bank · last full hour: 100% of 4");
+  });
+});
+
 describe("source invariants", () => {
   it("no tracked caps or tinted pills in the reference stylesheet", () => {
     const css = read("src/components/reference/reference.css");
@@ -139,9 +198,10 @@ describe("source invariants", () => {
     // /endpoints's format tag words come from formatStatusTag (both in
     // src/lib/status-view.ts). A page re-inlining either mapping is a second
     // reading that can drift from the first.
-    const statusPage = read("src/app/status/page.tsx");
-    expect(statusPage).toContain("bankState(r.bank, h.status)");
-    expect(statusPage).not.toContain('h.status === "degraded"');
+    const statusPage = read("src/components/status/StatusView.tsx");
+    expect(statusPage).toContain("bankState(r.bank, o.status, o.failureKind)");
+    expect(statusPage).not.toContain('.status === "degraded"');
+    expect(statusPage).not.toContain('.status === "down"');
     const endpointsPage = read("src/app/endpoints/page.tsx");
     expect(endpointsPage).not.toContain('"Still checked"');
     expect(endpointsPage).not.toContain('"Newer, not supported yet"');

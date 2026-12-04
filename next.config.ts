@@ -34,11 +34,18 @@ const nextConfig: NextConfig = {
   // the "/" page; the address bar keeps "/?v=a".
   async rewrites() {
     return {
-      beforeFiles: OG_ARMS.map((v) => ({
-        source: "/",
-        has: [{ type: "query" as const, key: "v", value: v }],
-        destination: `/ab/${v}`,
-      })),
+      beforeFiles: [
+        ...OG_ARMS.map((v) => ({
+          source: "/",
+          has: [{ type: "query" as const, key: "v", value: v }],
+          destination: `/ab/${v}`,
+        })),
+        // The hourly status model lives on the status-data branch, not in the
+        // build (src/lib/status/source.ts). beforeFiles so the live file wins
+        // over the bundled public/status.json, which stays as the fallback.
+        { source: "/status.json", destination: "/api/status" },
+        { source: "/status-history.json", destination: "/api/status/history" },
+      ],
       afterFiles: [],
       fallback: [],
     };
