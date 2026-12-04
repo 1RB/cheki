@@ -7,7 +7,8 @@
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { detectBankFromUrl } from "@/lib/adapters/url-detector";
-import { HijraParser, checkRefNo, maskPdfAccount, pdfFields, parseTransactionReceipt, extractPdfLines } from "@/lib/parsers/hijra";
+import { HijraParser, checkRefNo, maskPdfAccount, pdfFields, parseTransactionReceipt, readTransactionReceipt, extractPdfLines } from "@/lib/parsers/hijra";
+import { verificationGate } from "@/lib/core/gate";
 import { RammisParser } from "@/lib/parsers/rammis";
 import { getParser } from "@/lib/parsers/registry";
 import { Verifier } from "@/lib";
@@ -132,6 +133,17 @@ describe("refNo", () => {
     expect(canonicalReference("rammis", "123 456", { compact: true })).toBe("123456");
   });
 
+  it("typed input only loses whitespace: a dash is kept, so a range-like 1-9 is rejected, not read as 19", () => {
+    for (const bank of ["hijra", "rammis", "zamzam"]) {
+      expect(canonicalReference(bank, "1-9", { compact: true }), bank).toBe("1-9");
+      expect(canonicalReference(bank, "123\u2013456", { compact: true }), bank).toBe("123\u2013456");
+      expect(canonicalReference(bank, "123 456", { compact: true }), bank).toBe("123456");
+      expect(canonicalReference(bank, "123\u00a0456\u200b", { compact: true }), bank).toBe("123456");
+    }
+    expect(getParser("hijra")!.normalizeReference(canonicalReference("hijra", "1-9")).ok).toBe(false);
+    expect(getParser("rammis")!.normalizeReference(canonicalReference("rammis", "1-9")).ok).toBe(false);
+  });
+
   it("builds the URL on the fixed hosts, and both are allowlisted", () => {
     const h = new HijraParser().buildUrl("1234567");
     const r = new RammisParser().buildUrl("123456");
@@ -147,6 +159,7 @@ describe("refNo", () => {
       const p = getParser(id)!;
       expect(p.responseType).toBe("pdf");
       expect(p.referenceIsOpaqueToken).toBe(false);
+      expect(p.referenceIsNumeric).toBe(true);
       expect(getBank(id)?.status).toBe("live");
       expect(getBank(id)?.beta).toBe(true);
     }
@@ -208,6 +221,23 @@ describe("Transaction Receipt PDF (positional text)", () => {
     expect(RammisParser.parsePdfText(text, "654321").verified).toBe(false);
   });
 
+  it("parser and gate agree: a zero-padded TNX-REF is the same refNo, different digits are not", async () => {
+    const padded = await extractPdfLines(rammisNewPdf("000123"));
+    const r = RammisParser.parsePdfText(padded, "123");
+    expect(r).toMatchObject({ verified: true, reference: "000123" });
+    const ctx = { referenceIsOpaqueToken: false, referenceIsNumeric: getParser("rammis")!.referenceIsNumeric, requestedReference: "123" };
+    expect(verificationGate(r, ctx)).toEqual({ ok: true });
+    // A literal (non-numeric) bank still compares the strings as they are.
+    expect(verificationGate(r, { referenceIsOpaqueToken: false, requestedReference: "123" })).toMatchObject({ ok: false, reason: "reference" });
+    // Different digits: the parser flags a mismatch and the gate rejects too.
+    const other = readTransactionReceipt(await extractPdfLines(rammisNewPdf("1230")), "Rammis Bank", "123");
+    expect(other).toMatchObject({ referenceMismatch: true, parsed: { verified: false } });
+    expect(verificationGate({ ...other.parsed, verified: true }, ctx)).toMatchObject({ ok: false, reason: "reference" });
+    // Unreadable is not a mismatch.
+    expect(readTransactionReceipt("", "Rammis Bank", "123").referenceMismatch).toBe(false);
+    expect(readTransactionReceipt(await extractPdfLines(hijraPdf({ "Amount:": "0" })), "Hijra Bank", "1").referenceMismatch).toBe(false);
+  });
+
   it("reads Rammis' older layout (no TNX-REF)", async () => {
     const r = RammisParser.parsePdfText(await extractPdfLines(rammisOldPdf()), "123456");
     expect(r).toMatchObject({ verified: true, amount: 75.5, senderAccount: "*****11111", date: "Tue Jun 17 17:59:39 EAT 2025" });
@@ -231,10 +261,26 @@ describe("Verifier: Hijra and Rammis", () => {
     expect(calls).toEqual(["https://receipt.hijradigital.com/pdf?refNo=1234567"]);
   });
 
-  it("a Rammis receipt whose TNX-REF differs from the refNo is not verified", async () => {
+  it("a Rammis receipt whose TNX-REF differs from the refNo is a reference mismatch, not an unreadable PDF", async () => {
     stubPdf(rammisNewPdf("999999"));
     const r = await new Verifier().verify({ bank: "rammis", reference: "123456" });
     expect(r.ok && r.value.verified).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toMatchObject({ kind: "EXTRACTION_ERROR", code: "gate:reference" });
+  });
+
+  it("a Rammis receipt printing the refNo zero-padded verifies", async () => {
+    stubPdf(rammisNewPdf("000123"));
+    const r = await new Verifier().verify({ bank: "rammis", reference: "123" });
+    expect(r.ok && r.value.verified).toBe(true);
+  });
+
+  it("a malformed receipt PDF stays unreadable", async () => {
+    stubPdf(hijraPdf({ "Amount:": "0" }));
+    const r = await new Verifier().verify({ bank: "hijra", reference: "1234567" });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toMatchObject({ kind: "EXTRACTION_ERROR", code: "unreadable" });
   });
 
   it("an unknown refNo (404, empty body) is not found", async () => {

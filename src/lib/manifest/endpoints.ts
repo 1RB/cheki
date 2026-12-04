@@ -705,7 +705,7 @@ export const endpointDocs: EndpointDoc[] = [
       {
         name: "{FT_REFERENCE}",
         what: "The FT reference printed on the Amhara receipt, also the value after ?trx= in the receipt link.",
-        whereToFind: "The receipt link shared from the Amhara app (receipt.amharabank.com.et/?trx={ref}; also seen on transaction.amharabank.com.et/?trx={ref}), the transactionId in the receipt QR (JSON {\"transactionId\",\"creditAccountNo\"}), or the reference printed on the receipt.",
+        whereToFind: "The receipt link shared from the Amhara app (receipt.amharabank.com.et/?trx={ref}; also seen on transaction.amharabank.com.et/?trx={ref}), the transactionId in the receipt QR (its JSON text, such as {\"transactionId\":\"FT26001SAMPL\",\"creditAccountNo\":\"…\"}, sent as a qrData string), or the reference printed on the receipt.",
         format: "12 characters: FT, 2 digits for the year, 3 for the day of the year, then 5 letters and digits (e.g. FT26001SAMPL).",
         traps: "Same shape as an older CBE FT reference without its account suffix, so a bare reference is never routed to Amhara on its shape: the bank must be chosen, or the input must be the link or QR. Anything not in that shape is refused before any request is sent.",
         confirmed: true,

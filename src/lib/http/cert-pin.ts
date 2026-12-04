@@ -14,9 +14,14 @@
  *   - the chain must verify, signature by signature, up to a root in Node's
  *     bundled CA store, and every certificate above the leaf must be in date;
  *   - the leaf must match the hostname (tls.checkServerIdentity);
+ *   - the leaf must be usable for a TLS server: an extended key usage, when
+ *     present, has to include serverAuth (a clientAuth-only leaf fails);
  *   - the leaf's SHA-256 SubjectPublicKeyInfo hash must equal the pin, so only
  *     the holder of the bank's private key can pass;
- *   - after PIN_END the pin is ignored and an expired certificate fails again.
+ *   - after PIN_END the pin is ignored and an expired certificate fails again,
+ *     and safeFetch stops sending requests through the pinned agent at all
+ *     (pinActive), so a connection opened before the cutoff carries nothing
+ *     after it.
  *
  * A certificate Node accepts normally (the bank renewed it) passes exactly as
  * it would without the pin, so the pin stops mattering once the bank renews.
@@ -44,6 +49,30 @@ export function isPinnedHost(hostname: string): boolean {
   return Object.prototype.hasOwnProperty.call(EXPIRED_CERT_PINS, hostname);
 }
 
+/** True while the pins may still be used (before PIN_END). */
+export function pinActive(now: number = Date.now()): boolean {
+  return now < PIN_END.getTime();
+}
+
+/** OID of the TLS server authentication extended key usage. */
+export const SERVER_AUTH_OID = "1.3.6.1.5.5.7.3.1";
+/** OID of anyExtendedKeyUsage. */
+const ANY_EKU_OID = "2.5.29.37.0";
+
+/**
+ * Whether a certificate may be used for a TLS server. No extended key usage
+ * extension means no restriction; when it is present it must list serverAuth
+ * (or anyExtendedKeyUsage). Node's own check reports INVALID_PURPOSE for this,
+ * but it reports one error per connection, so for an expired leaf the purpose
+ * is checked again here.
+ */
+export function allowsServerAuth(cert: X509Certificate): boolean {
+  // Node >= 23.5 names it extKeyUsage; keyUsage is the older name for the same list.
+  const eku = (cert as X509Certificate & { extKeyUsage?: string[] }).extKeyUsage ?? cert.keyUsage;
+  if (eku === undefined || eku === null) return true;
+  return eku.includes(SERVER_AUTH_OID) || eku.includes(ANY_EKU_OID);
+}
+
 export interface PinInput {
   /** The exact hostname that was connected to. */
   hostname: string;
@@ -57,6 +86,8 @@ export interface PinInput {
   chainOk: boolean;
   /** tls.checkServerIdentity passed for the hostname. */
   hostnameOk: boolean;
+  /** The leaf may be used for a TLS server (allowsServerAuth). */
+  purposeOk: boolean;
   now: Date;
 }
 
@@ -78,6 +109,7 @@ export function decidePinnedConnection(i: PinInput): PinDecision {
   if (code !== "CERT_HAS_EXPIRED") return { allow: false, code };
   if (!(i.now.getTime() < PIN_END.getTime())) return { allow: false, code };
   if (!i.hostnameOk) return { allow: false, code: "ERR_TLS_CERT_ALTNAME_INVALID" };
+  if (i.purposeOk !== true) return { allow: false, code: "INVALID_PURPOSE" };
   if (!i.chainOk) return { allow: false, code: "UNABLE_TO_VERIFY_LEAF_SIGNATURE" };
   if (!i.spkiSha256 || i.spkiSha256 !== EXPIRED_CERT_PINS[i.hostname]) return { allow: false, code };
   return { allow: true, via: "pin" };
@@ -120,14 +152,16 @@ function signedBy(child: X509Certificate, issuer: X509Certificate): boolean {
  * Re-verify a presented chain ourselves: every signature up to a root in
  * Node's bundled CA store, every certificate above the leaf in date, the
  * leaf already valid (notBefore passed) and its only date problem being
- * notAfter. Node stops at the first error it reports, so this is what
- * proves "expired" was the only failure.
+ * notAfter, and the leaf usable for a TLS server (allowsServerAuth). Node
+ * reports a single authorizationError per connection, so CERT_HAS_EXPIRED
+ * alone does not prove expiry was the only failure; this walk is what does.
  */
 export function verifyChainIgnoringLeafExpiry(chain: X509Certificate[], now: Date): boolean {
   if (chain.length === 0) return false;
   const leaf = chain[0];
   if (new Date(leaf.validFrom).getTime() > now.getTime()) return false;
   if (leaf.ca) return false;
+  if (!allowsServerAuth(leaf)) return false;
   const trusted = roots();
   let current = leaf;
   for (let depth = 0; depth < 8; depth++) {
@@ -165,11 +199,11 @@ function tlsError(code: string): Error {
 /** Inspect a connected socket and decide; exported for the live check only. */
 export function decideSocket(hostname: string, socket: tls.TLSSocket, now = new Date()): PinDecision {
   if (!isPinnedHost(hostname)) return { allow: false, code: "ERR_TLS_CERT_ALTNAME_INVALID" };
-  if (socket.authorized) return decidePinnedConnection({ hostname, authorized: true, chainOk: true, hostnameOk: true, now });
+  if (socket.authorized) return decidePinnedConnection({ hostname, authorized: true, chainOk: true, hostnameOk: true, purposeOk: true, now });
   const authorizationError = String(socket.authorizationError ?? "");
   // Only compute the expensive parts when they can change the answer.
-  if (authorizationError !== "CERT_HAS_EXPIRED" || now.getTime() >= PIN_END.getTime()) {
-    return decidePinnedConnection({ hostname, authorized: false, authorizationError, chainOk: false, hostnameOk: false, now });
+  if (authorizationError !== "CERT_HAS_EXPIRED" || !pinActive(now.getTime())) {
+    return decidePinnedConnection({ hostname, authorized: false, authorizationError, chainOk: false, hostnameOk: false, purposeOk: false, now });
   }
   let chain: X509Certificate[] = [];
   try {
@@ -184,6 +218,7 @@ export function decideSocket(hostname: string, socket: tls.TLSSocket, now = new 
     authorized: false,
     authorizationError,
     spkiSha256: chain[0] ? spkiSha256(chain[0]) : undefined,
+    purposeOk: !!chain[0] && allowsServerAuth(chain[0]),
     chainOk: verifyChainIgnoringLeafExpiry(chain, now),
     hostnameOk,
     now,
@@ -193,7 +228,19 @@ export function decideSocket(hostname: string, socket: tls.TLSSocket, now = new 
 let pinnedAgent: Agent | null = null;
 
 /**
- * The undici dispatcher used for pinned hostnames only. Node's own chain check
+ * Close the pinned agent and every connection it holds (from PIN_END on, or
+ * in tests). The next pinnedDispatcher() call builds a fresh one.
+ */
+export function retirePinnedDispatcher(): void {
+  const agent = pinnedAgent;
+  pinnedAgent = null;
+  if (agent) void agent.destroy().catch(() => {});
+}
+
+/**
+ * The undici dispatcher used for pinned hostnames only, and only while
+ * pinActive(): safeFetch checks that for every request, so after PIN_END no
+ * request (not even one reusing an open connection) goes through it. Node's own chain check
  * runs as usual; it reports instead of aborting (the one place cheki sets
  * rejectUnauthorized to false), and decideSocket destroys every connection
  * it does not accept before a byte of the request is written.

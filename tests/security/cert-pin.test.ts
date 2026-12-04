@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { decidePinnedConnection, EXPIRED_CERT_PINS, isPinnedHost, PIN_END, type PinInput } from "@/lib/http/cert-pin";
+import { X509Certificate } from "node:crypto";
+import {
+  allowsServerAuth,
+  decidePinnedConnection,
+  EXPIRED_CERT_PINS,
+  isPinnedHost,
+  pinActive,
+  PIN_END,
+  verifyChainIgnoringLeafExpiry,
+  type PinInput,
+} from "@/lib/http/cert-pin";
+import { LEAF_CLIENT_AUTH_ONLY, LEAF_NO_EKU, LEAF_SERVER_AUTH } from "../fixtures/eku-certs";
 
 const HIJRA = "receipt.hijradigital.com";
 const RAMMIS = "invoice.rammisbank.et";
@@ -14,6 +25,7 @@ function expired(hostname: string, over: Partial<PinInput> = {}): PinInput {
     spkiSha256: EXPIRED_CERT_PINS[hostname],
     chainOk: true,
     hostnameOk: true,
+    purposeOk: true,
     now: BEFORE_END,
     ...over,
   };
@@ -56,6 +68,26 @@ describe("temporary key pin for expired bank certificates", () => {
     // Expired, but the leaf does not match the hostname, or the chain does not verify to a trusted root.
     expect(decidePinnedConnection(expired(HIJRA, { hostnameOk: false }))).toEqual({ allow: false, code: "ERR_TLS_CERT_ALTNAME_INVALID" });
     expect(decidePinnedConnection(expired(RAMMIS, { chainOk: false }))).toEqual({ allow: false, code: "UNABLE_TO_VERIFY_LEAF_SIGNATURE" });
+  });
+
+  it("rejects an expired leaf whose extended key usage does not allow a TLS server", () => {
+    // Node reports one authorizationError per connection, so CERT_HAS_EXPIRED
+    // can hide a clientAuth-only leaf: the purpose is checked separately.
+    expect(decidePinnedConnection(expired(HIJRA, { purposeOk: false }))).toEqual({ allow: false, code: "INVALID_PURPOSE" });
+    expect(decidePinnedConnection(expired(RAMMIS, { purposeOk: undefined as unknown as boolean })).allow).toBe(false);
+  });
+
+  it("allowsServerAuth: no EKU or one listing serverAuth passes; a clientAuth-only EKU fails", () => {
+    expect(allowsServerAuth(new X509Certificate(LEAF_SERVER_AUTH))).toBe(true);
+    expect(allowsServerAuth(new X509Certificate(LEAF_NO_EKU))).toBe(true);
+    expect(allowsServerAuth(new X509Certificate(LEAF_CLIENT_AUTH_ONLY))).toBe(false);
+    // The chain walk refuses such a leaf before looking any further.
+    expect(verifyChainIgnoringLeafExpiry([new X509Certificate(LEAF_CLIENT_AUTH_ONLY)], new Date(Date.now() + 86_400_000))).toBe(false);
+  });
+
+  it("pinActive is true strictly before PIN_END", () => {
+    expect(pinActive(PIN_END.getTime() - 1)).toBe(true);
+    expect(pinActive(PIN_END.getTime())).toBe(false);
   });
 
   it("rejects after the pin's end date", () => {

@@ -12,7 +12,7 @@
  *     matches a pin (chain, signatures and hostname still checked).
  */
 import { assertAllowedUrl, HostNotAllowedError } from "../security/hosts";
-import { isPinnedHost, pinnedDispatcher } from "./cert-pin";
+import { isPinnedHost, pinActive, pinnedDispatcher, retirePinnedDispatcher } from "./cert-pin";
 
 export const MAX_TEXT_BYTES = 2 * 1024 * 1024; // HTML / JSON receipts
 export const MAX_PDF_BYTES = 5 * 1024 * 1024; // PDF receipts
@@ -100,12 +100,18 @@ export async function safeFetch(url: string, opts: SafeFetchOptions): Promise<Sa
 
 /**
  * The temporary key-pin dispatcher (cert-pin.ts) for an exact pinned hostname
- * on the default https port; nothing (Node's normal TLS) for every other URL.
- * Chosen per hop, so a redirect off a pinned host gets normal TLS again.
+ * on the default https port, before PIN_END; nothing (Node's normal TLS) for
+ * every other URL. Chosen per hop, so a redirect off a pinned host gets normal
+ * TLS again. Checked per request: from PIN_END on, the pinned agent is closed
+ * and never used again, so a connection it accepted earlier carries nothing.
  */
-function pinnedDispatcherFor(url: string): { dispatcher?: unknown } {
+export function pinnedDispatcherFor(url: string, now: number = Date.now()): { dispatcher?: unknown } {
   const u = new URL(url);
   if (u.protocol !== "https:" || u.port !== "" || !isPinnedHost(u.hostname.toLowerCase())) return {};
+  if (!pinActive(now)) {
+    retirePinnedDispatcher();
+    return {};
+  }
   return { dispatcher: pinnedDispatcher() };
 }
 
@@ -126,13 +132,40 @@ export function withoutCredentials(headers: Record<string, string>): Record<stri
  * unverifiable certificate the pin does not accept still fails with these.
  */
 const CERT_EXPIRED_CODES = new Set(["CERT_HAS_EXPIRED"]);
+/**
+ * Every other certificate-verification code Node reports (OpenSSL's
+ * X509_V_ERR_* names, see Node's errors docs; OUT_OF_MEM is left out), plus
+ * the hostname mismatch.
+ * Connection errors such as ECONNREFUSED or ECONNRESET are not here: those
+ * may be transient and stay retryable.
+ */
 const CERT_INVALID_CODES = new Set([
   "CERT_NOT_YET_VALID",
+  "CERT_SIGNATURE_FAILURE",
+  "CERT_REVOKED",
+  "CERT_UNTRUSTED",
+  "CERT_REJECTED",
+  "CERT_CHAIN_TOO_LONG",
+  "CRL_SIGNATURE_FAILURE",
+  "CRL_NOT_YET_VALID",
+  "CRL_HAS_EXPIRED",
+  "UNABLE_TO_GET_CRL",
+  "UNABLE_TO_DECRYPT_CERT_SIGNATURE",
+  "UNABLE_TO_DECRYPT_CRL_SIGNATURE",
+  "UNABLE_TO_DECODE_ISSUER_PUBLIC_KEY",
+  "ERROR_IN_CERT_NOT_BEFORE_FIELD",
+  "ERROR_IN_CERT_NOT_AFTER_FIELD",
+  "ERROR_IN_CRL_LAST_UPDATE_FIELD",
+  "ERROR_IN_CRL_NEXT_UPDATE_FIELD",
+  "INVALID_CA",
+  "INVALID_PURPOSE",
+  "PATH_LENGTH_EXCEEDED",
   "DEPTH_ZERO_SELF_SIGNED_CERT",
   "SELF_SIGNED_CERT_IN_CHAIN",
   "UNABLE_TO_GET_ISSUER_CERT",
   "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
   "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+  "HOSTNAME_MISMATCH",
   "ERR_TLS_CERT_ALTNAME_INVALID",
 ]);
 

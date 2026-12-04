@@ -71,6 +71,12 @@ export abstract class BaseParser {
    */
   readonly referenceIsOpaqueToken: boolean = false;
   /**
+   * The bank's lookup reference is a plain number (Hijra and Rammis refNo),
+   * so the gate treats a printed 000123 and a requested 123 as the same
+   * reference. Different digits still fail. Off by default.
+   */
+  readonly referenceIsNumeric: boolean = false;
+  /**
    * Read the body as bytes even when responseType is not "pdf" (a bank that
    * may answer with a PDF or with HTML, like CBE Birr). Such a bank gets the
    * PDF size cap.

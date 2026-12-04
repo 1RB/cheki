@@ -71,8 +71,14 @@ const CASE_RULES: Readonly<Record<string, CaseRule>> = Object.freeze({
   amhara: { shape: /^FT\d{5}[A-Z0-9]{5}$/, example: "FT26…" },
 });
 
-/** Banks whose receipt id is digits only: spaces are dropped, there is no case. */
+/**
+ * Banks whose receipt id is digits only: spaces are dropped, there is no case.
+ * Dashes are kept, so a range-like "1-9" reaches the numeric validator and is
+ * rejected rather than becoming receipt 19.
+ */
 const DIGIT_BANKS = new Set(["zamzam", "hijra", "rammis"]);
+/** Spaces (incl. NBSP) and zero-width characters only: no dashes. */
+const WHITESPACE_RE = /[\s\u200B-\u200D\u2060\uFEFF]/g;
 
 /**
  * One spelling of a Bunna receipt token: URL-decoded once, "+" restored where
@@ -129,7 +135,8 @@ export interface CanonicalOptions {
  *     found).
  * Anything else (a URL, a path, a token with other characters, "a b") comes
  * back trimmed and unchanged, so the validators still see it and give their
- * own error. ZamZam ids lose spaces between digit groups.
+ * own error. ZamZam ids and Hijra / Rammis refNos lose spaces between digit
+ * groups, never dashes ("1-9" stays "1-9" and is rejected).
  */
 export function canonicalReference(bank: string | undefined | null, reference: string, opts: CanonicalOptions = {}): string {
   if (typeof reference !== "string") return reference;
@@ -140,7 +147,7 @@ export function canonicalReference(bank: string | undefined | null, reference: s
   if (key === "bunna") return canonicalBunnaToken(trimmed);
   if (DIGIT_BANKS.has(key)) {
     if (!doCompact) return trimmed;
-    const c = compact(trimmed);
+    const c = trimmed.replace(WHITESPACE_RE, "");
     return /^\d+$/.test(c) ? c : trimmed;
   }
   const rule = Object.hasOwn(CASE_RULES, key) ? CASE_RULES[key] : undefined;

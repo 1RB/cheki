@@ -28,6 +28,7 @@ import { BaseParser } from "./base";
 import type { ParsedReceipt } from "../core/types";
 import type { Checked } from "../security/reference";
 import { parseMoney } from "../core/money";
+import { sameReference } from "../core/gate";
 
 /** A refNo: digits only, at most 12 (6 and 7 seen). No ranges, no paths. */
 const REFNO_RE = /^\d{1,12}$/;
@@ -123,34 +124,38 @@ function money(v: string | undefined): number | undefined {
   return v ? parseMoney(v.replace(/ETB/gi, "")) : undefined;
 }
 
-/** The numeric refNo with leading zeros dropped, for comparing. */
-function refDigits(v: string | undefined): string | undefined {
-  const d = v?.replace(/\s+/g, "");
-  return d && /^\d+$/.test(d) ? d.replace(/^0+(?=\d)/, "") : undefined;
-}
-
 /**
  * Read a Hijra / Rammis "Transaction Receipt" from its positional text
  * (extractPdfLines). `lookup`, when given, is the refNo the PDF was fetched
- * with: if the receipt prints its own reference (TNX-REF), they must match.
+ * with: if the receipt prints its own reference (TNX-REF), they must match,
+ * compared the way the gate compares them (sameReference, numeric: leading
+ * zeros ignored). `referenceMismatch` is true only for an otherwise readable
+ * receipt whose printed reference is a different number, so the verifier can
+ * report it as gate:reference rather than an unreadable PDF.
  */
-export function parseTransactionReceipt(input: string, bank: PdfReceiptBank, lookup?: string): ParsedReceipt {
-  if (!input || typeof input !== "string") return { verified: false };
+export function readTransactionReceipt(
+  input: string,
+  bank: PdfReceiptBank,
+  lookup?: string
+): { parsed: ParsedReceipt; referenceMismatch: boolean } {
+  const none = { parsed: { verified: false } as ParsedReceipt, referenceMismatch: false };
+  if (!input || typeof input !== "string") return none;
   const text = input.slice(0, MAX_TEXT);
   // The issuer line is the first thing on the page.
   const head = text.slice(0, 300);
   if (!head.includes(bank) || !text.includes("Transaction Receipt") || !text.includes("Payment Details")) {
-    return { verified: false };
+    return none;
   }
   const f = pdfFields(text);
   const amount = money(f.amount);
   const reference = f.tnxref?.replace(/\s+/g, "") || undefined;
   const matchesLookup =
-    lookup === undefined || reference === undefined || refDigits(reference) === refDigits(lookup);
+    lookup === undefined || reference === undefined || sameReference(reference, lookup, { numeric: true });
   const senderName = f.sendername;
   const receiverName = f.receivername;
+  const readable = !!((senderName || receiverName) && amount !== undefined && amount > 0);
   const parsed: ParsedReceipt = {
-    verified: !!((senderName || receiverName) && amount !== undefined && amount > 0 && matchesLookup),
+    verified: readable && matchesLookup,
     senderName,
     senderAccount: maskPdfAccount(f.senderaccount),
     receiverName,
@@ -169,7 +174,12 @@ export function parseTransactionReceipt(input: string, bank: PdfReceiptBank, loo
   for (const k of Object.keys(parsed) as (keyof ParsedReceipt)[]) {
     if (parsed[k] === undefined) delete parsed[k];
   }
-  return parsed;
+  return { parsed, referenceMismatch: readable && !matchesLookup };
+}
+
+/** readTransactionReceipt's receipt alone. */
+export function parseTransactionReceipt(input: string, bank: PdfReceiptBank, lookup?: string): ParsedReceipt {
+  return readTransactionReceipt(input, bank, lookup).parsed;
 }
 
 /**
@@ -223,6 +233,8 @@ export class HijraParser extends BaseParser {
   // Looked up by the bank's numeric refNo. Not an opaque token: when the
   // receipt prints its reference the gate compares it with the refNo.
   readonly referenceIsOpaqueToken = false;
+  // A plain number: the gate ignores leading zeros (000123 = 123), as the parser does.
+  readonly referenceIsNumeric = true;
 
   normalizeReference(ref: string): Checked<string> {
     return checkRefNo(ref, this.bankName);
@@ -241,6 +253,11 @@ export class HijraParser extends BaseParser {
 
   static parsePdfText(text: string, lookup?: string): ParsedReceipt {
     return parseTransactionReceipt(text, "Hijra Bank", lookup);
+  }
+
+  /** parsePdfText plus whether the printed reference differs from `lookup`. */
+  static readPdfText(text: string, lookup?: string): { parsed: ParsedReceipt; referenceMismatch: boolean } {
+    return readTransactionReceipt(text, "Hijra Bank", lookup);
   }
 
   static extractPdfText(data: Buffer): Promise<string> {

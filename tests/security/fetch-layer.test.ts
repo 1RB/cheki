@@ -189,4 +189,54 @@ describe("describeFetchError: TLS certificate failures", () => {
     expect(isCertificateError(tls("ECONNREFUSED"))).toBe(false);
     expect(describeFetchError(new Error("x"))).toBe("Could not connect to the bank.");
   });
+
+  it("classifies every other certificate-verification code as a certificate failure (no retry), but not connection errors", async () => {
+    const { describeFetchError, isCertificateError, CERT_INVALID_MESSAGE } = await import("@/lib/http/safe-fetch");
+    for (const code of [
+      "CERT_SIGNATURE_FAILURE",
+      "INVALID_PURPOSE",
+      "PATH_LENGTH_EXCEEDED",
+      "CERT_REVOKED",
+      "CERT_UNTRUSTED",
+      "CERT_REJECTED",
+      "INVALID_CA",
+      "CERT_CHAIN_TOO_LONG",
+      "UNABLE_TO_DECRYPT_CERT_SIGNATURE",
+      "HOSTNAME_MISMATCH",
+    ]) {
+      expect(isCertificateError(tls(code)), code).toBe(true);
+      expect(describeFetchError(tls(code)), code).toBe(CERT_INVALID_MESSAGE);
+    }
+    for (const code of ["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "ENOTFOUND", "UND_ERR_SOCKET", "OUT_OF_MEM"]) {
+      expect(isCertificateError(tls(code)), code).toBe(false);
+    }
+  });
+});
+
+describe("pinned dispatcher stops at PIN_END", () => {
+  it("routes a pinned host through the pin agent only before PIN_END, per request", async () => {
+    const { pinnedDispatcherFor } = await import("@/lib/http/safe-fetch");
+    const { PIN_END } = await import("@/lib/http/cert-pin");
+    const before = PIN_END.getTime() - 1;
+    expect(pinnedDispatcherFor("https://receipt.hijradigital.com/pdf?refNo=123", before).dispatcher).toBeDefined();
+    // At and after the cutoff no request goes through the pinned agent, not
+    // even one that would reuse a connection the agent accepted earlier.
+    expect(pinnedDispatcherFor("https://receipt.hijradigital.com/pdf?refNo=123", PIN_END.getTime())).toEqual({});
+    expect(pinnedDispatcherFor("https://invoice.rammisbank.et/pdf?refNo=123", PIN_END.getTime() + 86_400_000)).toEqual({});
+    // Other hosts never use it.
+    expect(pinnedDispatcherFor("https://example.com/", before)).toEqual({});
+    expect(pinnedDispatcherFor("https://receipt.hijradigital.com:8443/", before)).toEqual({});
+  });
+
+  it("closes the pinned agent at the cutoff, so a later request gets a fresh one", async () => {
+    const { pinnedDispatcherFor } = await import("@/lib/http/safe-fetch");
+    const { PIN_END } = await import("@/lib/http/cert-pin");
+    const before = PIN_END.getTime() - 1;
+    const first = pinnedDispatcherFor("https://receipt.hijradigital.com/", before).dispatcher as { closed?: boolean; destroyed?: boolean };
+    expect(pinnedDispatcherFor("https://receipt.hijradigital.com/", before).dispatcher).toBe(first);
+    pinnedDispatcherFor("https://receipt.hijradigital.com/", PIN_END.getTime());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(first.destroyed).toBe(true);
+    expect(pinnedDispatcherFor("https://receipt.hijradigital.com/", before).dispatcher).not.toBe(first);
+  });
 });

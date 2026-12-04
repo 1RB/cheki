@@ -381,6 +381,7 @@ export class Verifier {
     // bank is looked up by an opaque token (e.g. cbe-new's Receipt ID).
     const gate = verificationGate(parsed, {
       referenceIsOpaqueToken: parser.referenceIsOpaqueToken,
+      referenceIsNumeric: parser.referenceIsNumeric === true,
       requestedReference: ref,
     });
     if (!gate.ok) {
@@ -425,15 +426,21 @@ export class Verifier {
     // still text-extracted here. Either way the result goes through the gate.
     const pdfParsers: Record<
       string,
-      { extract: (b: Buffer) => Promise<string>; parse: (t: string, requested: string) => ParsedReceipt; hint: string; htmlOk?: boolean }
+      {
+        extract: (b: Buffer) => Promise<string>;
+        parse: (t: string, requested: string) => { parsed: ParsedReceipt; referenceMismatch?: boolean };
+        hint: string;
+        htmlOk?: boolean;
+      }
     > = {
-      cbe: { extract: CBEParser.extractPdfText, parse: CBEParser.parsePdfText, hint: "The reference or account may be incorrect." },
-      dashen: { extract: DashenParser.extractPdfText, parse: DashenParser.parsePdfText, hint: "Check the FT Ref.", htmlOk: true },
-      zemen: { extract: ZemenParser.extractPdfText, parse: (t) => ZemenParser.parsePdfText(t), hint: "Check the reference number." },
+      cbe: { extract: CBEParser.extractPdfText, parse: (t) => ({ parsed: CBEParser.parsePdfText(t) }), hint: "The reference or account may be incorrect." },
+      dashen: { extract: DashenParser.extractPdfText, parse: (t) => ({ parsed: DashenParser.parsePdfText(t) }), hint: "Check the FT Ref.", htmlOk: true },
+      zemen: { extract: ZemenParser.extractPdfText, parse: (t) => ({ parsed: ZemenParser.parsePdfText(t) }), hint: "Check the reference number." },
       // Hijra and Rammis: when the receipt prints its own reference (TNX-REF)
-      // the parser requires it to equal the refNo asked for.
-      hijra: { extract: HijraParser.extractPdfText, parse: (t, requested) => HijraParser.parsePdfText(t, requested), hint: "Check the number after refNo= in the receipt QR link." },
-      rammis: { extract: RammisParser.extractPdfText, parse: (t, requested) => RammisParser.parsePdfText(t, requested), hint: "Check the number after refNo= in the receipt QR link." },
+      // the parser requires it to equal the refNo asked for. A readable
+      // receipt with a different reference is reported as gate:reference.
+      hijra: { extract: HijraParser.extractPdfText, parse: (t, requested) => HijraParser.readPdfText(t, requested), hint: "Check the number after refNo= in the receipt QR link." },
+      rammis: { extract: RammisParser.extractPdfText, parse: (t, requested) => RammisParser.readPdfText(t, requested), hint: "Check the number after refNo= in the receipt QR link." },
     };
     const pdf = Object.hasOwn(pdfParsers, id) ? pdfParsers[id] : undefined;
 
@@ -441,7 +448,15 @@ export class Verifier {
       const buf = Buffer.isBuffer(data) ? data : Buffer.from(data);
       const isPdf = buf.toString("ascii", 0, 4).includes("%PDF");
       if (isPdf) {
-        const parsed = pdf.parse(await pdf.extract(buf), requestedReference);
+        const { parsed, referenceMismatch } = pdf.parse(await pdf.extract(buf), requestedReference);
+        if (!parsed.verified && referenceMismatch) {
+          return err({
+            kind: "EXTRACTION_ERROR",
+            bank: manifestEntry.name,
+            message: gateFailureMessage({ ok: false, reason: "reference" }),
+            code: gateErrorCode("reference"),
+          });
+        }
         if (!parsed.verified) {
           return err({
             kind: "EXTRACTION_ERROR",

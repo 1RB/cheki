@@ -126,3 +126,18 @@ describe("llms.txt examples are synthetic", () => {
     expect(txt).not.toContain(SAMPLE.accountNumber);
   });
 });
+
+describe("llms.txt and README: the Amhara QR is sent as a JSON string", () => {
+  it("shows a valid request whose qrData is a string holding valid JSON", () => {
+    for (const [name, text] of [["public/llms.txt", txt], ["README.md", read("README.md")]] as const) {
+      const m = text.match(/`(\{"bank":"amhara","qrData":"(?:[^"\\]|\\.)*"\})`/);
+      expect(m, name).not.toBeNull();
+      const body = JSON.parse(m![1]) as { bank: string; qrData: unknown };
+      expect(body.bank).toBe("amhara");
+      expect(typeof body.qrData, name).toBe("string");
+      expect(JSON.parse(body.qrData as string)).toEqual({ transactionId: "FT26001SAMPL" });
+      // The old, invalid object shape is gone.
+      expect(text, name).not.toContain('{"transactionId","creditAccountNo"}');
+    }
+  });
+});

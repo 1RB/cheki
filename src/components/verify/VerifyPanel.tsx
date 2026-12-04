@@ -292,7 +292,8 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
    * receipt, like a link for another bank.
    *
    * A Dashen Super App receipt QR behaves the same way, with the FT Ref
-   * standing in for the transaction number.
+   * standing in for the transaction number, and so does an Amhara receipt
+   * QR (its FT reference; the account number in it is never shown).
    */
   const acceptScanned = useCallback(
     async (raw: string, fromQr = false) => {
@@ -315,6 +316,16 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
         if (!lockedBank) setOverrideBank("dashen");
         await runCheck(qr.reference, { override: "dashen" });
         setNotice(t("verify.qr.dashen"));
+        return;
+      }
+      // An Amhara receipt QR is JSON that also carries the credit account: only
+      // its FT reference is put in the field and checked, never the raw JSON.
+      // On another bank's page it is kept, like Dashen's, so the mismatch is reported.
+      if (qr.format === "amhara" && (!lockedBank || lockedBank === "amhara")) {
+        setInput(qr.reference);
+        if (!lockedBank) setOverrideBank("amhara");
+        await runCheck(qr.reference, { override: "amhara" });
+        setNotice(t("verify.qr.amhara"));
         return;
       }
       setInput(text);
@@ -658,9 +669,14 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
           items={history}
           t={t}
           onUse={(item) => {
+            // The bank the check was confirmed with is replayed, so a bare
+            // reference that fits more than one bank (an Amhara FT reference
+            // has CBE's shape) goes back to the same bank. A bank-locked page
+            // always checks with its own bank.
+            const bank = lockedBank ? "" : item.bank;
             setInput(item.ref);
-            if (!lockedBank) setOverrideBank("");
-            runCheck(item.ref, { override: "" });
+            if (!lockedBank) setOverrideBank(bank);
+            runCheck(item.ref, { override: bank });
           }}
           onRemove={(item) => setHistory(removeRecent(history, item))}
           onClear={() => setHistory(clearRecent())}

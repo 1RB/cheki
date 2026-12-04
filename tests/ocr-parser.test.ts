@@ -77,3 +77,25 @@ describe("ocr parser", () => {
     expect(candidates).toContain("FT26DEMOPP0N");
   });
 });
+
+describe("detectBankFromText: a receiving bank's name never overrides the issuer", () => {
+  it("a CBE receipt naming Abay or Amhara as the receiver stays CBE, and its FT reference is still read", () => {
+    for (const receiver of ["ABAY BANK", "AMHARA BANK"]) {
+      const text = `CBE\nFT26001SAMPL\nReceiver Bank: ${receiver}`;
+      expect(detectBankFromText(text), receiver).toBe("cbe");
+      const r = parseReceiptText(text);
+      expect(r, receiver).toMatchObject({ bank: "cbe", reference: "FT26001SAMPL" });
+    }
+  });
+
+  it("an Abay-only or Amhara-header-first receipt is still that bank", () => {
+    expect(detectBankFromText("Abay Bank\nReference No: 000FTRM250000001")).toBe("abay");
+    expect(detectBankFromText("AMHARA BANK\nFT26001SAMPL\nReceiver Bank: Commercial Bank of Ethiopia")).toBe("amhara");
+    expect(detectBankFromText("Amhara Bank\nTransaction FT26001SAMPL")).toBe("amhara");
+  });
+
+  it("one bank named is that bank; none is null", () => {
+    expect(detectBankFromText("Ethio Telecom Telebirr\nTransaction ID: CHQ0SAMPLE")).toBe("telebirr");
+    expect(detectBankFromText("Thank you")).toBeNull();
+  });
+});
