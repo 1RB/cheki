@@ -44,6 +44,7 @@ import { SiinqeeParser } from "../parsers/siinqee";
 import { HijraParser } from "../parsers/hijra";
 import { RammisParser } from "../parsers/rammis";
 import { AbayParser } from "../parsers/abay";
+import { AmharaParser, AMHARA_NOT_FOUND } from "../parsers/amhara";
 import { verificationGate, gateFailureMessage, gateErrorCode } from "./gate";
 import { checkAccountSuffix, checkPhone, checkReference } from "../security/reference";
 import { selectFormat, fillTemplate, extraFieldNeeds, accountDigitsFor, DEFAULT_ACCOUNT_DIGITS } from "../manifest/formats";
@@ -52,7 +53,7 @@ import { selectFormat, fillTemplate, extraFieldNeeds, accountDigitsFor, DEFAULT_
 export const BATCH_CONCURRENCY = 5;
 const MAX_QR_LENGTH = 4096;
 /** What a QR-format receipt is called in "This QR code is from a X receipt". */
-const QR_RECEIPT_NAME = { telebirr: "Telebirr", dashen: "Dashen", wegagen: "Wegagen" } as const;
+const QR_RECEIPT_NAME = { telebirr: "Telebirr", dashen: "Dashen", wegagen: "Wegagen", amhara: "Amhara Bank" } as const;
 
 /** BOA has no receipt under this reference + account pair (typed input). */
 export const BOA_NOT_FOUND =
@@ -613,6 +614,37 @@ export class Verifier {
               ? "The bank returned a receipt with a different reference than the one in the link."
               : "Could not read the Abay Bank receipt page. Check that the whole link was copied, or scan the receipt QR.",
           code: miss === "reference" ? "gate:reference" : "unreadable",
+        });
+      }
+      return ok(parsed);
+    }
+
+    // Amhara: looked up by the FT reference itself. The record must echo that
+    // reference and carry the completed status ("MAT"); an unknown reference
+    // never reaches here (HTTP 500 with Amhara's error envelope is mapped to
+    // not found in AmharaParser.toAttempt).
+    if (id === "amhara") {
+      const { parsed, miss, detail } = AmharaParser.parseRecord(data, requestedReference);
+      if (!parsed.verified) {
+        if (miss === "status") {
+          return err({
+            kind: "EXTRACTION_ERROR",
+            bank: manifestEntry.name,
+            message: gateFailureMessage({ ok: false, reason: "status", detail }),
+            code: "gate:status",
+            ...(detail ? { detail } : {}),
+          });
+        }
+        return err({
+          kind: "EXTRACTION_ERROR",
+          bank: manifestEntry.name,
+          message:
+            miss === "reference"
+              ? "The bank returned a receipt with a different reference than the one you entered."
+              : miss === "notFound"
+                ? AMHARA_NOT_FOUND
+                : "Could not read the Amhara Bank receipt.",
+          code: miss === "reference" ? "gate:reference" : miss === "notFound" ? "notFound" : "unreadable",
         });
       }
       return ok(parsed);

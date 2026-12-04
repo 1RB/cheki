@@ -67,6 +67,8 @@ const CASE_RULES: Readonly<Record<string, CaseRule>> = Object.freeze({
   dashen: { shape: /^[A-Z0-9]{16}$/, example: "B22W…" },
   // CBE Birr TID from the receipt link: 10 or 11 capitals and digits.
   cbebirr: { shape: /^[A-Z0-9]{10,11}$/, example: "DTS4…" },
+  // Amhara FT reference: FT, 5 digits (year + day of year), 5 capitals and digits.
+  amhara: { shape: /^FT\d{5}[A-Z0-9]{5}$/, example: "FT26…" },
 });
 
 /** Banks whose receipt id is digits only: spaces are dropped, there is no case. */

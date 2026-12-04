@@ -19,13 +19,15 @@ import { isBoaQrPayload } from "./decode";
 import { parseDashenQr } from "./dashen";
 import { parseTelebirrQr } from "./telebirr";
 import { parseWegagenQr } from "./wegagen";
+import { parseAmharaQr } from "./amhara";
 
 /** The QR formats this chain recognises, in the order they are tried. */
-export type QrFormat = "telebirr" | "dashen" | "wegagen" | "boa";
+export type QrFormat = "telebirr" | "dashen" | "wegagen" | "amhara" | "boa";
 
 /**
- * What a payload is. The three named formats carry the reference to check
- * (a Telebirr transaction number, a Dashen FT Ref, a Wegagen share id); a BOA
+ * What a payload is. The named formats carry the reference to check
+ * (a Telebirr transaction number, a Dashen FT Ref, a Wegagen share id, an
+ * Amhara FT reference); a BOA
  * payload is ciphertext that only the BOA branch can decrypt, so it carries
  * nothing to check here. `format: null` means "not a QR cheki reads": a
  * typed reference, a receipt link, or something else entirely.
@@ -34,6 +36,7 @@ export type QrRead =
   | { format: "telebirr"; reference: string }
   | { format: "dashen"; reference: string }
   | { format: "wegagen"; reference: string }
+  | { format: "amhara"; reference: string }
   | { format: "boa" }
   | { format: null };
 
@@ -53,6 +56,11 @@ export function readQrPayload(raw: string): QrRead {
     const wegagen = parseWegagenQr(value);
     if (wegagen.ok) return { format: "wegagen", reference: wegagen.shareId };
   }
+
+  // An Amhara receipt QR is a bare JSON object ({"transactionId","creditAccountNo"}):
+  // it starts with "{", so it can be neither base64 BOA ciphertext nor a link.
+  const amhara = parseAmharaQr(value);
+  if (amhara.ok) return { format: "amhara", reference: amhara.reference };
 
   if (isBoaQrPayload(value)) return { format: "boa" };
   return { format: null };

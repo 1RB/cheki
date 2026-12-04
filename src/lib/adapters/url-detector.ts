@@ -24,6 +24,8 @@
  *   - invoice.rammisbank.et/pdf?refNo={digits}    → Rammis (the receipt QR)
  *   - abaymobile.com.et/info/{token} (or /download-pdf/, /download-png/,
  *     /vat/) → Abay (27-character token: reference + 11 digits)
+ *   - receipt.amharabank.com.et/?trx={FT ref} (or the same link on
+ *     transaction.amharabank.com.et) → Amhara (the 12-character FT reference)
  *   - transactioninfo.ebirr.com/{tenant}-Ebirr/receipt/{digits} → eBirr (or
  *     Siinqee for its tenant). Only opens on Ethiopian networks, so it is
  *     never fetched: `localOnlyUrl` carries the link rebuilt on the fixed host.
@@ -372,6 +374,16 @@ export function detectBankFromUrl(input: string): DetectedReceipt | null {
       const parts = url.pathname.split("/").filter(Boolean);
       if (parts.length === 2 && /^(?:info|download-pdf|download-png|vat)$/i.test(parts[0]) && /^[A-Za-z0-9]{27}$/.test(parts[1])) {
         return { bank: "abay", reference: parts[1].toUpperCase() };
+      }
+    }
+
+    // Amhara: https://receipt.amharabank.com.et/?trx={FT ref} (the receipt
+    // page) and the same ?trx= link on transaction.amharabank.com.et. Only
+    // the FT reference is taken; the parser rebuilds the URL on its fixed host.
+    if (host === "receipt.amharabank.com.et" || host === "transaction.amharabank.com.et") {
+      const trx = url.searchParams.get("trx")?.trim().toUpperCase();
+      if (url.pathname === "/" && trx && /^FT\d{5}[A-Z0-9]{5}$/.test(trx)) {
+        return { bank: "amhara", reference: trx };
       }
     }
 

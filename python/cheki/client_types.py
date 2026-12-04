@@ -401,7 +401,7 @@ class ClientBankInfo:
     type: str | None = None
     status: str | None = None
     #: Live, but not yet confirmed with enough real receipts (M-Pesa, ZamZam, CBE Birr, Bunna, Wegagen,
-    #: Siinqee, KAAFI, Abay, Hijra and Rammis today).
+    #: Siinqee, KAAFI, Abay, Hijra, Rammis and Amhara today).
     beta: bool = False
     requires_account: bool = False
     account_digits: int | None = None

@@ -127,7 +127,7 @@ describe("formatTelegramMessage", () => {
 
 describe("contributeLeadMode", () => {
   const screenshotFirst = [
-    "addis", "amhara", "berhan", "enat", "global", "lion", "oromia",
+    "addis", "berhan", "enat", "global", "lion", "oromia",
     "hibret", "shabelle", "goh", "tsedey", "gadaa",
   ];
   const linkFirst = ["zemen", "nib", "ahadu"];

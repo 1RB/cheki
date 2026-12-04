@@ -23,6 +23,7 @@ import { HijraParser } from "./hijra";
 import { RammisParser } from "./rammis";
 import { AbayParser } from "./abay";
 import { KaafiParser } from "./kaafi";
+import { AmharaParser } from "./amhara";
 
 // Register all parsers
 registerParser(new CBEParser());
@@ -44,6 +45,7 @@ registerParser(new HijraParser());
 registerParser(new RammisParser());
 registerParser(new AbayParser());
 registerParser(new KaafiParser());
+registerParser(new AmharaParser());
 
 // Re-export for convenience
 export { CBEParser, CBENewParser } from "./cbe";
@@ -63,6 +65,7 @@ export { HijraParser } from "./hijra";
 export { RammisParser } from "./rammis";
 export { AbayParser } from "./abay";
 export { KaafiParser } from "./kaafi";
+export { AmharaParser } from "./amhara";
 export { BaseParser } from "./base";
 export {
   registerParser,

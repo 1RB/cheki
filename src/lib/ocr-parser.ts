@@ -27,6 +27,9 @@ const BANK_TEXT_CLUES: { code: string; keywords: string[] }[] = [
   { code: "boa", keywords: ["BANK OF ABYSSINIA", "ABYSSINIA"] },
   // Abay's receipt header; its Reference No alone is not a lookup key (the share link is).
   { code: "abay", keywords: ["ABAY BANK"] },
+  // Amhara's FT reference has CBE's shape, so the bank name is the clue. Before
+  // CBE: an Amhara IPS receipt names CBE as the other bank.
+  { code: "amhara", keywords: ["AMHARA BANK"] },
   { code: "zemen", keywords: ["ZEMEN BANK", "ZEMEN"] },
   { code: "cbe", keywords: ["COMMERCIAL BANK OF ETHIOPIA", "CBE", "ኮሜርሻል ባንክ ኦፍ ኢትዮጵያ", "CBE BIRR", "CBEBIRR"] },
   { code: "mpesa", keywords: ["M-PESA", "MPESA", "SAFARICOM"] },

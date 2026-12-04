@@ -1818,55 +1818,110 @@
       "registry": "not-checked"
     },
     "type": "bank",
-    "status": "in-development",
+    "status": "live",
+    "beta": true,
+    "betaNote": "Beta: cheki reads Amhara Bank's own transaction record for an FT reference and shows the amount, the date and both sides of the payment, with account numbers masked. Two real receipts (one outgoing and one incoming transfer to and from another bank) have been checked.",
     "parser": "amhara",
     "responseType": "json",
     "requiresAccount": false,
-    "endpoint": "Unknown",
-    "endpointFormat": "Researching public receipt endpoint",
+    "requiresPhone": false,
+    "endpoint": "https://transaction.amharabank.com.et/{ref}",
+    "endpointFormat": "https://transaction.amharabank.com.et/{FT_REFERENCE}",
     "color": "#15803d",
     "initials": "Amhara",
-    "description": "Amhara Bank is a newer private bank established in 2022 with 320 branches. Website at amharabank.com.et. No public receipt verification endpoint has been identified yet.",
-    "referenceFormat": "Unknown, researching",
-    "referenceExample": "",
+    "notes": "Beta. Amhara shares receipts as a link (receipt.amharabank.com.et/?trx={FT reference}) that opens a React page; its data comes from GET transaction.amharabank.com.et/{FT reference}, which needs no credential and answers {\"status\":true,\"data\":{...}}. A well-formed reference Amhara has no record for answers HTTP 500 {\"status\":false,\"message\":\"Internal server error.\"}, which cheki reports as not found; a malformed one answers HTTP 400. The record carries full account numbers, which cheki masks. The page also POSTs /createTransaction after a lookup; cheki never calls it. The 12-character FT reference has the shape of a CBE FT reference, so a bare reference is never routed to Amhara on its shape: choose Amhara Bank, or paste the receipt link or scan the receipt QR.",
+    "description": "Amhara Bank is a private bank established in 2022 with 320 branches. Amhara shares receipts as a link to receipt.amharabank.com.et: cheki reads the FT reference from the link or the receipt QR, asks Amhara's own transaction service for the record, and shows the amount, the date and both sides of the payment with account numbers masked. Amhara support is in beta.",
+    "referenceFormat": "The FT reference on the receipt: FT, 2 digits for the year, 3 for the day of the year, then 5 letters and digits (12 characters, e.g. FT26001SAMPL). It is also the value after ?trx= in the receipt link. The same shape is used by older CBE receipts, so choose Amhara Bank when you type it.",
+    "referenceExample": "https://receipt.amharabank.com.et/?trx=FT26001SAMPL",
     "howToVerify": [
-      "Researching receipt verification options for Amhara Bank"
+      "Paste the Amhara receipt link (receipt.amharabank.com.et/?trx=...) or scan the receipt QR",
+      "Or choose Amhara Bank and enter the 12-character FT reference",
+      "cheki asks Amhara Bank's own transaction service for that reference and checks that the record carries the same reference",
+      "Compare the amount, the date and both sides with the payment you expected"
     ],
     "useCases": [
-      "Future support for Amhara Bank receipt verification"
+      "Merchants confirming an Amhara Bank transfer before releasing goods",
+      "Businesses reconciling Amhara Bank receipt links sent by customers",
+      "Apps checking Amhara Bank FT references via the cheki API"
     ],
     "faq": [
       {
-        "q": "Can I verify Amhara Bank receipts with cheki?",
-        "a": "Not yet. We are researching Amhara Bank's receipt system."
+        "q": "How do I verify an Amhara Bank receipt?",
+        "a": "Paste the receipt link (receipt.amharabank.com.et/?trx=...) into cheki or scan the QR on the receipt. If you only have the FT reference, choose Amhara Bank and type it. cheki asks Amhara Bank's own transaction service and shows the amount, the date and both sides, with account numbers masked."
+      },
+      {
+        "q": "Why do I have to choose Amhara Bank for an FT reference?",
+        "a": "Amhara's FT reference (FT followed by 10 letters and digits) has the same shape as an older CBE FT reference, so cheki cannot tell the two apart from the reference alone. A receipt link or the receipt QR names Amhara by itself; a typed reference needs the bank chosen."
+      },
+      {
+        "q": "Does cheki show the full Amhara account number?",
+        "a": "No. Amhara's record carries full account numbers. cheki masks every one (first digit and last 4) before it shows, returns or caches anything."
       }
     ],
     "seo": {
       "title": "Verify Amhara Bank Receipts Online",
-      "description": "Amhara Bank receipt verification is coming to cheki.",
+      "description": "Check an Amhara Bank receipt link, QR or FT reference against Amhara's own record: cheki shows the amount, date and both sides, with accounts masked. Free.",
       "keywords": [
         "Amhara Bank receipt",
-        "verify Amhara Bank"
+        "verify Amhara Bank",
+        "Amhara Bank receipt check",
+        "Amhara Bank FT reference",
+        "receipt.amharabank.com.et"
       ]
     },
     "formats": [
       {
-        "id": "amhara-reported",
+        "id": "amhara-transaction-json",
         "status": "current",
-        "label": "Receipt link",
+        "label": "Receipt link or FT reference",
+        "parser": "amhara",
+        "endpoint": "https://transaction.amharabank.com.et/{ref}",
+        "link": "https://receipt.amharabank.com.et/?trx={ref}",
         "linkHosts": [
           "receipt.amharabank.com.et",
           "transaction.amharabank.com.et"
         ],
         "inputs": [
           {
-            "name": "link",
-            "label": "Receipt link"
+            "name": "reference",
+            "label": "Receipt link or FT reference",
+            "example": "FT26001SAMPL"
+          }
+        ],
+        "refPattern": {
+          "source": "^FT\\d{5}[A-Za-z0-9]{5}$",
+          "flags": "i"
+        },
+        "responseType": "json",
+        "receiptPage": "redirect",
+        "since": "2026-09",
+        "confidence": "verified",
+        "evidence": "cheki, 2026-12-04: Amhara's receipt page bundle (receipt.amharabank.com.et/static/js/main.*.js) fetches GET transaction.amharabank.com.et/{ref}. Two real receipts (an outgoing and an incoming IPS transfer) answered HTTP 200 application/json {\"status\":true,\"data\":{...}} with no credential from a cloud IP; well-formed unknown FT references answered HTTP 500 {\"status\":false,\"message\":\"Internal server error.\"}, a malformed reference HTTP 400 {\"status\":false,\"message\":\"Invalid input.\"}. Another verifier lists both hosts (JSON) and needs no account. Test fixtures are synthetic.",
+        "notes": "Looked up by the printed FT reference itself, so the gate's reference check applies and the parser also requires transactionReference to equal it. For IPS transfers one side of debitorName/creditorName is Amhara's settlement account (\"A2A Transfer - ETH ...\"); the counterparty is in receiverName/reveiverAccount (outgoing) or sendorName/sendorAccount (incoming), spelled as Amhara spells them. No bank-level refPattern on purpose: the shape collides with CBE's older FT reference."
+      },
+      {
+        "id": "amhara-receipt-qr",
+        "status": "current",
+        "label": "Receipt QR code",
+        "via": "amhara-transaction-json",
+        "inputs": [
+          {
+            "name": "qr",
+            "label": "QR code on the receipt"
           }
         ],
         "responseType": "json",
         "confidence": "inferred",
-        "evidence": "Another verifier lists receipt.amharabank.com.et, transaction.amharabank.com.et (JSON). Not tested by cheki and not supported yet."
+        "evidence": "Amhara's receipt page bundle draws the QR from JSON.stringify({transactionId, creditAccountNo}); another open-source verifier builds the same JSON. Not yet seen on a printed receipt by cheki. Test fixtures are synthetic.",
+        "notes": "Input only, never fetched and never proof of payment: cheki reads only transactionId (the FT reference) and checks it through amhara-transaction-json. creditAccountNo is ignored."
+      }
+    ],
+    "endpointHistory": [
+      {
+        "date": "2026-12-04",
+        "formatId": "amhara-transaction-json",
+        "change": "Amhara Bank receipts are read from Amhara's own transaction service (transaction.amharabank.com.et/{FT reference}). Live (beta).",
+        "source": "cheki (two real receipts)"
       }
     ]
   },

@@ -61,7 +61,7 @@ describe("parseResponse dispatch", () => {
       expect(named.has(id), `${id} is generic and named`).toBe(false);
     }
     // The classification is complete and disjoint: every registered parser is
-    // covered exactly once (13 named + 6 generic = 19 today).
+    // covered exactly once (14 named + 6 generic = 20 today).
     const covered = [...registered].filter((id) => named.has(id) || GENERIC.includes(id));
     expect(new Set(covered).size).toBe(registered.length);
   });

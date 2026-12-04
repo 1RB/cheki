@@ -122,7 +122,7 @@ type BankInfo struct {
 	Status string `json:"status"` // "live" | "in-development"
 	// Beta is true for a live bank not yet confirmed with enough real
 	// receipts (M-Pesa, ZamZam, CBE Birr, Bunna, Wegagen, Siinqee, KAAFI, Abay,
-	// Hijra and Rammis today).
+	// Hijra, Rammis and Amhara today).
 	Beta            bool `json:"beta,omitempty"`
 	RequiresAccount bool `json:"requiresAccount"`
 	AccountDigits   int  `json:"accountDigits,omitempty"`
