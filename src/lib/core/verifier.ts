@@ -435,7 +435,9 @@ export class Verifier {
     > = {
       cbe: { extract: CBEParser.extractPdfText, parse: (t) => ({ parsed: CBEParser.parsePdfText(t) }), hint: "The reference or account may be incorrect." },
       dashen: { extract: DashenParser.extractPdfText, parse: (t) => ({ parsed: DashenParser.parsePdfText(t) }), hint: "Check the FT Ref.", htmlOk: true },
-      zemen: { extract: ZemenParser.extractPdfText, parse: (t) => ({ parsed: ZemenParser.parsePdfText(t) }), hint: "Check the reference number." },
+      // Zemen's gate check is skipped (opaque token), so the parser itself
+      // requires the receipt's Reference No to match the token's tail.
+      zemen: { extract: ZemenParser.extractPdfText, parse: (t, requested) => ({ parsed: ZemenParser.parsePdfText(t, requested) }), hint: "Check the reference number." },
       // Hijra and Rammis: when the receipt prints its own reference (TNX-REF)
       // the parser requires it to equal the refNo asked for. A readable
       // receipt with a different reference is reported as gate:reference.

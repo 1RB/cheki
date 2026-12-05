@@ -12,7 +12,7 @@ describe("manifest loader", () => {
   it("returns live banks only", () => {
     const live = getLiveBanks();
     expect(live.every((b) => b.status === "live")).toBe(true);
-    expect(live.length).toBe(18); // amhara live (beta) 2026-12-04; zemen in development until tested on a real receipt; zamzam live (beta) 2026-10-12; cbebirr live (beta) 2026-10-16; wegagen live (beta) 2026-11-11; kaafi, abay, hijra, rammis live (beta) 2026-12-01
+    expect(live.length).toBe(19); // amhara live (beta) 2026-12-04; zemen live (beta) 2026-12-01; zamzam live (beta) 2026-10-12; cbebirr live (beta) 2026-10-16; wegagen live (beta) 2026-11-11; kaafi, abay, hijra, rammis live (beta) 2026-12-01
   });
 
   it("finds bank by id (case insensitive)", () => {

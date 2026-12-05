@@ -266,7 +266,7 @@ class BankInfo {
 
   /// Live, but not yet confirmed with enough real receipts (M-Pesa,
   /// ZamZam, CBE Birr, Bunna, Wegagen, Siinqee, KAAFI, Abay, Hijra and
-  /// Rammis and Amhara today).
+  /// Rammis, Amhara and Zemen today).
   final bool beta;
   final bool requiresAccount;
 

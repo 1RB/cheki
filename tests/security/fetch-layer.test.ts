@@ -99,7 +99,7 @@ describe("reference validation and encoding (review M1)", () => {
       for (const reference of evil) {
         const r = await v.verify({ ...b, reference });
         expect(r.ok, `${b.bank} ${reference}`).toBe(false);
-        // In-development banks (Zemen, CBE Birr) are refused before input checks.
+        // In-development banks are refused before input checks.
         const kinds = getBank(b.bank)?.status === "live" ? ["REF_ERROR", "MISSING_INPUT"] : ["BANK_NOT_SUPPORTED"];
         if (!r.ok) expect(kinds, `${b.bank} ${reference}`).toContain(r.error.kind);
       }
@@ -130,7 +130,8 @@ describe("reference validation and encoding (review M1)", () => {
     expect(getParser("cbe-new")!.buildUrl("A/B?#")).toMatch(new RegExp(`/${enc}$`));
     expect(getParser("boa")!.buildUrl("A/B?#", "1000054321")).toContain(`id=${enc}54321`);
     expect(getParser("telebirr")!.buildUrl("A/B?#")).toMatch(new RegExp(`/receipt/${enc}$`));
-    expect(getParser("zemen")!.buildUrl("A/B?#")).toContain(`/rt/${enc}/pdf`);
+    expect(getParser("zemen")!.buildUrl("A/B?#")).toContain(`/ft/${enc}/pdf`);
+    expect(getParser("zemen")!.buildUrl("A/B?#", "1012345678")).toContain(`/ft/12345678${enc}/pdf`);
     expect(getParser("awash")!.buildUrl("A/B?#")).toMatch(new RegExp(`/-${enc}$`));
     expect(getParser("mpesa")!.buildUrl("A&b=1")).toContain("trxNo=A%26b%3D1");
     expect(getParser("dashen")!.buildUrl("A/B")).toMatch(/receipt\/A%2FB$/);

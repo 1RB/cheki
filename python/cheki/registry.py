@@ -71,7 +71,7 @@ _FAILURE_STATUS = re.compile(
 # 27-character share token whose first 16 characters are the printed reference (its parser checks
 # that prefix itself). Neither has a direct verifier here. "hijra" and "rammis" are looked up by
 # the numeric refNo, which the gate compares when the receipt prints it, so they are not exempt.
-_REFERENCE_IS_OPAQUE_TOKEN = frozenset({"awash", "ebirr", "siinqee-ebirr", "cbe-new", "zamzam", "bunna", "wegagen", "kaafi", "abay"})
+_REFERENCE_IS_OPAQUE_TOKEN = frozenset({"awash", "ebirr", "siinqee-ebirr", "cbe-new", "zamzam", "bunna", "wegagen", "zemen", "kaafi", "abay"})
 
 _DEPRECATION = (
     "cheki.verify() (direct verification) is deprecated and will be removed in the next major "

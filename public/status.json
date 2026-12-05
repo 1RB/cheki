@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T13:05:42Z",
+  "generatedAt": "2026-12-04T05:17:17Z",
   "runner": "GitHub Actions (ubuntu-latest)",
   "checkedGeoRestricted": false,
   "banks": [
@@ -7,7 +7,7 @@
       "id": "cbe",
       "label": "CBE",
       "manifestStatus": "live",
-      "checkedAt": "2026-11-28T13:05:37Z",
+      "checkedAt": "2026-12-04T05:17:13Z",
       "status": "live",
       "detail": "Endpoint answers in the expected shape.",
       "observed": "500 application/problem+json \"Security Alert: Invalid or tampered legacy token!\""
@@ -16,7 +16,7 @@
       "id": "cbe:cbe-ft-pdf",
       "label": "CBE (legacy: FT reference + last 8 digits of the receiving account)",
       "manifestStatus": "live",
-      "checkedAt": "2026-11-28T13:05:38Z",
+      "checkedAt": "2026-12-04T05:17:10Z",
       "formatStatus": "legacy",
       "status": "live",
       "detail": "Endpoint answers in the expected shape.",
@@ -26,7 +26,7 @@
       "id": "telebirr",
       "label": "Telebirr",
       "manifestStatus": "live",
-      "checkedAt": "2026-11-28T13:05:36Z",
+      "checkedAt": "2026-12-04T05:17:09Z",
       "status": "not-checked",
       "detail": "Geo-restricted to Ethiopian IPs, not checked from CI."
     },
@@ -34,7 +34,7 @@
       "id": "boa",
       "label": "BOA",
       "manifestStatus": "live",
-      "checkedAt": "2026-11-28T13:05:38Z",
+      "checkedAt": "2026-12-04T05:17:11Z",
       "status": "live",
       "detail": "Endpoint answers in the expected shape.",
       "observed": "200 application/json \"[{\"Tel.\":\"+251****51\",\"Payer's Name\":\"Invalid reference number\"}]\""
@@ -43,7 +43,7 @@
       "id": "mpesa",
       "label": "M-Pesa",
       "manifestStatus": "live",
-      "checkedAt": "2026-11-28T13:05:36Z",
+      "checkedAt": "2026-12-04T05:17:09Z",
       "status": "not-checked",
       "detail": "Geo-restricted to Ethiopian IPs, not checked from CI."
     },
@@ -51,7 +51,7 @@
       "id": "dashen",
       "label": "Dashen",
       "manifestStatus": "live",
-      "checkedAt": "2026-11-28T13:05:38Z",
+      "checkedAt": "2026-12-04T05:17:11Z",
       "status": "live",
       "detail": "Endpoint answers in the expected shape.",
       "observed": "400 application/json \"Transaction not found\""
@@ -60,7 +60,7 @@
       "id": "awash",
       "label": "Awash",
       "manifestStatus": "live",
-      "checkedAt": "2026-11-28T13:05:38Z",
+      "checkedAt": "2026-12-04T05:17:11Z",
       "status": "live",
       "detail": "Endpoint answers in the expected shape.",
       "observed": "200 text/html \"Receipt not found\""
@@ -69,7 +69,7 @@
       "id": "zemen",
       "label": "Zemen",
       "manifestStatus": "in-development",
-      "checkedAt": "2026-11-28T13:05:38Z",
+      "checkedAt": "2026-12-04T05:17:12Z",
       "status": "in-development",
       "detail": "Endpoint answers in the expected shape. Parser still needs a real receipt.",
       "observed": "404 application/json \"Transaction not found.\""
@@ -78,7 +78,7 @@
       "id": "cbebirr",
       "label": "CBE Birr",
       "manifestStatus": "live",
-      "checkedAt": "2026-11-28T13:05:38Z",
+      "checkedAt": "2026-12-04T05:17:14Z",
       "status": "live",
       "detail": "Endpoint answers in the expected shape.",
       "observed": "200 text/html \"Auto Receipt\""
@@ -87,7 +87,7 @@
       "id": "siinqee",
       "label": "Siinqee",
       "manifestStatus": "live",
-      "checkedAt": "2026-11-28T13:05:38Z",
+      "checkedAt": "2026-12-04T05:17:16Z",
       "status": "live",
       "detail": "Endpoint answers in the expected shape.",
       "observed": "404 text/html \"Siinqee Bank - Transaction Not Found\""
@@ -96,23 +96,25 @@
       "id": "ebirr",
       "label": "eBirr",
       "manifestStatus": "live",
-      "checkedAt": "2026-11-28T13:05:41Z",
-      "status": "degraded",
-      "detail": "Endpoint unreachable: socket hang up."
+      "checkedAt": "2026-12-04T05:17:14Z",
+      "status": "live",
+      "detail": "Endpoint answers in the expected shape.",
+      "observed": "200 text/html \"Not Found Page\""
     },
     {
       "id": "nib",
       "label": "Nib",
       "manifestStatus": "in-development",
-      "checkedAt": "2026-11-28T13:05:41Z",
-      "status": "degraded",
-      "detail": "Endpoint unreachable: socket hang up."
+      "checkedAt": "2026-12-04T05:17:14Z",
+      "status": "in-development",
+      "detail": "Endpoint answers in the expected shape. Parser still needs a real receipt.",
+      "observed": "200 text/html \"Not Found Page\""
     },
     {
       "id": "wegagen",
       "label": "Wegagen",
       "manifestStatus": "live",
-      "checkedAt": "2026-11-28T13:05:39Z",
+      "checkedAt": "2026-12-04T05:17:15Z",
       "status": "live",
       "detail": "Endpoint answers in the expected shape.",
       "observed": "200 application/json \"Transaction not found in Daily or History\""
@@ -121,23 +123,25 @@
       "id": "ahadu",
       "label": "Ahadu",
       "manifestStatus": "in-development",
-      "checkedAt": "2026-11-28T13:05:41Z",
-      "status": "degraded",
-      "detail": "Endpoint unreachable: socket hang up."
+      "checkedAt": "2026-12-04T05:17:14Z",
+      "status": "in-development",
+      "detail": "Endpoint answers in the expected shape. Parser still needs a real receipt.",
+      "observed": "200 text/html \"Not Found Page\""
     },
     {
       "id": "kaafi",
       "label": "KAAFI",
       "manifestStatus": "in-development",
-      "checkedAt": "2026-11-28T13:05:41Z",
-      "status": "degraded",
-      "detail": "Endpoint unreachable: socket hang up."
+      "checkedAt": "2026-12-04T05:17:14Z",
+      "status": "in-development",
+      "detail": "Endpoint answers in the expected shape. Parser still needs a real receipt.",
+      "observed": "200 text/html \"Not Found Page\""
     },
     {
       "id": "abay",
       "label": "Abay",
       "manifestStatus": "in-development",
-      "checkedAt": "2026-11-28T13:05:36Z",
+      "checkedAt": "2026-12-04T05:17:09Z",
       "status": "in-development",
       "detail": "No public receipt endpoint known yet."
     },
@@ -145,7 +149,7 @@
       "id": "addis",
       "label": "Addis Bank",
       "manifestStatus": "in-development",
-      "checkedAt": "2026-11-28T13:05:36Z",
+      "checkedAt": "2026-12-04T05:17:09Z",
       "status": "in-development",
       "detail": "No public receipt endpoint known yet."
     },
@@ -153,7 +157,7 @@
       "id": "amhara",
       "label": "Amhara",
       "manifestStatus": "in-development",
-      "checkedAt": "2026-11-28T13:05:36Z",
+      "checkedAt": "2026-12-04T05:17:09Z",
       "status": "in-development",
       "detail": "No public receipt endpoint known yet."
     },
@@ -161,7 +165,7 @@
       "id": "berhan",
       "label": "Berhan",
       "manifestStatus": "in-development",
-      "checkedAt": "2026-11-28T13:05:36Z",
+      "checkedAt": "2026-12-04T05:17:09Z",
       "status": "in-development",
       "detail": "No public receipt endpoint known yet."
     },
@@ -169,7 +173,7 @@
       "id": "bunna",
       "label": "Bunna",
       "manifestStatus": "live",
-      "checkedAt": "2026-11-28T13:05:39Z",
+      "checkedAt": "2026-12-04T05:17:13Z",
       "status": "live",
       "detail": "Endpoint answers in the expected shape.",
       "observed": "200 application/json \"Something went wrong!\""
@@ -178,7 +182,7 @@
       "id": "enat",
       "label": "Enat",
       "manifestStatus": "in-development",
-      "checkedAt": "2026-11-28T13:05:36Z",
+      "checkedAt": "2026-12-04T05:17:09Z",
       "status": "in-development",
       "detail": "No public receipt endpoint known yet."
     },
@@ -186,7 +190,7 @@
       "id": "global",
       "label": "Global Bank",
       "manifestStatus": "in-development",
-      "checkedAt": "2026-11-28T13:05:36Z",
+      "checkedAt": "2026-12-04T05:17:09Z",
       "status": "in-development",
       "detail": "No public receipt endpoint known yet."
     },
@@ -194,7 +198,7 @@
       "id": "lion",
       "label": "Lion Bank",
       "manifestStatus": "in-development",
-      "checkedAt": "2026-11-28T13:05:36Z",
+      "checkedAt": "2026-12-04T05:17:09Z",
       "status": "in-development",
       "detail": "No public receipt endpoint known yet."
     },
@@ -202,7 +206,7 @@
       "id": "oromia",
       "label": "Oromia Bank",
       "manifestStatus": "in-development",
-      "checkedAt": "2026-11-28T13:05:36Z",
+      "checkedAt": "2026-12-04T05:17:09Z",
       "status": "in-development",
       "detail": "No public receipt endpoint known yet."
     },
@@ -210,7 +214,7 @@
       "id": "hibret",
       "label": "Hibret",
       "manifestStatus": "in-development",
-      "checkedAt": "2026-11-28T13:05:36Z",
+      "checkedAt": "2026-12-04T05:17:09Z",
       "status": "in-development",
       "detail": "No public receipt endpoint known yet."
     },
@@ -218,7 +222,7 @@
       "id": "zamzam",
       "label": "ZamZam",
       "manifestStatus": "live",
-      "checkedAt": "2026-11-28T13:05:42Z",
+      "checkedAt": "2026-12-04T05:17:17Z",
       "status": "live",
       "detail": "Endpoint answers in the expected shape.",
       "observed": "200 application/json \"null\""
@@ -227,7 +231,7 @@
       "id": "hijra",
       "label": "Hijra",
       "manifestStatus": "in-development",
-      "checkedAt": "2026-11-28T13:05:36Z",
+      "checkedAt": "2026-12-04T05:17:09Z",
       "status": "in-development",
       "detail": "No public receipt endpoint known yet."
     },
@@ -235,7 +239,7 @@
       "id": "shabelle",
       "label": "Shabelle",
       "manifestStatus": "in-development",
-      "checkedAt": "2026-11-28T13:05:36Z",
+      "checkedAt": "2026-12-04T05:17:09Z",
       "status": "in-development",
       "detail": "No public receipt endpoint known yet."
     },
@@ -243,7 +247,7 @@
       "id": "goh",
       "label": "Goh Betoch",
       "manifestStatus": "in-development",
-      "checkedAt": "2026-11-28T13:05:36Z",
+      "checkedAt": "2026-12-04T05:17:09Z",
       "status": "in-development",
       "detail": "No public receipt endpoint known yet."
     },
@@ -251,7 +255,7 @@
       "id": "tsedey",
       "label": "Tsedey",
       "manifestStatus": "in-development",
-      "checkedAt": "2026-11-28T13:05:36Z",
+      "checkedAt": "2026-12-04T05:17:09Z",
       "status": "in-development",
       "detail": "No public receipt endpoint known yet."
     },
@@ -259,7 +263,7 @@
       "id": "gadaa",
       "label": "Gadaa",
       "manifestStatus": "in-development",
-      "checkedAt": "2026-11-28T13:05:36Z",
+      "checkedAt": "2026-12-04T05:17:09Z",
       "status": "in-development",
       "detail": "No public receipt endpoint known yet."
     },
@@ -267,7 +271,7 @@
       "id": "rammis",
       "label": "Rammis",
       "manifestStatus": "in-development",
-      "checkedAt": "2026-11-28T13:05:36Z",
+      "checkedAt": "2026-12-04T05:17:09Z",
       "status": "in-development",
       "detail": "No public receipt endpoint known yet."
     },
@@ -275,7 +279,7 @@
       "id": "cbe-new",
       "label": "CBE (Receipt ID alias)",
       "manifestStatus": "live",
-      "checkedAt": "2026-11-28T13:05:37Z",
+      "checkedAt": "2026-12-04T05:17:13Z",
       "status": "live",
       "detail": "Endpoint answers in the expected shape.",
       "observed": "500 application/problem+json \"Security Alert: Invalid or tampered legacy token!\""

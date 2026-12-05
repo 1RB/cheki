@@ -86,7 +86,7 @@ A failed item has `success: false`, `status` and `error`, plus `fallbackUrl` whe
 ```ts
 const { banks } = await cheki.getBanks();
 for (const b of banks) console.log(b.id, b.name, b.type, b.status, b.beta, b.requiresAccount, b.accountDigits);
-// b.beta: live, but not yet confirmed with enough real receipts (M-Pesa, ZamZam, CBE Birr, Bunna, Wegagen, Siinqee, KAAFI, Abay, Hijra, Rammis, Amhara)
+// b.beta: live, but not yet confirmed with enough real receipts (M-Pesa, ZamZam, CBE Birr, Bunna, Wegagen, Siinqee, KAAFI, Abay, Hijra, Rammis, Amhara, Zemen)
 // b.code is a deprecated alias of b.id
 // b.formats: the bank's receipt formats, current first (status "current" | "legacy" | "deprecated")
 console.log(banks.find((b) => b.id === "cbe")?.formats.find((f) => f.supported)?.label); // "Receipt ID or mbreciept.cbe.com.et link"

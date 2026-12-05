@@ -66,7 +66,7 @@ A failed item has `http_status` and `error`, plus `fallback_url` when the server
 
 ```python
 for bank in cheki.get_banks():
-    print(bank.id, bank.name, bank.type, bank.status, bank.beta)   # bank.code is an alias of bank.id; beta: M-Pesa, ZamZam, CBE Birr, Bunna, Wegagen, Siinqee, KAAFI, Abay, Hijra, Rammis, Amhara
+    print(bank.id, bank.name, bank.type, bank.status, bank.beta)   # bank.code is an alias of bank.id; beta: M-Pesa, ZamZam, CBE Birr, Bunna, Wegagen, Siinqee, KAAFI, Abay, Hijra, Rammis, Amhara, Zemen
 
 health = cheki.get_health()   # cached up to 5 minutes server-side
 print(health.status, health.checked_at, health.cached)

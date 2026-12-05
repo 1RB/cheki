@@ -30,7 +30,7 @@ const SAMPLE: Record<string, string> = {
   "receipt.dashensuperapp.com": "https://receipt.dashensuperapp.com/receipt/FT26SAMPLE02",
   "api.dashensuperapp.com": "https://api.dashensuperapp.com/receipts/Within-Dashen-Transfer-FT26SAMPLE03.pdf",
   "awashpay.awashbank.com": "https://awashpay.awashbank.com:8225/-AWSSAMPLE01",
-  "share.zemenbank.com": "https://share.zemenbank.com/rt/ZMNSAMPLE01/pdf",
+  "share.zemenbank.com": "https://share.zemenbank.com/ft/12345678108IBET250000001/pdf",
   "cbepay1.cbe.com.et": "https://cbepay1.cbe.com.et/aureceipt?TID=CBRSAMPLE01&PH=251911000001",
   "cbepay2.cbe.com.et": "https://cbepay2.cbe.com.et/aureceipt?TID=CBRSAMPLE02",
   "receipt.ebirr.com": "https://receipt.ebirr.com/siinqee/TOKSAMPLE01",

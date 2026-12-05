@@ -25,21 +25,21 @@ vi.mock("@/lib/manifest/loader", async (importOriginal) => {
   };
 });
 
-const base = { bank: "zemen", consent: true };
+const base = { bank: "nib", consent: true };
 
 describe("validateContribution", () => {
   it("accepts a share link for an in-development bank", () => {
     const r = validateContribution({ ...base, link: "https://share.zemenbank.com/rt/ABCDEFGH1234567890123456/pdf", credit: "@tester" });
     expect(r.ok).toBe(true);
     if (r.ok) {
-      expect(r.value.bank).toBe("zemen");
+      expect(r.value.bank).toBe("nib");
       expect(r.value.link).toContain("share.zemenbank.com");
       expect(r.value.credit).toBe("@tester");
     }
   });
 
   it("requires the consent box", () => {
-    const r = validateContribution({ bank: "zemen", link: "https://share.zemenbank.com/rt/x/pdf" });
+    const r = validateContribution({ bank: "nib", link: "https://share.zemenbank.com/rt/x/pdf" });
     expect(r.ok).toBe(false);
     const r2 = validateContribution({ bank: "zemen", consent: "true", link: "https://share.zemenbank.com/rt/x/pdf" });
     expect(r2.ok).toBe(false);
@@ -130,7 +130,7 @@ describe("contributeLeadMode", () => {
     "addis", "berhan", "enat", "global", "lion", "oromia",
     "hibret", "shabelle", "goh", "tsedey", "gadaa",
   ];
-  const linkFirst = ["zemen", "nib", "ahadu"];
+  const linkFirst = ["nib", "ahadu"];
 
   it("leads with a screenshot for banks with no known endpoint", () => {
     for (const id of screenshotFirst) expect(contributeLeadMode(id), id).toBe("screenshot");
@@ -305,9 +305,9 @@ describe("POST /api/contribute", () => {
     vi.stubEnv("TELEGRAM_CONTRIB_CHAT_ID", "123");
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true }))));
     const { POST } = await import("@/app/api/contribute/route");
-    expect((await POST(makeReq({ bank: "zemen" }, "7.7.7.7"))).status).toBe(400);
-    for (let i = 0; i < 4; i++) await POST(makeReq({ bank: "zemen" }, "7.7.7.7"));
-    const limited = await POST(makeReq({ bank: "zemen" }, "7.7.7.7"));
+    expect((await POST(makeReq({ bank: "nib" }, "7.7.7.7"))).status).toBe(400);
+    for (let i = 0; i < 4; i++) await POST(makeReq({ bank: "nib" }, "7.7.7.7"));
+    const limited = await POST(makeReq({ bank: "nib" }, "7.7.7.7"));
     expect(limited.status).toBe(429);
     expect(limited.headers.get("Retry-After")).toBeTruthy();
   });

@@ -385,7 +385,7 @@ export const articles: Article[] = [
     slug: "ethiopian-bank-receipt-formats",
     title: "Ethiopian Bank Receipt Formats: A Complete Reference",
     description:
-      "Ethiopian bank receipt reference formats, endpoint URLs and response types in one place: CBE, Telebirr, BOA, M-Pesa, Dashen, Awash, CBE Birr, Siinqee, eBirr, ZamZam, Bunna, Wegagen, KAAFI, Abay, Hijra, Rammis, Amhara, and Zemen in development.",
+      "Ethiopian bank receipt reference formats, endpoint URLs and response types in one place: CBE, Telebirr, BOA, M-Pesa, Dashen, Awash, CBE Birr, Siinqee, eBirr, ZamZam, Bunna, Wegagen, KAAFI, Abay, Hijra, Rammis, Amhara and Zemen.",
     category: "technical",
     excerpt:
       `A reference for Ethiopian bank receipt formats. Reference patterns, endpoint URLs, required fields, and response types for the ${LIVE_BANK_COUNT} live banks and wallets (${DIRECT_BANK_COUNT} checked directly from cheki.et), plus the ones still in research.`,
@@ -575,19 +575,20 @@ export const articles: Article[] = [
 
       { type: "heading", text: "How to verify Awash with cheki" },
       { type: "text", text: "Paste the full share link from your Awash SMS or app into cheki. A Transaction ID on its own is not enough. The parser will extract the Transaction ID, receiver, amount, date, and other fields from the official HTML receipt. cheki handles all receipt variants (Transfer successful, Transaction successful, Transaction Details, Telebirr Transfer) including IPS bank transfers, merchant payments, send-to-wallet, and other-bank transfers." },
-      { type: "heading", text: "Zemen Bank (in development)" },
+      { type: "heading", text: "Zemen Bank" },
       {
         type: "table",
         headers: ["Field", "Value"],
         rows: [
-          ["URL format", "https://share.zemenbank.com/rt/{TOKEN}/pdf (inferred)"],
-          ["Response format", "PDF (inferred)"],
-          ["Input needed", "The full share link. The token's format is not confirmed yet"],
-          ["Account number required", "No"],
+          ["URL format", "https://share.zemenbank.com/ft/{TOKEN}/pdf"],
+          ["Token", "Last 8 digits of the payer's account + the 16-character Reference No"],
+          ["Response format", "PDF (bilingual VAT invoice)"],
+          ["Input needed", "The share link or receipt QR, or the Reference No + last 8 digits of the payer's account"],
+          ["Account number required", "Only without the link: the payer's, not the recipient's"],
           ["Geo-blocked", "No"],
         ],
       },
-      { type: "text", text: "cheki does not check Zemen receipts yet: its parser has not been tested on a real receipt." },
+      { type: "text", text: "The Reference No on its own returns not found: Zemen puts the payer account's last 8 digits in front of it. The receipt masks that account (103****1234), so a merchant should ask for the share link or QR." },
 
       { type: "heading", text: "CBE Birr" },
       {
@@ -779,7 +780,7 @@ export const articles: Article[] = [
     relatedPages: ["/endpoints", "/banks"],
     seo: {
       title: "Ethiopian Bank Receipt Formats: Complete Reference",
-      description: "Ethiopian bank receipt reference formats, endpoint URLs and response types: CBE, Telebirr, BOA, M-Pesa, Dashen, Awash, CBE Birr, Siinqee, eBirr, ZamZam, Bunna, Wegagen, KAAFI, Abay, Hijra, Rammis, Amhara, and Zemen in development.",
+      description: "Ethiopian bank receipt reference formats, endpoint URLs and response types: CBE, Telebirr, BOA, M-Pesa, Dashen, Awash, CBE Birr, Siinqee, eBirr, ZamZam, Bunna, Wegagen, KAAFI, Abay, Hijra, Rammis, Amhara and Zemen.",
       keywords: ["ethiopian bank receipt format", "ethiopian bank receipt formats", "cbe receipt format", "telebirr receipt format", "boa receipt json", "CBE FT reference", "telebirr transaction ID format", "BOA receipt endpoint", "ethiopian bank API", "receipt verification reference pattern"],
     },
   },
@@ -1320,7 +1321,7 @@ export const articles: Article[] = [
         rows: [
           ["Live, checked directly", String(DIRECT_BANK_COUNT), directBankList()],
           ["Live, via the official receipt page", String(LIVE_BANK_COUNT - DIRECT_BANK_COUNT), linkOutNote()],
-          ["In development", String(IN_DEVELOPMENT_BANK_COUNT), "Every other bank on the banks page, including Zemen and the eBirr tenants Nib and Ahadu. Each goes live once a real receipt confirms its parser."],
+          ["In development", String(IN_DEVELOPMENT_BANK_COUNT), "Every other bank on the banks page, including the eBirr tenants Nib and Ahadu. Each goes live once a real receipt confirms its parser."],
         ],
       },
 

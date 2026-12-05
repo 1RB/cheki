@@ -104,10 +104,10 @@ describe("detectBankFromUrl", () => {
   });
 
   it("detects Zemen receipt URLs", () => {
-    const result = detectBankFromUrl("https://share.zemenbank.com/rt/REF123/pdf");
+    const result = detectBankFromUrl("https://share.zemenbank.com/ft/12345678108IBET250000001/pdf");
     expect(result).not.toBeNull();
     expect(result!.bank).toBe("zemen");
-    expect(result!.reference).toBe("REF123");
+    expect(result!.reference).toBe("12345678108IBET250000001");
   });
 
   it("detects M-Pesa receipt URLs", () => {

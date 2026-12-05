@@ -10,7 +10,7 @@
  *   - receipts.dashenbanksc.com/receipt/... → Dashen
  *   - receipt.dashensuperapp.com/...        → Dashen (legacy)
  *   - awashpay.awashbank.com:8225/-{ref}   → Awash
- *   - share.zemenbank.com/rt/{ref}/pdf      → Zemen
+ *   - share.zemenbank.com/ft/{token}/pdf    → Zemen (token = payer acct last 8 + ref)
  *   - m-pesabusiness.safaricom.et/...       → M-Pesa
  *   - cbepay1.cbe.com.et/aureceipt?TID=     → CBE Birr
  *   - receipt.ebirr.com/{tenant}/{token}    → eBirr white-label (Siinqee, …)
@@ -266,12 +266,13 @@ export function detectBankFromUrl(input: string): DetectedReceipt | null {
       }
     }
 
-    // Zemen: https://share.zemenbank.com/rt/{REFERENCE}/pdf
+    // Zemen: https://share.zemenbank.com/ft/{TOKEN}/pdf (also the receipt QR).
+    // TOKEN = last 8 digits of the payer's account + the 16-character
+    // reference. The whole token is the lookup key (format zemen-share-pdf).
     if (hostIs(host, "zemenbank.com")) {
       const parts = url.pathname.split("/").filter(Boolean);
-      // parts = ["rt", "REFERENCE", "pdf"] - take the middle part
-      if (parts.length >= 2) return { bank: "zemen", reference: parts[1] };
-      if (parts.length === 1) return { bank: "zemen", reference: parts[0] };
+      const token = parts.length >= 2 ? parts[1] : parts[0];
+      if (token) return { bank: "zemen", reference: token };
     }
 
     // M-Pesa: https://m-pesabusiness.safaricom.et/api/receipt/getReceipt?trxNo={REFERENCE}
