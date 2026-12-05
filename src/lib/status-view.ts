@@ -38,23 +38,55 @@ export const STATE_LABEL: Record<BankState, string> = {
   unsupported: "Not supported yet",
 };
 
-/** One sentence under the label: what the state means for a check right now. */
-export function stateMeaning(state: BankState, bank: string, measuredFrom: string, kind?: FailureKind): string {
+/**
+ * One sentence under the label: what the state means for a check right now.
+ *
+ * `cadence` is the status file's: "hourly" for the v2 check (up to 3
+ * attempts a run, a failure kind on every failure), "daily" for the bundled
+ * fallback file, which has neither. Only an hourly reading is described with
+ * its attempts, and a failure's cause is only stated when its kind is known.
+ */
+export function stateMeaning(
+  state: BankState,
+  bank: string,
+  measuredFrom: string,
+  kind?: FailureKind,
+  cadence: "hourly" | "daily" = "hourly",
+): string {
+  const never = `A failed check says "couldn't check", never "fake".`;
+  if (cadence === "daily") {
+    switch (state) {
+      case "working":
+        return `cheki can check ${bank} receipts. The endpoint answered the last daily check in the expected shape.`;
+      case "degraded":
+      case "down":
+      case "unreachable":
+        return `The last daily check of ${bank} from ${measuredFrom} did not get the expected answer. Checks from cheki may or may not work right now. ${never}`;
+      case "unknown":
+        return `The last daily check did not check ${bank}, so its state is unknown. ${never}`;
+      default:
+        break;
+    }
+  }
   switch (state) {
     case "working":
       return `cheki can check ${bank} receipts. The endpoint answered the last hourly probe in the expected shape.`;
     case "degraded":
-      return kind === "unexpected-response"
-        ? `${bank} answered the last hourly probe, but not in the expected shape (after 3 attempts). One failed run is often a blip; if the next run fails too, it shows as down. A failed check says "couldn't check", never "fake".`
-        : `Our checker in ${measuredFrom} could not reach ${bank} on the last hourly probe (3 attempts). One failed run is often a blip on the network path, not the bank; if the next run fails too, it shows as unreachable. A failed check says "couldn't check", never "fake".`;
+      if (kind === "unexpected-response") {
+        return `${bank} answered the last hourly probe, but not in the expected shape (after 3 attempts). One failed run is often a blip; if the next run fails too, it shows as down. ${never}`;
+      }
+      if (kind === "unreachable") {
+        return `Our checker in ${measuredFrom} could not reach ${bank} on the last hourly probe (3 attempts). One failed run is often a blip on the network path, not the bank; if the next run fails too, it shows as unreachable. ${never}`;
+      }
+      return `The last hourly probe of ${bank} from ${measuredFrom} did not get the expected answer. One failed run is often a blip; if the next run fails too, it shows as down. ${never}`;
     case "down":
-      return `${bank} checks may fail right now: the endpoint answered differently than expected on two or more hourly probes in a row. A failed check says "couldn't check", never "fake".`;
+      return `${bank} checks may fail right now: the endpoint answered differently than expected on two or more hourly probes in a row. ${never}`;
     case "unreachable":
-      return `Our checker in ${measuredFrom} got no answer from ${bank} on two or more hourly probes in a row. That may be the network between our checker and the bank rather than the bank itself, so checks from cheki may or may not work. A failed check says "couldn't check", never "fake".`;
+      return `Our checker in ${measuredFrom} got no answer from ${bank} on two or more hourly probes in a row. That may be the network between our checker and the bank rather than the bank itself, so checks from cheki may or may not work. ${never}`;
     case "geo":
       return `${bank} only answers Ethiopian networks, so the probe from ${measuredFrom} cannot reach it. From an Ethiopian network, checks usually work.`;
     case "unknown":
-      return `The hourly probe from ${measuredFrom} got no answer from ${bank}, so its state is unknown. A failed check says "couldn't check", never "fake".`;
+      return `The hourly probe from ${measuredFrom} got no answer from ${bank}, so its state is unknown. ${never}`;
     case "unsupported":
       return `cheki does not check ${bank} receipts yet, whatever its endpoint does.`;
   }

@@ -7,7 +7,9 @@ import { loadStatus } from "@/lib/status/source";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-// Up to 3 attempts per bank (0 s, 1 s, 3 s apart, 5 s each), all banks in parallel.
+// Up to 3 attempts per bank (0 s, 1 s, 3 s apart, 5 s each; 15 s for a slow
+// bank such as Zemen), all banks in parallel. ROUTE_PROBE caps each bank at
+// 24 s, retries included, so the route stays inside this limit.
 export const maxDuration = 30;
 
 /**

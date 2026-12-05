@@ -693,7 +693,7 @@ export const endpointDocs: EndpointDoc[] = [
     ],
     redactedExample: "https://abaymobile.com.et/info/XXXFTRMXXXXXXXXXXXXXXXXXXXX",
     fieldsParsed: ["senderName", "senderAccount", "receiverName", "receiverAccount", "amount", "currency", "date", "reference", "transactionType", "reason", "serviceFee", "serviceFeeVat"],
-    unknownRef: 'HTTP 404 text/html, a short "404 Not Found" page.',
+    unknownRef: 'HTTP 404 text/html, a short "Abay Bank Info" page reading "404" / "Not Found".',
     gotchas: [
       "The page is about 2 MB because the logo, stamp and QR are inline base64 images, so the parser allows the PDF size cap.",
       "The token is opaque to the gate; the parser itself requires the page's Reference No to equal the token's first 16 characters, and the page's own download links to carry the same token.",
@@ -706,8 +706,11 @@ export const endpointDocs: EndpointDoc[] = [
     fixture: "tests/parsers/abay.test.ts",
     probe: {
       ref: "000CHEK00000000000000000000",
-      expect: { status: 404, contentType: "text/html", bodyIncludes: ["404 Not Found"] },
-      observed: "cheki, 2026-12-01",
+      // The page puts "404" and "Not Found" in separate elements, so the
+      // raw body never holds "404 Not Found" (the probe read SHAPE_CHANGED on
+      // every run, 2026-12-05).
+      expect: { status: 404, contentType: "text/html", bodyIncludes: ["<title>Abay Bank Info</title>", "Not Found"] },
+      observed: "cheki, 2026-12-05",
     },
   },
   unknownBank("addis"),

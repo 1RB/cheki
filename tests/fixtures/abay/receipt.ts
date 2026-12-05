@@ -34,4 +34,6 @@ ${tr("15% VAT on service fee", "ETB 0.3")}
 </body></html>`;
 }
 
-export const SYNTH_ABAY_NOT_FOUND = "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>";
+/** Abay's unknown-token page as served on 2026-12-05 (styles left out): "404" and "Not Found" sit in separate elements. */
+export const SYNTH_ABAY_NOT_FOUND =
+  '<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8">\n  <title>Abay Bank Info</title>\n</head>\n<body>\n  <div class="container">\n    <div class="error-code">404</div>\n    <div class="message">Not Found</div>\n    \n  </div>\n</body>\n</html>\n';

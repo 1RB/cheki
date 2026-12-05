@@ -122,7 +122,7 @@ export function StatusView({ status, traffic }: { status: StatusFile; traffic?: 
                       <Chevron />
                     </summary>
                     <div className="st-body ref-disclose">
-                      <p>{stateMeaning(r.state, label, from, h?.failureKind)}</p>
+                      <p>{stateMeaning(r.state, label, from, h?.failureKind, cadence)}</p>
                       {workaround(r.state, label)}
                       <dl className="st-facts">
                         {h?.detail && (

@@ -173,6 +173,9 @@ export abstract class BaseParser {
         bank: this.bankName,
         message: "Our server can't reach this bank (it blocks cloud IPs). Open the receipt directly:",
         fallbackUrl: options.fallbackUrl,
+        // Keep why it failed (a timeout vs. a refused connection), so the
+        // traffic counters (status/traffic.ts) classify it the same way.
+        ...(result.error.cause ? { cause: result.error.cause } : {}),
       });
     }
     return result;

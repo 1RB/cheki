@@ -208,3 +208,33 @@ describe("source invariants", () => {
     expect(endpointsPage).not.toContain('"Retired"');
   });
 });
+
+describe("daily fallback wording (CodeRabbit #87)", () => {
+  it("stateMeaning makes no hourly or 3-attempt claim for the daily file, nor a cause it does not know", () => {
+    for (const state of ["working", "degraded", "down", "unreachable", "unknown"] as const) {
+      const text = stateMeaning(state, "Awash", "GitHub's cloud", undefined, "daily");
+      expect(text, state).not.toMatch(/hourly|3 attempts|two or more/);
+      expect(text, state).toMatch(/daily/);
+    }
+    expect(stateMeaning("degraded", "Awash", "GitHub's cloud", undefined, "daily")).not.toMatch(/could not reach|got no answer|not in the expected shape/);
+    // An hourly row with no failure kind does not assert a cause either.
+    const hourlyNoKind = stateMeaning("degraded", "Awash", "GitHub's cloud");
+    expect(hourlyNoKind).not.toMatch(/could not reach|3 attempts|not in the expected shape/);
+    // Hourly v2 rows keep the detailed explanations.
+    expect(stateMeaning("degraded", "Awash", "GitHub's cloud", "unreachable", "hourly")).toMatch(/could not reach Awash.*3 attempts/);
+    expect(stateMeaning("degraded", "Awash", "GitHub's cloud", "unexpected-response", "hourly")).toMatch(/not in the expected shape \(after 3 attempts\)/);
+  });
+
+  it("a degraded row in the bundled daily file renders without hourly claims", () => {
+    const daily: StatusFile = {
+      generatedAt: "2026-12-04T05:17:00Z",
+      runner: "GitHub Actions (ubuntu-latest)",
+      checkedGeoRestricted: false,
+      banks: [{ id: "awash", label: "Awash", manifestStatus: "live", status: "degraded", detail: "Unknown-reference response changed: expected HTTP 404, got 503", checkedAt: "2026-12-04T05:17:00Z" }],
+    };
+    const html = renderToStaticMarkup(<StatusView status={daily} />);
+    const awash = html.slice(html.indexOf('id="awash"'), html.indexOf("</li>", html.indexOf('id="awash"')));
+    expect(awash).toMatch(/last daily check/);
+    expect(awash).not.toMatch(/hourly probe|3 attempts/);
+  });
+});

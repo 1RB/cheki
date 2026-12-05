@@ -193,8 +193,44 @@ describe("health check and workflow", () => {
   });
 
   it("the optional Addis runner stays opt-in", () => {
+    const addis = read(".github/workflows/endpoint-health-addis.yml");
+    expect(addis).toMatch(/if: vars\.CHEKI_ADDIS_RUNNER == 'true'/);
+    expect(addis).toMatch(/runs-on: \[self-hosted, addis\]/);
     expect(wf).toMatch(/if: vars\.CHEKI_ADDIS_RUNNER == 'true'/);
-    expect(wf).toMatch(/runs-on: \[self-hosted, addis\]/);
+  });
+
+  it("an offline Addis runner can never hold up the hourly run (CodeRabbit #87)", () => {
+    const addis = read(".github/workflows/endpoint-health-addis.yml");
+    // The self-hosted job lives in its own workflow, with its own concurrency
+    // group and an execution timeout; the hourly workflow has no job on it and
+    // no job that waits for one.
+    expect(wf).not.toMatch(/runs-on:[^\n]*self-hosted/);
+    expect(wf).not.toMatch(/needs:\s*\[?[^\n]*probe-addis/);
+    expect(wf).toMatch(/^ {2}probe:\n(?: {4}.*\n)*? {4}runs-on: ubuntu-latest/m);
+    expect(wf.slice(wf.indexOf("  probe:"), wf.indexOf("    steps:", wf.indexOf("  probe:")))).not.toMatch(/needs:/);
+    expect(addis).toMatch(/timeout-minutes: \d+/);
+    expect(addis).toMatch(/group: endpoint-health-addis/);
+    expect(addis).not.toMatch(/contents: write/);
+    // It reads the newest artifact only when it is fresh, and a missing one never fails the run.
+    expect(wf).toMatch(/7200/);
+    expect(wf).toMatch(/--extra-max-age-minutes 120/);
+    const fetchStep = wf.slice(wf.indexOf("Fetch the newest Addis probe"), wf.indexOf("Probe bank endpoints"));
+    expect(fetchStep).toMatch(/continue-on-error: true/);
+    expect(fetchStep).not.toMatch(/npm|npx|node /);
+  });
+
+  it("only a missing status-data branch starts a fresh history (CodeRabbit #87)", () => {
+    const read_ = wf.slice(wf.indexOf("Read the previous run"), wf.indexOf("Fetch the newest Addis probe"));
+    expect(read_).toMatch(/git ls-remote --exit-code --heads origin refs\/heads\/status-data/);
+    // Exit 2 (no such branch) is the only bootstrap path.
+    expect(read_).toMatch(/if \[ "\$rc" -eq 2 \]; then[\s\S]*?cp public\/status\.json/);
+    // An existing branch must be fetched and read, with no "|| true" to hide a failure.
+    expect(read_).not.toMatch(/\|\| true/);
+    expect(read_).not.toMatch(/2>\/dev\/null/);
+    expect(read_).toMatch(/exit 1/);
+    expect(wf).toMatch(/--require-previous/);
+    expect(script).toMatch(/--require-previous/);
+    expect(script).toMatch(/throw new Error\(`--require-previous/);
   });
 });
 

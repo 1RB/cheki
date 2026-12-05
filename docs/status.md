@@ -33,6 +33,7 @@ The history changes every hour. Committing it to `main` would redeploy productio
 
 - the commit job (which runs no repo code) builds one orphan commit with the two files and force-pushes it to `status-data`, so the branch never grows and nothing notifies;
 - `vercel.json` only deploys `main`, so the push never builds;
+- the next run reads the branch back (`git ls-remote --exit-code`, then `git fetch`). Only a branch that does not exist starts fresh from the bundled file and an empty history; if the branch exists but can't be fetched, or its files don't validate (`--require-previous`), the run fails and publishes nothing, so a GitHub hiccup never wipes the 7-day history or a failure streak;
 - the site reads `https://raw.githubusercontent.com/1RB/cheki/status-data/status.json` (and `status-history.json`) through Next's data cache, at most once per 5 minutes per file. `/status.json` and `/status-history.json` are `beforeFiles` rewrites to `/api/status` and `/api/status/history`, so the live file wins over the bundled one.
 
 Alternatives considered: the Actions cache is not readable from Vercel; artifacts need an authenticated API call and expire; committing to `main` only on state changes still redeploys on every flap and leaves the uptime stale. A file on a branch is public, needs no token, and is one `git show` away for the next run.
@@ -64,13 +65,13 @@ GitHub's runners are outside Ethiopia, so Telebirr and M-Pesa (which only answer
 
 1. On a small always-on machine in Ethiopia (a VPS at an Ethiopian host, or a Raspberry Pi on an office line), with Node 20 and git installed, add a runner: GitHub → 1RB/cheki → Settings → Actions → Runners → New self-hosted runner. When `config.sh` asks for labels, add `addis` (it gets `self-hosted` automatically). Install it as a service (`sudo ./svc.sh install && sudo ./svc.sh start`).
 2. Settings → Secrets and variables → Actions → Variables: set `CHEKI_ADDIS_RUNNER` to `true`. Optionally set `CHEKI_ADDIS_RUNNER_NAME` (default `self-hosted runner (Addis Ababa, ET)`).
-3. The next hourly run adds a `probe-addis` job: it runs `health-check --only-geo` on that runner (geo-restricted banks only, same retries) and hands its results to the main probe, which uses them instead of "not checked". `/status` then names both vantages.
+3. `.github/workflows/endpoint-health-addis.yml` then runs every hour at :05 on that runner: `health-check --only-geo` (geo-restricted banks only, same retries), uploaded as a `geo-probes` artifact. The main hourly run (:17) reads the newest such artifact from `main` and uses it instead of "not checked" only when it is at most 2 hours old; `/status` then names both vantages.
 
 Things to know:
 
 - **Security.** This repository is public. A self-hosted runner executes whatever a workflow sends it, and GitHub's advice is not to use them with public repositories. Keep it acceptable by: Settings → Actions → General → "Require approval for all outside collaborators" for fork pull requests; running the runner as an unprivileged user on a machine with nothing else on it; never giving it secrets. Only this workflow (schedule and manual dispatch) targets the `addis` label.
-- **If the runner is offline**, the `probe-addis` job waits in the queue and the hourly run waits with it (GitHub keeps a queued job up to 24 hours). Set `CHEKI_ADDIS_RUNNER` back to `false` (or delete it) while the machine is down.
-- A failed Addis probe does not fail the run: `probe-addis` is `continue-on-error`, and the main probe goes ahead without its results.
+- **If the runner is offline**, only the Addis workflow waits in the queue (GitHub keeps a queued job up to 24 hours; its own concurrency group keeps at most one pending run). The main hourly run never waits for it: with no artifact from the last 2 hours, Telebirr and M-Pesa show "not checked" and every other bank keeps updating. Set `CHEKI_ADDIS_RUNNER` back to `false` (or delete it) while the machine is down.
+- A failed or malformed Addis probe does not fail the run: the main run ignores a missing, stale or malformed `geo-probes.json`, drops any result that is not a valid probe result, and only accepts results for the geo-restricted banks.
 
 ## Running it locally
 

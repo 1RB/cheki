@@ -17,9 +17,17 @@ name: Endpoint health
 #
 # GitHub runners are outside Ethiopia, so geo-restricted endpoints (Telebirr,
 # M-Pesa) are "not-checked". Setting the repository variable
-# CHEKI_ADDIS_RUNNER to "true" adds a probe from a self-hosted runner
-# labelled `addis` for those banks (docs/status.md explains the setup and
-# its security trade-offs). It is optional and off by default.
+# CHEKI_ADDIS_RUNNER to "true" turns on endpoint-health-addis.yml, a probe
+# from a self-hosted runner labelled `addis` for those banks
+# (docs/status.md explains the setup and its security trade-offs). This run
+# never waits for it: it reads that workflow's newest `geo-probes` artifact
+# and uses it only when it is at most 2 hours old, so an offline runner
+# leaves those banks "not-checked" and every other bank keeps updating.
+#
+# Publication is all-or-nothing on the previous run: if the status-data
+# branch exists but can't be read, this run stops before probing rather than
+# start a fresh history (which would wipe 7 days of uptime and every failure
+# streak). Only a branch that does not exist at all is a first run.
 #
 # The probe jobs run repo code and dependencies, so they only get a
 # read-only token (not even persisted to disk). The commit job runs no repo
@@ -38,41 +46,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  probe-addis:
-    # Optional Ethiopian vantage for geo-restricted banks. Skipped unless the
-    # repository variable CHEKI_ADDIS_RUNNER is "true".
-    if: vars.CHEKI_ADDIS_RUNNER == 'true'
-    runs-on: [self-hosted, addis]
-    timeout-minutes: 10
-    continue-on-error: true
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - run: npm ci --ignore-scripts
-      - name: Probe geo-restricted banks from Addis
-        env:
-          CHEKI_RUNNER: ${{ vars.CHEKI_ADDIS_RUNNER_NAME || 'self-hosted runner (Addis Ababa, ET)' }}
-        run: npx tsx scripts/health-check.ts --only-geo --emit-probes "$RUNNER_TEMP/geo-probes.json"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: geo-probes
-          path: ${{ runner.temp }}/geo-probes.json
-          retention-days: 1
-
   probe:
-    needs: probe-addis
-    # Runs whether the Addis probe was skipped, failed or worked.
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
+      # Only to list and download the Addis workflow's geo-probes artifact.
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,30 +66,60 @@ jobs:
       - run: npm ci --ignore-scripts
 
       - name: Read the previous run from the status-data branch
+        id: prev
         run: |
-          mkdir -p "$RUNNER_TEMP/prev" "$RUNNER_TEMP/out"
-          if git fetch --depth=1 origin status-data 2>/dev/null; then
-            git show FETCH_HEAD:status.json > "$RUNNER_TEMP/prev/status.json" || true
-            git show FETCH_HEAD:status-history.json > "$RUNNER_TEMP/prev/status-history.json" || true
+          mkdir -p "$RUNNER_TEMP/prev" "$RUNNER_TEMP/out" "$RUNNER_TEMP/geo"
+          # --exit-code: 0 the branch exists, 2 it does not, anything else
+          # means GitHub could not be asked. Only "does not exist" is a first run.
+          set +e
+          git ls-remote --exit-code --heads origin refs/heads/status-data > /dev/null
+          rc=$?
+          set -e
+          if [ "$rc" -eq 2 ]; then
+            echo "No status-data branch yet: first run, starting from the bundled snapshot and an empty history."
+            cp public/status.json "$RUNNER_TEMP/prev/status.json"
+            echo "required=false" >> "$GITHUB_OUTPUT"
+          elif [ "$rc" -eq 0 ]; then
+            # The branch exists, so its files must be read; any failure here
+            # fails the job and nothing is published.
+            git fetch --depth=1 origin refs/heads/status-data
+            git show FETCH_HEAD:status.json > "$RUNNER_TEMP/prev/status.json"
+            git show FETCH_HEAD:status-history.json > "$RUNNER_TEMP/prev/status-history.json"
+            echo "required=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Could not check for the status-data branch (git ls-remote exit $rc). Not publishing, so the history and failure streaks are kept."
+            exit 1
           fi
-          # First run: start from the bundled snapshot and an empty history.
-          [ -s "$RUNNER_TEMP/prev/status.json" ] || cp public/status.json "$RUNNER_TEMP/prev/status.json"
 
-      - uses: actions/download-artifact@v4
-        if: needs.probe-addis.result == 'success'
+      - name: Fetch the newest Addis probe (optional)
+        if: vars.CHEKI_ADDIS_RUNNER == 'true'
+        # Never fails the run: without a fresh Addis result the geo-restricted
+        # banks are simply "not-checked".
         continue-on-error: true
-        with:
-          name: geo-probes
-          path: ${{ runner.temp }}/geo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Newest unexpired geo-probes artifact from main, at most 2 hours old.
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=geo-probes&per_page=20" --jq '
+            [.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")
+              | select((now - (.created_at | fromdateiso8601)) <= 7200)] | sort_by(.created_at) | last | .id // empty')
+          if [ -z "$id" ]; then echo "No fresh Addis probe; geo-restricted banks stay not-checked."; exit 0; fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/geo.zip"
+          unzip -o -q "$RUNNER_TEMP/geo.zip" geo-probes.json -d "$RUNNER_TEMP/geo"
 
       - name: Probe bank endpoints
         env:
           CHEKI_RUNNER: GitHub Actions (ubuntu-latest)
         run: |
+          # The script ignores a missing or stale (> 2 h) --extra-probes file,
+          # and with --require-previous refuses to start over on a previous
+          # status or history that does not validate.
           npx tsx scripts/health-check.ts \
             --previous "$RUNNER_TEMP/prev/status.json" \
             --history "$RUNNER_TEMP/prev/status-history.json" \
             --extra-probes "$RUNNER_TEMP/geo/geo-probes.json" \
+            --extra-max-age-minutes 120 \
+            ${{ steps.prev.outputs.required == 'true' && '--require-previous' || '' }} \
             --out-dir "$RUNNER_TEMP/out"
 
       - uses: actions/upload-artifact@v4
@@ -122,6 +132,8 @@ jobs:
 
   commit:
     needs: probe
+    # Only after a successful probe: a failed read of the previous run fails
+    # the probe, so a wiped history is never pushed.
     if: ${{ !cancelled() && needs.probe.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -145,17 +157,24 @@ jobs:
             const fs = require("fs");
             const j = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
             const code = (c) => c === undefined || (typeof c === "string" && /^[A-Z0-9_]{1,40}$/.test(c));
-            const ok = typeof j.generatedAt === "string" && Array.isArray(j.banks) && j.banks.length < 200 &&
-              j.banks.every((b) => typeof b.id === "string" && /^[a-z0-9-]{1,40}(:[a-z0-9-]{1,40})?$/.test(b.id) &&
+            const time = (t) => typeof t === "string" && t.length <= 40 && !Number.isNaN(Date.parse(t));
+            const ID = /^[a-z0-9-]{1,40}(:[a-z0-9-]{1,40})?$/;
+            const ok = time(j.generatedAt) && typeof j.runner === "string" && j.runner.length <= 200 &&
+              typeof j.checkedGeoRestricted === "boolean" && j.schemaVersion === 2 && j.cadence === "hourly" &&
+              Array.isArray(j.banks) && j.banks.length < 200 &&
+              j.banks.every((b) => b && typeof b.id === "string" && ID.test(b.id) &&
+                typeof b.label === "string" && b.label.length <= 200 && time(b.checkedAt) &&
+                ["live", "in-development"].includes(b.manifestStatus) &&
                 ["live", "in-development", "degraded", "down", "not-checked"].includes(b.status) &&
                 (b.observed === undefined || (typeof b.observed === "string" && b.observed.length <= 200)) &&
-                (b.detail === undefined || (typeof b.detail === "string" && b.detail.length <= 500)) &&
-                code(b.errorCode) && (b.lastFailure === undefined || code(b.lastFailure.code)) &&
+                typeof b.detail === "string" && b.detail.length <= 500 &&
+                code(b.errorCode) && (b.lastFailure === undefined || (time(b.lastFailure.at) && code(b.lastFailure.code))) &&
                 (b.uptime7d === undefined || (typeof b.uptime7d === "number" && b.uptime7d >= 0 && b.uptime7d <= 100)));
             const h = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-            const hok = Array.isArray(h.runs) && h.runs.length <= 400 && h.runs.every((r) =>
-              typeof r.at === "string" && r.r && typeof r.r === "object" &&
-              Object.entries(r.r).every(([k, v]) => /^[a-z0-9-]{1,40}(:[a-z0-9-]{1,40})?$/.test(k) && /^(o|[ux]:[A-Z0-9_]{1,40})$/.test(v)));
+            const hok = h.schemaVersion === 1 && Number.isInteger(h.windowDays) && h.windowDays >= 1 && h.windowDays <= 31 &&
+              Array.isArray(h.runs) && h.runs.length <= 400 && h.runs.every((r) =>
+              r && time(r.at) && r.r && typeof r.r === "object" && !Array.isArray(r.r) &&
+              Object.entries(r.r).every(([k, v]) => ID.test(k) && typeof v === "string" && /^(o|[ux]:[A-Z0-9_]{1,40})$/.test(v)));
             if (!ok || !hok) { console.error("status data failed validation"); process.exit(1); }
           ' "$s" "$h"
           git config user.name "github-actions[bot]"

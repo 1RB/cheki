@@ -11,6 +11,7 @@
  *   ok             the bank answered (a receipt, or an answer cheki could not confirm)
  *   notFound       the bank answered that it has no such receipt
  *   endpointError  the bank refused, failed (5xx) or could not be reached
+ *                  (a BOA QR shown decoded-only counts here: BOA did not answer)
  *   timeout        the bank did not answer in time
  *
  * Storage is optional: Upstash Redis over REST, from UPSTASH_REDIS_REST_URL
@@ -21,7 +22,7 @@
  */
 import type { ChekiError, Receipt, Result } from "../core/types";
 import { isNotFoundCode } from "../core/types";
-import { getBank } from "../manifest/loader";
+import { getAllBanks, getBank } from "../manifest/loader";
 import { getParser, getRegisteredBankIds } from "../parsers/registry";
 
 export const TRAFFIC_OUTCOMES = ["ok", "notFound", "endpointError", "timeout"] as const;
@@ -57,7 +58,10 @@ export function hourBucket(d: Date): string {
  * check never reached a bank (bad input, unknown bank, internal error).
  */
 export function trafficOutcome(result: Result<Receipt, ChekiError>): TrafficOutcome | undefined {
-  if (result.ok) return "ok";
+  // A BOA QR shown decoded-only means BOA could not be reached (the verifier
+  // only returns it after the lookup's ENDPOINT_ERROR), so it is an endpoint
+  // failure, never an answer.
+  if (result.ok) return result.value.decodedOnly === true ? "endpointError" : "ok";
   const e = result.error;
   switch (e.kind) {
     case "EXTRACTION_ERROR":
@@ -71,22 +75,45 @@ export function trafficOutcome(result: Result<Receipt, ChekiError>): TrafficOutc
 
 let nameToId: Map<string, string> | undefined;
 
-/** The manifest bank id a result belongs to, or undefined when it can't be told. */
-export function trafficBankId(inputBank: string | undefined, result: Result<Receipt, ChekiError>): string | undefined {
-  const known = (id: string | undefined) => (id && BANK_ID_RE.test(id) && getBank(id) ? getBank(id)!.id : undefined);
-  if (result.ok) return known(result.value.bankCode?.toLowerCase()) ?? known(inputBank?.toLowerCase());
-  const fromInput = known(inputBank?.trim().toLowerCase());
-  if (fromInput) return fromInput;
-  const label = "bank" in result.error ? result.error.bank : undefined;
-  if (!label) return undefined;
+/** Bank display name (as on ChekiError.bank) -> manifest bank id. */
+function bankIdForName(label: string): string | undefined {
   if (!nameToId) {
-    nameToId = new Map();
+    const map = new Map<string, string>();
+    // Manifest names first (the verifier labels its own errors with them),
+    // then parser names. The first id for a name wins, so a parser alias that
+    // shares its bank's name (cbe-new, siinqee-ebirr) never takes it over.
+    for (const b of getAllBanks()) if (!map.has(b.name)) map.set(b.name, b.id);
     for (const id of getRegisteredBankIds()) {
       const p = getParser(id);
-      if (p) nameToId.set(p.bankName, id);
+      if (p && !map.has(p.bankName)) map.set(p.bankName, id);
     }
+    nameToId = map;
   }
-  return known(nameToId.get(label));
+  return nameToId.get(label);
+}
+
+/**
+ * The manifest bank id a result belongs to, or undefined when it can't be told.
+ *
+ * A pasted link overrides the bank the caller typed (a Dashen link sent with
+ * bank "cbe" is checked against Dashen, see reference-input.ts), so the bank
+ * the result names wins over the typed one: a receipt's bankCode, or the bank
+ * an error is labelled with. The typed bank is kept when the error names the
+ * same bank (cbe-new and cbe share a name), and used only when the result
+ * names no bank cheki knows.
+ */
+export function trafficBankId(inputBank: string | undefined, result: Result<Receipt, ChekiError>): string | undefined {
+  const known = (id: string | undefined) => (id && BANK_ID_RE.test(id) && getBank(id) ? getBank(id)!.id : undefined);
+  const fromInput = known(inputBank?.trim().toLowerCase());
+  if (result.ok) return known(result.value.bankCode?.toLowerCase()) ?? fromInput;
+  const label = "bank" in result.error ? result.error.bank : undefined;
+  if (!label) return fromInput;
+  if (fromInput) {
+    const typed = getBank(fromInput)!;
+    if (typed.name === label || getParser(fromInput)?.bankName === label) return fromInput;
+  }
+  // BANK_NOT_SUPPORTED carries an id rather than a name.
+  return known(bankIdForName(label)) ?? known(label.trim().toLowerCase()) ?? fromInput;
 }
 
 async function pipeline(store: Store, commands: (string | number)[][], timeoutMs: number): Promise<unknown[]> {

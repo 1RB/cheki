@@ -7,6 +7,9 @@
  *   npm run health-check -- --previous p.json --history h.json --out-dir dir
  *   npm run health-check -- --only-geo --emit-probes geo.json   # Addis vantage: probe geo-restricted banks only
  *   npm run health-check -- --extra-probes geo.json             # use another vantage's results for those banks
+ *   npm run health-check -- --extra-max-age-minutes 120         # ...only when that file is at most this old
+ *   npm run health-check -- --require-previous                  # fail instead of starting over when the
+ *                                                                 previous status or history does not validate
  *
  * Each bank gets a known-fake reference; the expected error shape lives in
  * src/lib/manifest/endpoints.ts. Every probe makes up to 3 attempts (0 s,
@@ -24,6 +27,7 @@ import { buildProbeTargets, isoNow } from "../src/lib/health";
 import { CI_PROBE, probeAll, type ProbeResult } from "../src/lib/status/probe";
 import { nextStatus, emptyHistory, type StatusHistory } from "../src/lib/status/model";
 import { isStatusFile, isStatusHistory } from "../src/lib/status/source";
+import { readExtraProbes } from "../src/lib/status/extra-probes";
 
 function arg(args: string[], name: string): string | undefined {
   const i = args.indexOf(name);
@@ -51,6 +55,15 @@ async function main() {
   const prevPath = arg(args, "--previous") ?? resolve(publicDir, "status.json");
   const historyPath = arg(args, "--history") ?? resolve(outDir, "status-history.json");
 
+  // The previous run carries the 7-day history and every failure streak. When
+  // it exists (--require-previous) but does not validate, stop before probing: starting over
+  // would publish a one-run history over the real one.
+  const requirePrevious = args.includes("--require-previous");
+  const prev = readJson(prevPath);
+  const hist = readJson(historyPath);
+  if (requirePrevious && !isStatusFile(prev)) throw new Error(`--require-previous: ${prevPath} is missing or not a valid status file`);
+  if (requirePrevious && !isStatusHistory(hist)) throw new Error(`--require-previous: ${historyPath} is missing or not a valid status history`);
+
   let targets = buildProbeTargets({ checkGeoRestricted: checkGeo || onlyGeo });
   if (onlyGeo) targets = targets.filter((t) => t.bank.geoBlocked && !t.formatStatus);
   const results: ProbeResult[] = await probeAll(targets, CI_PROBE);
@@ -63,17 +76,25 @@ async function main() {
   if (onlyGeo) {
     const out = arg(args, "--emit-probes");
     if (!out) throw new Error("--only-geo needs --emit-probes <file>");
-    writeFileSync(out, JSON.stringify({ runner, results }, null, 2) + "\n");
+    writeFileSync(out, JSON.stringify({ generatedAt: isoNow(), runner, results }, null, 2) + "\n");
     console.log(`\nWrote ${out}`);
     return;
   }
 
   // Another vantage's results (the optional Addis runner) replace this run's
   // skipped rows for the same ids, so geo-restricted banks get a real reading.
-  const extra = readJson(arg(args, "--extra-probes")) as { runner?: string; results?: ProbeResult[] } | undefined;
+  // A missing, stale or malformed file is ignored (those banks stay skipped).
+  const maxAge = Number(arg(args, "--extra-max-age-minutes") ?? 120);
+  const geoIds = new Set(targets.filter((t) => t.bank.geoBlocked && !t.formatStatus).map((t) => t.id));
+  const extra = readExtraProbes(readJson(arg(args, "--extra-probes")), {
+    now: Date.now(),
+    maxAgeMs: (Number.isFinite(maxAge) && maxAge > 0 ? maxAge : 120) * 60 * 1000,
+    allowIds: geoIds,
+  });
+  if (extra.reason) console.log(`Extra probes not used: ${extra.reason}`);
   let usedExtra = false;
-  if (extra && Array.isArray(extra.results)) {
-    const byId = new Map(extra.results.filter((r) => r && r.row && typeof r.row.id === "string").map((r) => [r.row.id, r]));
+  if (extra.results.length > 0) {
+    const byId = new Map(extra.results.map((r) => [r.row.id, r]));
     for (let i = 0; i < results.length; i++) {
       const e = byId.get(results[i].row.id);
       if (e && results[i].outcome === "skipped" && e.outcome !== "skipped") {
@@ -83,14 +104,12 @@ async function main() {
     }
   }
 
-  const prev = readJson(prevPath);
-  const hist = readJson(historyPath);
   const { status, history } = nextStatus({
     previous: isStatusFile(prev) ? prev : undefined,
     history: isStatusHistory(hist) ? (hist as StatusHistory) : emptyHistory(),
     results,
     at: isoNow(),
-    runner: usedExtra && extra?.runner ? `${runner} + ${extra.runner}` : runner,
+    runner: usedExtra && extra.runner ? `${runner} + ${extra.runner}` : runner,
     checkedGeoRestricted: checkGeo || usedExtra,
   });
 

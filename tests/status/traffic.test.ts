@@ -171,3 +171,49 @@ describe("a verify is never slowed or failed by counting", () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe("review fixes (CodeRabbit #87)", () => {
+  it("a BOA QR shown decoded-only is an endpoint error, never a bank answer", () => {
+    const decoded = ok({ bankCode: "boa", verified: false, decodedOnly: true } as Receipt);
+    expect(trafficOutcome(decoded)).toBe("endpointError");
+    expect(trafficOutcome(ok({ bankCode: "boa", verified: true } as Receipt))).toBe("ok");
+    expect(trafficOutcome(ok({ bankCode: "boa", verified: true, decodedOnly: false } as Receipt))).toBe("ok");
+    expect(answeredPct({ ok: 0, notFound: 0, endpointError: 1, timeout: 0 })).toBe(0);
+  });
+
+  it("a link that overrides the typed bank is counted against the bank actually asked", () => {
+    // bank "cbe" with a Dashen receipt link: the verifier asks Dashen.
+    expect(trafficBankId("cbe", err({ kind: "ENDPOINT_ERROR", bank: "Dashen Bank", message: "m" }))).toBe("dashen");
+    expect(trafficBankId("cbe", err({ kind: "EXTRACTION_ERROR", bank: "Dashen Bank", message: "m", code: "notFound" }))).toBe("dashen");
+    expect(trafficBankId("cbe", ok({ bankCode: "dashen" } as Receipt))).toBe("dashen");
+  });
+
+  it("covers every bank added in #85/#86 by name", () => {
+    const names: Record<string, string> = {
+      hijra: "Hijra Bank",
+      rammis: "Rammis Bank",
+      abay: "Abay Bank",
+      kaafi: "KAAFI Microfinance",
+      amhara: "Amhara Bank",
+      zemen: "Zemen Bank",
+    };
+    for (const [id, name] of Object.entries(names)) {
+      expect(trafficBankId(undefined, err({ kind: "ENDPOINT_ERROR", bank: name, message: "m" })), id).toBe(id);
+      expect(trafficBankId("cbe", err({ kind: "ENDPOINT_ERROR", bank: name, message: "m" })), id).toBe(id);
+    }
+  });
+
+  it("keeps the typed bank when the error names that same bank (cbe-new shares CBE's name)", () => {
+    expect(trafficBankId("cbe-new", err({ kind: "ENDPOINT_ERROR", bank: "Commercial Bank of Ethiopia", message: "m" }))).toBe("cbe-new");
+    expect(trafficBankId("cbe", err({ kind: "ENDPOINT_ERROR", bank: "Commercial Bank of Ethiopia", message: "m" }))).toBe("cbe");
+    expect(trafficBankId(undefined, err({ kind: "ENDPOINT_ERROR", bank: "Commercial Bank of Ethiopia", message: "m" }))).toBe("cbe");
+    // siinqee-ebirr is a parser alias, not a manifest bank: the name maps to siinqee.
+    expect(trafficBankId(undefined, err({ kind: "ENDPOINT_ERROR", bank: "Siinqee Bank", message: "m" }))).toBe("siinqee");
+  });
+
+  it("falls back to the typed bank only when the error names no bank cheki knows", () => {
+    expect(trafficBankId("awash", err({ kind: "ENDPOINT_ERROR", bank: "Some Other Bank", message: "m" }))).toBe("awash");
+    expect(trafficBankId(undefined, err({ kind: "ENDPOINT_ERROR", bank: "Some Other Bank", message: "m" }))).toBeUndefined();
+    expect(trafficBankId("not-a-bank", err({ kind: "ENDPOINT_ERROR", bank: "Some Other Bank", message: "m" }))).toBeUndefined();
+  });
+});

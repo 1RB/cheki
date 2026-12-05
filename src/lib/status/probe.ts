@@ -15,6 +15,7 @@
  */
 import { evaluate, type BankHealth, type ObservedResponse, type ProbeTarget } from "../health";
 import { assertAllowedUrl, HostNotAllowedError } from "../security/hosts";
+import { pinnedDispatcherFor } from "../http/safe-fetch";
 
 export type FailureKind = "unreachable" | "unexpected-response";
 
@@ -40,6 +41,18 @@ export interface ProbeOptions {
   /** Wait before each attempt, ms. The length is the attempt count. */
   backoffMs: readonly number[];
   timeoutMs: number;
+  /**
+   * Per-bank attempt timeout (manifest bank id -> ms), overriding timeoutMs
+   * for a bank whose real answer is known to take longer.
+   */
+  timeoutByBank?: Readonly<Record<string, number>>;
+  /**
+   * Total time one target may take, retries and waits included. A retry only
+   * starts when its wait and its full timeout still fit, so a slow bank can't
+   * push a caller (the /api/health route) past its own deadline. The first
+   * attempt always runs.
+   */
+  budgetMs?: number;
   /** Injected in tests; defaults to fetchTransport. */
   transport?: Transport;
   /** Injected in tests; defaults to setTimeout. */
@@ -52,8 +65,31 @@ export type Transport = (url: string, headers: Record<string, string> | undefine
 
 /** The hourly CI check: up to 3 attempts, 0 s, 3 s and 10 s apart, 20 s each. */
 export const CI_PROBE: Pick<ProbeOptions, "backoffMs" | "timeoutMs"> = { backoffMs: [0, 3000, 10000], timeoutMs: 20000 };
-/** /api/health answers a caller, so it waits less: 0 s, 1 s, 3 s, 5 s each (worst case about 19 s). */
-export const ROUTE_PROBE: Pick<ProbeOptions, "backoffMs" | "timeoutMs"> = { backoffMs: [0, 1000, 3000], timeoutMs: 5000 };
+/**
+ * Banks whose real answer is slower than the route's 5 s default. Zemen's
+ * share PDF takes about 10 s to answer a real verify (seen on prod,
+ * 2026-12-05), so a 5 s probe read it as unreachable while /api/verify
+ * worked. /api/verify itself allows 15 s (DEFAULT_TIMEOUT_MS in parsers/base.ts).
+ */
+export const SLOW_BANK_PROBE_TIMEOUT_MS: Readonly<Record<string, number>> = Object.freeze({ zemen: 15000 });
+/**
+ * /api/health answers a caller, so it waits less: 0 s, 1 s, 3 s, 5 s each
+ * (worst case about 19 s), 15 s for the slow banks above. No target takes
+ * longer than 24 s, which leaves the route (maxDuration 30 s) headroom: a
+ * slow bank's retry only starts if its full timeout still fits.
+ */
+export const ROUTE_PROBE: Pick<ProbeOptions, "backoffMs" | "timeoutMs" | "timeoutByBank" | "budgetMs"> = {
+  backoffMs: [0, 1000, 3000],
+  timeoutMs: 5000,
+  timeoutByBank: SLOW_BANK_PROBE_TIMEOUT_MS,
+  budgetMs: 24000,
+};
+
+/** The attempt timeout for one target under these options. */
+export function probeTimeoutFor(t: Pick<ProbeTarget, "bank">, opts: Pick<ProbeOptions, "timeoutMs" | "timeoutByBank">): number {
+  const own = opts.timeoutByBank && Object.prototype.hasOwnProperty.call(opts.timeoutByBank, t.bank.id) ? opts.timeoutByBank[t.bank.id] : undefined;
+  return typeof own === "number" && own > 0 ? own : opts.timeoutMs;
+}
 
 const MAX_BODY = 64 * 1024;
 const UA = "Mozilla/5.0 (compatible; cheki-health-check; +https://cheki.et/status)";
@@ -97,7 +133,13 @@ export function responseCode(r: ObservedResponse, problems: string[]): string {
   return "SHAPE_CHANGED";
 }
 
-/** GET with the verifier's host allowlist, no redirects followed, body capped (truncated, not failed). */
+/**
+ * GET with the verifier's host allowlist and the verifier's TLS: the same
+ * per-URL dispatcher choice as safeFetch (pinnedDispatcherFor), so Hijra's and
+ * Rammis' receipt hosts go through the temporary key pin until PIN_END exactly
+ * as /api/verify does, and every other host gets Node's normal TLS. No
+ * redirects followed; body capped (truncated, not failed).
+ */
 export const fetchTransport: Transport = async (url, headers, timeoutMs) => {
   assertAllowedUrl(url);
   const resp = await fetch(url, {
@@ -105,7 +147,8 @@ export const fetchTransport: Transport = async (url, headers, timeoutMs) => {
     redirect: "manual",
     signal: AbortSignal.timeout(timeoutMs),
     headers: { "User-Agent": UA, Accept: "*/*", ...headers },
-  });
+    ...pinnedDispatcherFor(url),
+  } as RequestInit);
   let body = "";
   if (resp.body) {
     const reader = resp.body.getReader();
@@ -137,15 +180,20 @@ export async function probeTarget(t: ProbeTarget, opts: ProbeOptions): Promise<P
   }
   const transport = opts.transport ?? fetchTransport;
   const sleep = opts.sleep ?? realSleep;
+  const timeoutMs = probeTimeoutFor(t, opts);
+  const began = now();
   const attempts: AttemptRecord[] = [];
   let last: Omit<ProbeResult, "attempts"> | undefined;
   for (let i = 0; i < Math.max(1, opts.backoffMs.length); i++) {
-    if (i > 0 && opts.backoffMs[i] > 0) await sleep(opts.backoffMs[i]);
+    const wait = i > 0 ? Math.max(0, opts.backoffMs[i] ?? 0) : 0;
+    // A retry that could not finish inside the budget is not started.
+    if (i > 0 && opts.budgetMs !== undefined && now() - began + wait + timeoutMs > opts.budgetMs) break;
+    if (wait > 0) await sleep(wait);
     const start = now();
     let response: ObservedResponse | undefined;
     let code: string | undefined;
     try {
-      response = await transport(t.url, t.headers, opts.timeoutMs);
+      response = await transport(t.url, t.headers, timeoutMs);
     } catch (e) {
       code = classifyError(e);
     }
@@ -180,7 +228,7 @@ export async function probeAll(targets: ProbeTarget[], opts: ProbeOptions): Prom
     targets.map(async (t) => {
       if (!t.url || t.skip) return probeTarget(t, opts);
       // Shared only when everything that shapes the row is the same too.
-      const key = `${t.url}\n${t.bank.status}\n${JSON.stringify(t.headers ?? {})}\n${JSON.stringify(t.probe?.expect ?? {})}`;
+      const key = `${t.url}\n${probeTimeoutFor(t, opts)}\n${t.bank.status}\n${JSON.stringify(t.headers ?? {})}\n${JSON.stringify(t.probe?.expect ?? {})}`;
       if (!seen.has(key)) seen.set(key, probeTarget(t, opts));
       const shared = await seen.get(key)!;
       // Same answer, this target's own id and label.
