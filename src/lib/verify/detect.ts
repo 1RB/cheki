@@ -22,8 +22,10 @@ import { canonicalReference } from "@/lib/reference-case";
  * (as `value`); likewise checked exactly like a typed reference.
  * "wegagenQr": a Wegagen receipt QR (prose with a share link in it). Only the
  * share id after ?id= is used (as `value`), checked like a pasted share link.
+ * "amharaQr": an Amhara Bank receipt QR (JSON {transactionId, creditAccountNo}).
+ * Only the FT reference in transactionId is used (as `value`).
  */
-export type InputKind = "empty" | "url" | "unknownUrl" | "reference" | "boaQr" | "telebirrQr" | "dashenQr" | "wegagenQr";
+export type InputKind = "empty" | "url" | "unknownUrl" | "reference" | "boaQr" | "telebirrQr" | "dashenQr" | "wegagenQr" | "amharaQr";
 
 export interface Detection {
   kind: InputKind;

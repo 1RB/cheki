@@ -99,7 +99,7 @@ describe("reference validation and encoding (review M1)", () => {
       for (const reference of evil) {
         const r = await v.verify({ ...b, reference });
         expect(r.ok, `${b.bank} ${reference}`).toBe(false);
-        // In-development banks (Zemen, CBE Birr) are refused before input checks.
+        // In-development banks are refused before input checks.
         const kinds = getBank(b.bank)?.status === "live" ? ["REF_ERROR", "MISSING_INPUT"] : ["BANK_NOT_SUPPORTED"];
         if (!r.ok) expect(kinds, `${b.bank} ${reference}`).toContain(r.error.kind);
       }
@@ -130,7 +130,8 @@ describe("reference validation and encoding (review M1)", () => {
     expect(getParser("cbe-new")!.buildUrl("A/B?#")).toMatch(new RegExp(`/${enc}$`));
     expect(getParser("boa")!.buildUrl("A/B?#", "1000054321")).toContain(`id=${enc}54321`);
     expect(getParser("telebirr")!.buildUrl("A/B?#")).toMatch(new RegExp(`/receipt/${enc}$`));
-    expect(getParser("zemen")!.buildUrl("A/B?#")).toContain(`/rt/${enc}/pdf`);
+    expect(getParser("zemen")!.buildUrl("A/B?#")).toContain(`/ft/${enc}/pdf`);
+    expect(getParser("zemen")!.buildUrl("A/B?#", "1012345678")).toContain(`/ft/12345678${enc}/pdf`);
     expect(getParser("awash")!.buildUrl("A/B?#")).toMatch(new RegExp(`/-${enc}$`));
     expect(getParser("mpesa")!.buildUrl("A&b=1")).toContain("trxNo=A%26b%3D1");
     expect(getParser("dashen")!.buildUrl("A/B")).toMatch(/receipt\/A%2FB$/);
@@ -148,6 +149,16 @@ describe("reference validation and encoding (review M1)", () => {
 });
 
 describe("TLS verification", () => {
+  it("the key pin is the only place TLS reports instead of rejecting, and only for its two hosts", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/lib/http/cert-pin.ts", "utf8");
+    expect(src.match(/rejectUnauthorized\s*:\s*false/g)).toHaveLength(1);
+    const { EXPIRED_CERT_PINS } = await import("@/lib/http/cert-pin");
+    expect(Object.keys(EXPIRED_CERT_PINS).sort()).toEqual(["invoice.rammisbank.et", "receipt.hijradigital.com"]);
+    const fetchSrc = readFileSync("src/lib/http/safe-fetch.ts", "utf8");
+    expect(fetchSrc).toMatch(/isPinnedHost\(u\.hostname\.toLowerCase\(\)\)/);
+  });
+
   it("has no rejectUnauthorized: false left in the bank fetch code", async () => {
     const { readFileSync, readdirSync } = await import("node:fs");
     const path = await import("node:path");
@@ -156,8 +167,77 @@ describe("TLS verification", () => {
       for (const f of readdirSync(dir)) {
         if (!f.endsWith(".ts")) continue;
         const src = readFileSync(path.join(dir, f), "utf8");
+        // The one exception: the temporary key pin, whose connector decides
+        // every connection itself (tests/security/cert-pin.test.ts).
+        if (dir === "src/lib/http" && f === "cert-pin.ts") continue;
         expect(src, `${dir}/${f}`).not.toMatch(/rejectUnauthorized\s*:\s*false/);
       }
     }
+  });
+});
+
+describe("describeFetchError: TLS certificate failures", () => {
+  const tls = (code: string) => Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error(code), { code }) });
+
+  it("names an expired or unverifiable bank certificate with a fixed message, never the raw error", async () => {
+    const { describeFetchError, isCertificateError, CERT_EXPIRED_MESSAGE, CERT_INVALID_MESSAGE } = await import("@/lib/http/safe-fetch");
+    expect(describeFetchError(tls("CERT_HAS_EXPIRED"))).toBe(CERT_EXPIRED_MESSAGE);
+    expect(describeFetchError(tls("UNABLE_TO_VERIFY_LEAF_SIGNATURE"))).toBe(CERT_INVALID_MESSAGE);
+    expect(describeFetchError(tls("ERR_TLS_CERT_ALTNAME_INVALID"))).toBe(CERT_INVALID_MESSAGE);
+    expect(isCertificateError(tls("CERT_HAS_EXPIRED"))).toBe(true);
+    // Anything else stays the generic, non-leaky message.
+    expect(describeFetchError(tls("ECONNREFUSED"))).toBe("Could not connect to the bank.");
+    expect(isCertificateError(tls("ECONNREFUSED"))).toBe(false);
+    expect(describeFetchError(new Error("x"))).toBe("Could not connect to the bank.");
+  });
+
+  it("classifies every other certificate-verification code as a certificate failure (no retry), but not connection errors", async () => {
+    const { describeFetchError, isCertificateError, CERT_INVALID_MESSAGE } = await import("@/lib/http/safe-fetch");
+    for (const code of [
+      "CERT_SIGNATURE_FAILURE",
+      "INVALID_PURPOSE",
+      "PATH_LENGTH_EXCEEDED",
+      "CERT_REVOKED",
+      "CERT_UNTRUSTED",
+      "CERT_REJECTED",
+      "INVALID_CA",
+      "CERT_CHAIN_TOO_LONG",
+      "UNABLE_TO_DECRYPT_CERT_SIGNATURE",
+      "HOSTNAME_MISMATCH",
+    ]) {
+      expect(isCertificateError(tls(code)), code).toBe(true);
+      expect(describeFetchError(tls(code)), code).toBe(CERT_INVALID_MESSAGE);
+    }
+    for (const code of ["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "ENOTFOUND", "UND_ERR_SOCKET", "OUT_OF_MEM"]) {
+      expect(isCertificateError(tls(code)), code).toBe(false);
+    }
+  });
+});
+
+describe("pinned dispatcher stops at PIN_END", () => {
+  it("routes a pinned host through the pin agent only before PIN_END, per request", async () => {
+    const { pinnedDispatcherFor } = await import("@/lib/http/safe-fetch");
+    const { PIN_END } = await import("@/lib/http/cert-pin");
+    const before = PIN_END.getTime() - 1;
+    expect(pinnedDispatcherFor("https://receipt.hijradigital.com/pdf?refNo=123", before).dispatcher).toBeDefined();
+    // At and after the cutoff no request goes through the pinned agent, not
+    // even one that would reuse a connection the agent accepted earlier.
+    expect(pinnedDispatcherFor("https://receipt.hijradigital.com/pdf?refNo=123", PIN_END.getTime())).toEqual({});
+    expect(pinnedDispatcherFor("https://invoice.rammisbank.et/pdf?refNo=123", PIN_END.getTime() + 86_400_000)).toEqual({});
+    // Other hosts never use it.
+    expect(pinnedDispatcherFor("https://example.com/", before)).toEqual({});
+    expect(pinnedDispatcherFor("https://receipt.hijradigital.com:8443/", before)).toEqual({});
+  });
+
+  it("closes the pinned agent at the cutoff, so a later request gets a fresh one", async () => {
+    const { pinnedDispatcherFor } = await import("@/lib/http/safe-fetch");
+    const { PIN_END } = await import("@/lib/http/cert-pin");
+    const before = PIN_END.getTime() - 1;
+    const first = pinnedDispatcherFor("https://receipt.hijradigital.com/", before).dispatcher as { closed?: boolean; destroyed?: boolean };
+    expect(pinnedDispatcherFor("https://receipt.hijradigital.com/", before).dispatcher).toBe(first);
+    pinnedDispatcherFor("https://receipt.hijradigital.com/", PIN_END.getTime());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(first.destroyed).toBe(true);
+    expect(pinnedDispatcherFor("https://receipt.hijradigital.com/", before).dispatcher).not.toBe(first);
   });
 });

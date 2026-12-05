@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { coverageSentence, directBankList, linkOutBankList } from "@/lib/bank-counts";
+import { DIRECT_BANK_COUNT, coverageSentence, linkOutBankList } from "@/lib/bank-counts";
 
 export const metadata: Metadata = {
   // An object title keeps the " | cheki" suffix on /banks/[code] pages; a plain
@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     template: "%s | cheki",
   },
   description:
-    `Free Ethiopian receipt verification. Checked with the bank: ${directBankList("short")}. ${linkOutBankList()} open on their official receipt pages.`,
+    `Free Ethiopian receipt verification. ${DIRECT_BANK_COUNT} banks and wallets checked with the bank, including CBE, BOA, Dashen and CBE Birr. ${linkOutBankList()} open on their official receipt pages.`,
   alternates: {
     canonical: "/banks",
   },

@@ -73,7 +73,7 @@ export function checkPhone(input: unknown): Checked<string> {
 export const EBIRR_HOST = "receipt.ebirr.com";
 
 /** Tenants cheki knows on receipt.ebirr.com. Anything else is rejected. */
-export const EBIRR_TENANTS = new Set(["nib", "wegagen", "ahadu", "kaafimf", "coop", "siinqee"]);
+export const EBIRR_TENANTS = new Set(["nib", "wegagen", "ahadu", "kaafimf", "coopay", "siinqee"]);
 
 const EBIRR_TOKEN_RE = /^[A-Za-z0-9_-]{4,128}$/;
 

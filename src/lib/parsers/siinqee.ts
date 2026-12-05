@@ -343,7 +343,7 @@ export class SiinqeeParser extends BaseParser {
 // ─── Legacy: the eBirr route ─────────────────────────────────────────
 
 /**
- * The receipt.ebirr.com tenant for Siinqee. "coop" is Cooperative Bank of
+ * The receipt.ebirr.com tenant for Siinqee. "coopay" is Cooperative Bank of
  * Oromia (COOPay-Ebirr), a different bank, so it is checked as eBirr.
  * Exported: tests/security/ebirr-tenants.test.ts pins it inside the
  * canonical EBIRR_TENANTS set.

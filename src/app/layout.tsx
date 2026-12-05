@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
-import { DIRECT_BANK_COUNT, directBankList, linkOutBankList } from "@/lib/bank-counts";
+import { DIRECT_BANK_COUNT, linkOutBankList } from "@/lib/bank-counts";
 import { I18nProvider } from "@/lib/i18n/context";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { LOCALE_INIT_SCRIPT } from "@/lib/i18n/locale-store";
@@ -32,7 +32,9 @@ export const metadata: Metadata = {
     template: "%s | cheki",
   },
   description:
-    `Check ${directBankList("short")} receipts against each bank's own record. ${linkOutBankList()} open on their official receipt pages. Free, no signup, open source.`,
+    // Four names and a derived count: the full direct list (14 names) ran
+    // past 240 characters, which search results cut off at about 160.
+    `Check CBE, BOA, Dashen, CBE Birr and ${DIRECT_BANK_COUNT - 4} more Ethiopian bank receipts against each bank's own record. ${linkOutBankList()} open on their official receipt pages. Free and open source.`,
   applicationName: "cheki",
   category: "finance",
   creator: "cheki open source",

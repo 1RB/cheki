@@ -9,8 +9,10 @@
  *
  *   1. A finite amount greater than zero.
  *   2. When the bank returns a reference, it matches the one requested
- *      (case and whitespace are ignored). Banks whose public link uses an
- *      opaque share token instead of the transaction reference are exempt.
+ *      (case and whitespace are ignored; for banks looked up by a plain
+ *      number, Hijra and Rammis, leading zeros are ignored too, so 000123
+ *      equals 123). Banks whose public link uses an opaque share token
+ *      instead of the transaction reference are exempt.
  *   3. At least one party: a payer or a receiver (name or account).
  *   4. The transaction status, when the bank gives one, is not a known
  *      failure or non-final state (Failed, Reversed, Pending, Cancelled, ...).
@@ -28,6 +30,27 @@ export function normalizeReference(ref: string | undefined | null): string {
   return String(ref ?? "").replace(/\s+/g, "").toUpperCase();
 }
 
+/**
+ * Whether a returned reference is the one requested. With `numeric`, two
+ * all-digit references are equal when their digits match after leading zeros
+ * are dropped (a receipt printing 000123 for refNo 123); anything else is
+ * compared literally after normalizeReference. Shared with the Hijra/Rammis
+ * PDF parser so the parser and the gate never disagree.
+ */
+export function sameReference(
+  returned: string | undefined | null,
+  requested: string | undefined | null,
+  opts: { numeric?: boolean } = {}
+): boolean {
+  const a = normalizeReference(returned);
+  const b = normalizeReference(requested);
+  if (a === b) return true;
+  if (opts.numeric && /^\d+$/.test(a) && /^\d+$/.test(b)) {
+    return a.replace(/^0+(?=\d)/, "") === b.replace(/^0+(?=\d)/, "");
+  }
+  return false;
+}
+
 function present(v: unknown): boolean {
   return typeof v === "string" ? v.trim().length > 0 : false;
 }
@@ -43,7 +66,7 @@ function present(v: unknown): boolean {
  */
 export function verificationGate(
   parsed: ParsedReceipt,
-  ctx: { referenceIsOpaqueToken?: boolean; requestedReference?: string }
+  ctx: { referenceIsOpaqueToken?: boolean; referenceIsNumeric?: boolean; requestedReference?: string }
 ): GateResult {
   if (!parsed || parsed.verified !== true) {
     return { ok: false, reason: "party", detail: "parser did not accept the response" };
@@ -57,7 +80,7 @@ export function verificationGate(
   if (ctx.referenceIsOpaqueToken !== true) {
     const returned = normalizeReference(parsed.reference);
     const requested = normalizeReference(ctx.requestedReference);
-    if (returned && requested && returned !== requested) {
+    if (returned && requested && !sameReference(returned, requested, { numeric: ctx.referenceIsNumeric === true })) {
       return { ok: false, reason: "reference", detail: String(parsed.reference).slice(0, 64) };
     }
   }
