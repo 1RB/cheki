@@ -47,7 +47,7 @@ describe("bankOptions", () => {
     const opts = bankOptions(liveBanks, "Auto-detect");
     expect(opts[0]).toEqual({ code: "", label: "Auto-detect" });
     expect(opts.slice(1).map((o) => o.code).sort()).toEqual(liveBanks.map((b) => b.code).sort());
-    expect(opts.map((o) => o.code)).not.toContain("zemen"); // in development
+    expect(opts.map((o) => o.code)).not.toContain("abay"); // in development
     expect(opts.length).toBeGreaterThan(FILTER_MIN);
   });
 
@@ -69,7 +69,8 @@ describe("bankOptions", () => {
     expect(opts[d1].code).toBe("dashen");
     const t1 = typeaheadIndex(opts, "t", 0);
     expect(opts[t1].code).toBe("telebirr");
-    expect(typeaheadIndex(opts, "zz", 0)).toBe(opts.findIndex((o) => o.code === "zamzam"));
+    // Two banks start with "z" (Zemen, ZamZam): a repeated letter cycles between them.
+    expect(["zemen", "zamzam"]).toContain(opts[typeaheadIndex(opts, "zz", 0)].code);
     expect(typeaheadIndex(opts, "q", 0)).toBe(-1);
   });
 });

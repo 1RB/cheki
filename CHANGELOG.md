@@ -4,6 +4,13 @@ Every cheki SDK ships the same version: npm `cheki-verify` (and `@1rb/cheki-veri
 
 ## Unreleased
 
+**Zemen Bank (beta)**
+- cheki checks Zemen Bank receipts. Paste the share link (`share.zemenbank.com/ft/{token}/pdf`), scan the receipt QR (it encodes the same link), or enter the 16-character Reference No (e.g. `108IBET250000001`) with the last 8 digits of the payer's account.
+- Confirmed on a real receipt on 2026-12-01: the path is `/ft/`, not `/rt/`, and the 24-character token is the payer account's last 8 digits followed by the reference. The bare reference, `/rt/`, a wrong prefix and the full 10-digit account all answer HTTP 404 JSON "Transaction not found.". The receipt masks the payer account (103****1234), so a merchant should ask for the link or QR.
+- Two formats: `zemen-share-pdf` (the token, from a link or QR, no account) and `zemen-reference-account` (reference + `accountNumber`). The parser is flagged `referenceIsOpaqueToken`, like CBE's legacy link, because the receipt prints only the reference.
+- The parser was rebuilt for the bilingual VAT invoice layout: Payer and Recipient name and account, Reference No, Transaction status, Settled Amount (the transfer), Service Charge, VAT, Total Amount Paid, amount in words, payment reason, invoice number and date. Values stop at the next Amharic label, in one linear pass.
+- Copy, llms.txt, README and the formats guide now count 13 live banks, 11 checked directly, 18 in research.
+
 **Siinqee Bank receipts (beta)**
 - cheki reads Siinqee Bank receipts from `receipts.siinqeebank.com:871/generate/{reference}`, the link in Siinqee's SMS. The page is keyed by the reference alone, so the 16-character reference after "Ref:" in the SMS works typed too (bank `siinqee`). It is case-sensitive (it can hold a lowercase letter, e.g. `SYN000a000000001`) and never uppercased.
 - The receipt page is read as HTML or, when the body is a PDF, through PDF text extraction; fields are taken by label, so the markup does not matter. Verified only when the page says "Transaction is successful" and its Reference No equals the reference asked for exactly. Amount: Transferred Amount (Amount on an incoming instant payment), then Total Amount. Charge Amount, VAT Amount and Total Amount map to `serviceFee`, `serviceFeeVat` and `totalPaid` when numeric. Accounts keep Siinqee's mask (at most 4 digits either side) or are remasked. The customer block (name, phone, TIN, branch) is never returned or kept.

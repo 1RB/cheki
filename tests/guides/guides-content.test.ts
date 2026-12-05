@@ -218,7 +218,8 @@ describe("guides: canonical bank guides match what cheki does", () => {
     expect(formats).not.toMatch(/Transaction reference only/);
     expect(formats).not.toMatch(/Person-to-person transfer|Cheque-related/);
     expect(formats).not.toMatch(/siinqeebank\.com\/receipt\//);
-    expect(formats).toMatch(/Zemen Bank \(in development\)/);
+    expect(formats).not.toMatch(/Zemen Bank \(in development\)/);
+    expect(formats).toMatch(/share\.zemenbank\.com\/ft\//);
   });
 
   it("no guide says a missing record means the receipt is fake", () => {

@@ -32,11 +32,12 @@ describe("endpoint docs", () => {
     }
   });
 
-  it("labels the bare Zemen reference as unconfirmed and prefers the share link", () => {
+  it("documents the confirmed Zemen token: payer account last 8 + reference, link preferred", () => {
     const zemen = endpointDocs.find((d) => d.id === "zemen")!;
     expect(zemen.preferLink).toBe(true);
-    expect(zemen.placeholders[0].confirmed).toBe(false);
-    expect(zemen.placeholders[0].format).toMatch(/24 character/);
+    expect(zemen.placeholders.every((p) => p.confirmed)).toBe(true);
+    expect(zemen.placeholders[0].name).toBe("{LAST_8_DIGITS_OF_PAYER_ACCOUNT}");
+    expect(zemen.redactedExample).toContain("/ft/");
   });
 
   it("records the Dashen host change (manifest endpointHistory) and the FT Ref trap", () => {
@@ -79,7 +80,7 @@ describe("health check", () => {
   it("builds probe URLs with the real parsers", () => {
     const t = buildProbeTargets({ checkGeoRestricted: false });
     expect(t.find((x) => x.id === "dashen")?.url).toBe("https://receipts.dashenbanksc.com/receipt/CHEKIPROBE000000");
-    expect(t.find((x) => x.id === "zemen")?.url).toBe("https://share.zemenbank.com/rt/CHEKIPROBE000000/pdf");
+    expect(t.find((x) => x.id === "zemen")?.url).toBe("https://share.zemenbank.com/ft/00000000CHEKIPROBE000000/pdf");
     expect(t.find((x) => x.id === "cbebirr")?.url).toContain("cbepay1.cbe.com.et/aureceipt?TID=");
     expect(t.find((x) => x.id === "cbe-new")?.headers?.["X-App-ID"]).toBeTruthy();
   });
@@ -124,9 +125,13 @@ describe("health check", () => {
   });
 
   it("keeps in-development banks in development when their shape matches", () => {
-    const t = buildProbeTargets({ checkGeoRestricted: false }).find((x) => x.id === "zemen")!;
-    const r = evaluate(t, { response: { status: 404, contentType: "application/json", body: '{"messages":"Transaction not found.","status":"404"}' } }, "x");
+    const t = buildProbeTargets({ checkGeoRestricted: false }).find((x) => x.id === "ahadu")!;
+    const r = evaluate(t, { response: { status: 200, contentType: "text/html", body: "<html>Not Found Page</html>" } }, "x");
     expect(r.status).toBe("in-development");
+    // Zemen went live on 2026-12-01, so the same expected shape reads as live.
+    const z = buildProbeTargets({ checkGeoRestricted: false }).find((x) => x.id === "zemen")!;
+    const zr = evaluate(z, { response: { status: 404, contentType: "application/json", body: '{"messages":"Transaction not found.","status":"404"}' } }, "x");
+    expect(zr.status).toBe("live");
   });
 
   it("writes ISO timestamps", () => {
