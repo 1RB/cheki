@@ -67,7 +67,11 @@ _FAILURE_STATUS = re.compile(
 # 16-character reference, a prefix of it (no direct verifier here either).
 # "siinqee-ebirr" is Siinqee's legacy eBirr route. Siinqee's current format is looked up by the
 # transaction reference itself, so "siinqee" is not exempt (no direct verifier for it either).
-_REFERENCE_IS_OPAQUE_TOKEN = frozenset({"awash", "ebirr", "siinqee-ebirr", "cbe-new", "zamzam", "bunna", "wegagen", "zemen"})
+# "kaafi" is looked up by the eBirr token in its link, which the page never prints; "abay" by a
+# 27-character share token whose first 16 characters are the printed reference (its parser checks
+# that prefix itself). Neither has a direct verifier here. "hijra" and "rammis" are looked up by
+# the numeric refNo, which the gate compares when the receipt prints it, so they are not exempt.
+_REFERENCE_IS_OPAQUE_TOKEN = frozenset({"awash", "ebirr", "siinqee-ebirr", "cbe-new", "zamzam", "bunna", "wegagen", "zemen", "kaafi", "abay"})
 
 _DEPRECATION = (
     "cheki.verify() (direct verification) is deprecated and will be removed in the next major "

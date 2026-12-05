@@ -13,10 +13,11 @@ if [ "$WEB" != "$TS" ]; then
   exit 1
 fi
 
-# Check if bank count in description matches manifest
-LIVE=$(node -p "require('./src/lib/manifest/banks.json').filter(b => b.status === 'live' && b.id !== 'cbe-new').length" 2>/dev/null || echo "N/A")
-if [ "$LIVE" != "10" ]; then
-  echo "⚠️ Live bank count changed: $LIVE. Update package descriptions."
+# Check the direct-bank count in package.json's description matches the manifest
+# (live, not geo-blocked, not the cbe-new parser alias; see src/lib/bank-counts.ts).
+DIRECT=$(node -p "require('./src/lib/manifest/banks.json').filter(b => b.status === 'live' && b.id !== 'cbe-new' && !b.geoBlocked).length" 2>/dev/null || echo "N/A")
+if ! node -p "require('./package.json').description" 2>/dev/null | grep -q "$DIRECT banks and wallets checked directly"; then
+  echo "⚠️ Direct bank count is now $DIRECT. Update package.json, composer.json and the SDK descriptions."
 fi
 
 echo "✅ Version sync OK ($WEB)"

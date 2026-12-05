@@ -1,5 +1,5 @@
 name: cheki
-description: "Dart client for cheki, free Ethiopian receipt verifier. Verify CBE, Telebirr, BOA, M-Pesa, Dashen, Awash, Siinqee, eBirr, ZamZam, CBE Birr, Bunna and Wegagen transfer receipts."
+description: "Dart client for cheki, the free Ethiopian receipt verifier. Verify transfer receipts from CBE, Telebirr, BOA, M-Pesa, Dashen, Awash and every other bank cheki has live."
 version: 1.6.0
 homepage: https://cheki.et
 documentation: https://cheki.et/docs

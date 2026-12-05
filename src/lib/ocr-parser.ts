@@ -25,23 +25,37 @@ const BANK_TEXT_CLUES: { code: string; keywords: string[] }[] = [
   { code: "telebirr", keywords: ["TELEBIRR", "ETHIO TELECOM", "ETHIOTELECOM", "transactioninfo.ethiotelecom", "የቴሌብር", "telebirr Transaction information"] },
   { code: "dashen", keywords: ["DASHEN", "DASHEN SUPERAPP", "DASHEN BANK", "MONEY SUCCESSFULLY SENT", "BACK TO HOME"] },
   { code: "boa", keywords: ["BANK OF ABYSSINIA", "ABYSSINIA"] },
+  // Abay's receipt header; its Reference No alone is not a lookup key (the share link is).
+  { code: "abay", keywords: ["ABAY BANK"] },
+  // Amhara's FT reference has CBE's shape, so the bank name is the clue. When
+  // an Amhara IPS receipt also names CBE, the header named first decides.
+  { code: "amhara", keywords: ["AMHARA BANK"] },
   { code: "zemen", keywords: ["ZEMEN BANK", "ZEMEN"] },
   { code: "cbe", keywords: ["COMMERCIAL BANK OF ETHIOPIA", "CBE", "ኮሜርሻል ባንክ ኦፍ ኢትዮጵያ", "CBE BIRR", "CBEBIRR"] },
   { code: "mpesa", keywords: ["M-PESA", "MPESA", "SAFARICOM"] },
   { code: "siinqee", keywords: ["SIINQEE", "SINQEE", "SIINQEE BANK"] },
   { code: "ebirr", keywords: ["EBIRR", "NIB", "WEGAGEN", "AHADU", "KAAFI"] },
   { code: "hijra", keywords: ["HIJRA"] },
+  { code: "rammis", keywords: ["RAMMIS"] },
   { code: "goh", keywords: ["GOH"] },
 ];
 
+/**
+ * The bank a receipt's text names. With one bank named, that bank. When more
+ * than one is named, the issuer's header comes first and the others are
+ * usually the other side of the payment ("Receiver Bank: AMHARA BANK" on a
+ * CBE receipt), so the bank named first wins (issuingBankFromText) rather
+ * than the clue list's order.
+ */
 export function detectBankFromText(text: string): string | null {
   const upper = text.toUpperCase();
+  const named = new Set<string>();
   for (const { code, keywords } of BANK_TEXT_CLUES) {
-    for (const keyword of keywords) {
-      if (upper.includes(keyword.toUpperCase())) return code;
-    }
+    if (keywords.some((keyword) => upper.includes(keyword.toUpperCase()))) named.add(code);
   }
-  return null;
+  if (named.size === 0) return null;
+  if (named.size === 1) return [...named][0];
+  return issuingBankFromText(text);
 }
 
 function extractUrl(text: string): string | null {

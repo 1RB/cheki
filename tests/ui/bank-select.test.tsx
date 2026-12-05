@@ -47,7 +47,7 @@ describe("bankOptions", () => {
     const opts = bankOptions(liveBanks, "Auto-detect");
     expect(opts[0]).toEqual({ code: "", label: "Auto-detect" });
     expect(opts.slice(1).map((o) => o.code).sort()).toEqual(liveBanks.map((b) => b.code).sort());
-    expect(opts.map((o) => o.code)).not.toContain("abay"); // in development
+    expect(opts.map((o) => o.code)).not.toContain("nib"); // in development
     expect(opts.length).toBeGreaterThan(FILTER_MIN);
   });
 

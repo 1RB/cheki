@@ -27,7 +27,7 @@ Usage:
   cheki verify <bank> <ref> [-a <account>] [-p <phone>]
                                                   Verify a receipt (-p: payer phone, CBE Birr)
   cheki verify-qr [bank] <qr-data>                Verify from QR code (bank optional for a
-                                                  Telebirr, CBE Birr, Bunna or Wegagen receipt QR)
+                                                  Telebirr, CBE Birr, Bunna, Wegagen, Abay, Hijra, Rammis or Amhara receipt QR)
   cheki health                                    Check endpoint health
   cheki --version                                 Show version
 

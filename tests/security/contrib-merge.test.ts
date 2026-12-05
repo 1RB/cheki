@@ -34,7 +34,7 @@ async function route() {
   return (await import("@/app/api/contribute/route")).POST;
 }
 
-const body = { bank: "abay", consent: true, link: "https://share.zemenbank.com/rt/ABCDEFGH1234567890123456/pdf" };
+const body = { bank: "nib", consent: true, link: "https://share.zemenbank.com/rt/ABCDEFGH1234567890123456/pdf" };
 const jsonReq = (headers: Record<string, string>) =>
   new NextRequest("https://cheki.et/api/contribute", {
     method: "POST",
@@ -140,13 +140,13 @@ describe("ContributeBox", () => {
 });
 
 describe("status data and probe output", () => {
-  const abay = getBank("abay")!;
+  const nib = getBank("nib")!;
   const dashen = getBank("dashen")!;
 
   it("an in-development bank is never shown live, a live bank never in development", () => {
-    expect(abay.status).toBe("in-development");
-    expect(healthStatusFor(abay)).not.toBe("live");
-    const fakeLive = { ...abay, id: "no-such-bank", status: "live" } as BankManifestEntry;
+    expect(nib.status).toBe("in-development");
+    expect(healthStatusFor(nib)).not.toBe("live");
+    const fakeLive = { ...nib, id: "no-such-bank", status: "live" } as BankManifestEntry;
     expect(healthStatusFor(fakeLive)).toBe("live");
     expect(["live", "degraded", "not-checked"]).toContain(healthStatusFor(dashen));
   });

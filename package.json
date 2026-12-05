@@ -1,7 +1,7 @@
 {
   "name": "cheki",
   "version": "1.6.0",
-  "description": "Verify Ethiopian bank payment receipts. Free, open source, no API key. 10 banks and wallets checked directly (CBE, BOA, Dashen, Awash, Siinqee, eBirr, ZamZam, CBE Birr, Bunna, Wegagen), plus Telebirr and M-Pesa through their official receipt pages.",
+  "description": "Verify Ethiopian bank payment receipts. Free, open source, no API key. 16 banks and wallets checked directly (CBE, BOA, Dashen, Awash, CBE Birr, Siinqee, eBirr, Wegagen, KAAFI, Abay, Bunna, ZamZam, Hijra, Rammis, Amhara, Zemen), plus Telebirr and M-Pesa through their official receipt pages.",
   "license": "MIT",
   "private": true,
   "repository": {
@@ -50,6 +50,7 @@
     "shiki": "^4.2.0",
     "tailwind-merge": "^3.6.0",
     "tesseract.js": "^7.0.0",
+    "undici": "^7.30.1",
     "unpdf": "^1.6.2"
   },
   "devDependencies": {

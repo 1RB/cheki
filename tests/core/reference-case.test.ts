@@ -44,7 +44,7 @@ function notFoundFetch() {
 
 describe("canonicalReference", () => {
   it("flags exactly the banks whose references are uppercase-only", () => {
-    expect([...CASE_INSENSITIVE_BANKS].sort()).toEqual(["boa", "cbe", "cbebirr", "dashen", "mpesa", "telebirr"]);
+    expect([...CASE_INSENSITIVE_BANKS].sort()).toEqual(["amhara", "boa", "cbe", "cbebirr", "dashen", "mpesa", "telebirr"]);
     for (const id of ["awash", "ebirr", "siinqee", "nib", "wegagen", "ahadu", "kaafi", "zamzam", "zemen"]) {
       expect(isCaseInsensitiveBank(id), id).toBe(false);
     }

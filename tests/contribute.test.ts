@@ -25,21 +25,21 @@ vi.mock("@/lib/manifest/loader", async (importOriginal) => {
   };
 });
 
-const base = { bank: "abay", consent: true };
+const base = { bank: "nib", consent: true };
 
 describe("validateContribution", () => {
   it("accepts a share link for an in-development bank", () => {
     const r = validateContribution({ ...base, link: "https://share.zemenbank.com/rt/ABCDEFGH1234567890123456/pdf", credit: "@tester" });
     expect(r.ok).toBe(true);
     if (r.ok) {
-      expect(r.value.bank).toBe("abay");
+      expect(r.value.bank).toBe("nib");
       expect(r.value.link).toContain("share.zemenbank.com");
       expect(r.value.credit).toBe("@tester");
     }
   });
 
   it("requires the consent box", () => {
-    const r = validateContribution({ bank: "abay", link: "https://share.zemenbank.com/rt/x/pdf" });
+    const r = validateContribution({ bank: "nib", link: "https://share.zemenbank.com/rt/x/pdf" });
     expect(r.ok).toBe(false);
     const r2 = validateContribution({ bank: "zemen", consent: "true", link: "https://share.zemenbank.com/rt/x/pdf" });
     expect(r2.ok).toBe(false);
@@ -69,7 +69,7 @@ describe("validateContribution", () => {
   });
 
   it("accepts a screenshot on its own", () => {
-    const r = validateContribution({ ...base, bank: "abay" }, { type: "image/jpeg", size: 250_000 });
+    const r = validateContribution({ ...base, bank: "addis" }, { type: "image/jpeg", size: 250_000 });
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.value.image).toEqual({ type: "image/jpeg", size: 250_000 });
@@ -83,16 +83,16 @@ describe("validateContribution", () => {
   });
 
   it("needs at least one of link, reference or screenshot", () => {
-    const r = validateContribution({ ...base, bank: "abay" });
+    const r = validateContribution({ ...base, bank: "addis" });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toMatch(/screenshot/);
   });
 
   it("rejects screenshots of the wrong type or size", () => {
-    expect(validateContribution({ ...base, bank: "abay" }, { type: "image/gif", size: 1000 }).ok).toBe(false);
-    expect(validateContribution({ ...base, bank: "abay" }, { type: "application/pdf", size: 1000 }).ok).toBe(false);
-    expect(validateContribution({ ...base, bank: "abay" }, { type: "image/jpeg", size: MAX_IMAGE_BYTES + 1 }).ok).toBe(false);
-    expect(validateContribution({ ...base, bank: "abay" }, { type: "image/jpeg", size: 0 }).ok).toBe(false);
+    expect(validateContribution({ ...base, bank: "addis" }, { type: "image/gif", size: 1000 }).ok).toBe(false);
+    expect(validateContribution({ ...base, bank: "addis" }, { type: "application/pdf", size: 1000 }).ok).toBe(false);
+    expect(validateContribution({ ...base, bank: "addis" }, { type: "image/jpeg", size: MAX_IMAGE_BYTES + 1 }).ok).toBe(false);
+    expect(validateContribution({ ...base, bank: "addis" }, { type: "image/jpeg", size: 0 }).ok).toBe(false);
     expect(validateImageMeta({ type: "image/webp", size: MAX_IMAGE_BYTES })).toBeNull();
     // A bad image fails even when a valid link comes with it.
     expect(validateContribution({ ...base, link: "https://share.zemenbank.com/rt/x/pdf" }, { type: "image/svg+xml", size: 10 }).ok).toBe(false);
@@ -127,10 +127,10 @@ describe("formatTelegramMessage", () => {
 
 describe("contributeLeadMode", () => {
   const screenshotFirst = [
-    "abay", "addis", "amhara", "berhan", "enat", "global", "lion", "oromia",
-    "hibret", "hijra", "shabelle", "goh", "tsedey", "gadaa", "rammis",
+    "addis", "berhan", "enat", "global", "lion", "oromia",
+    "hibret", "shabelle", "goh", "tsedey", "gadaa",
   ];
-  const linkFirst = ["nib", "ahadu", "kaafi"];
+  const linkFirst = ["nib", "ahadu"];
 
   it("leads with a screenshot for banks with no known endpoint", () => {
     for (const id of screenshotFirst) expect(contributeLeadMode(id), id).toBe("screenshot");
@@ -211,14 +211,14 @@ describe("POST /api/contribute", () => {
     vi.stubGlobal("fetch", fetchMock);
     const log = vi.spyOn(console, "log");
     const { POST } = await import("@/app/api/contribute/route");
-    const resp = await POST(makeForm({ bank: "abay", consent: "true", credit: "@me" }, new Blob([jpeg()], { type: "image/jpeg" })));
+    const resp = await POST(makeForm({ bank: "addis", consent: "true", credit: "@me" }, new Blob([jpeg()], { type: "image/jpeg" })));
     expect(resp.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://api.telegram.org/bottest-token/sendPhoto");
     const sent = init.body as FormData;
     expect(sent.get("chat_id")).toBe("123");
-    expect(String(sent.get("caption"))).toContain("Abay");
+    expect(String(sent.get("caption"))).toContain("Addis");
     expect(String(sent.get("caption"))).toContain("Screenshot: attached");
     expect(String(sent.get("caption"))).toContain("Credit: @me");
     const photo = sent.get("photo") as Blob;
@@ -238,7 +238,7 @@ describe("POST /api/contribute", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     const { POST } = await import("@/app/api/contribute/route");
-    const resp = await POST(makeForm({ bank: "abay", consent: "true" }, new Blob([jpeg()], { type: "image/jpeg" }), "5.5.5.6"));
+    const resp = await POST(makeForm({ bank: "addis", consent: "true" }, new Blob([jpeg()], { type: "image/jpeg" }), "5.5.5.6"));
     expect(resp.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect((fetchMock.mock.calls[1] as unknown as [string])[0]).toContain("/sendDocument");
@@ -251,7 +251,7 @@ describe("POST /api/contribute", () => {
     vi.stubGlobal("fetch", fetchMock);
     const { POST } = await import("@/app/api/contribute/route");
     const fake = new Blob(["<svg xmlns='http://www.w3.org/2000/svg'/>"], { type: "image/jpeg" });
-    const resp = await POST(makeForm({ bank: "abay", consent: "true" }, fake, "5.5.5.7"));
+    const resp = await POST(makeForm({ bank: "addis", consent: "true" }, fake, "5.5.5.7"));
     expect(resp.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -264,7 +264,7 @@ describe("POST /api/contribute", () => {
     const { POST } = await import("@/app/api/contribute/route");
     const big = new Uint8Array(MAX_IMAGE_BYTES + 10);
     big.set(jpeg());
-    const resp = await POST(makeForm({ bank: "abay", consent: "true" }, new Blob([big], { type: "image/jpeg" }), "5.5.5.8"));
+    const resp = await POST(makeForm({ bank: "addis", consent: "true" }, new Blob([big], { type: "image/jpeg" }), "5.5.5.8"));
     expect([400, 413]).toContain(resp.status);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -276,8 +276,8 @@ describe("POST /api/contribute", () => {
     vi.stubGlobal("fetch", fetchMock);
     const { POST } = await import("@/app/api/contribute/route");
     const img = () => new Blob([jpeg()], { type: "image/jpeg" });
-    expect((await POST(makeForm({ bank: "abay" }, img(), "5.5.5.9"))).status).toBe(400);
-    expect((await POST(makeForm({ bank: "abay", consent: "true", website: "spam" }, img(), "5.5.5.9"))).status).toBe(400);
+    expect((await POST(makeForm({ bank: "addis" }, img(), "5.5.5.9"))).status).toBe(400);
+    expect((await POST(makeForm({ bank: "addis", consent: "true", website: "spam" }, img(), "5.5.5.9"))).status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -305,9 +305,9 @@ describe("POST /api/contribute", () => {
     vi.stubEnv("TELEGRAM_CONTRIB_CHAT_ID", "123");
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true }))));
     const { POST } = await import("@/app/api/contribute/route");
-    expect((await POST(makeReq({ bank: "abay" }, "7.7.7.7"))).status).toBe(400);
-    for (let i = 0; i < 4; i++) await POST(makeReq({ bank: "abay" }, "7.7.7.7"));
-    const limited = await POST(makeReq({ bank: "abay" }, "7.7.7.7"));
+    expect((await POST(makeReq({ bank: "nib" }, "7.7.7.7"))).status).toBe(400);
+    for (let i = 0; i < 4; i++) await POST(makeReq({ bank: "nib" }, "7.7.7.7"));
+    const limited = await POST(makeReq({ bank: "nib" }, "7.7.7.7"));
     expect(limited.status).toBe(429);
     expect(limited.headers.get("Retry-After")).toBeTruthy();
   });

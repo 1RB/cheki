@@ -34,7 +34,9 @@ describe("transactioninfo.ebirr.com detection", () => {
 
   it("maps the known eBirr tenants, Siinqee to itself and Coopbank to eBirr", () => {
     expect(detectBankFromUrl("https://transactioninfo.ebirr.com/nib-Ebirr/receipt/800000000002")?.bank).toBe("ebirr");
-    expect(detectBankFromUrl("https://transactioninfo.ebirr.com/coop-Ebirr/receipt/800000000003")?.bank).toBe("ebirr");
+    expect(detectBankFromUrl("https://transactioninfo.ebirr.com/coopay-Ebirr/receipt/800000000003")?.bank).toBe("ebirr");
+    // "coop" is not a tenant (its receipt.ebirr.com route answers 404 "Cannot GET").
+    expect(detectBankFromUrl("https://transactioninfo.ebirr.com/coop-Ebirr/receipt/800000000003")).toBeNull();
     expect(detectBankFromUrl("https://transactioninfo.ebirr.com/siinqee-Ebirr/receipt/800000000004")).toMatchObject({
       bank: "siinqee",
       localOnlyUrl: "https://transactioninfo.ebirr.com/siinqee-Ebirr/receipt/800000000004",

@@ -41,6 +41,10 @@ import { ZamZamParser } from "../parsers/zamzam";
 import { BunnaParser } from "../parsers/bunna";
 import { WegagenParser } from "../parsers/wegagen";
 import { SiinqeeParser } from "../parsers/siinqee";
+import { HijraParser } from "../parsers/hijra";
+import { RammisParser } from "../parsers/rammis";
+import { AbayParser } from "../parsers/abay";
+import { AmharaParser, AMHARA_NOT_FOUND } from "../parsers/amhara";
 import { verificationGate, gateFailureMessage, gateErrorCode } from "./gate";
 import { checkAccountSuffix, checkPhone, checkReference } from "../security/reference";
 import { selectFormat, fillTemplate, extraFieldNeeds, accountDigitsFor, DEFAULT_ACCOUNT_DIGITS } from "../manifest/formats";
@@ -49,7 +53,7 @@ import { selectFormat, fillTemplate, extraFieldNeeds, accountDigitsFor, DEFAULT_
 export const BATCH_CONCURRENCY = 5;
 const MAX_QR_LENGTH = 4096;
 /** What a QR-format receipt is called in "This QR code is from a X receipt". */
-const QR_RECEIPT_NAME = { telebirr: "Telebirr", dashen: "Dashen", wegagen: "Wegagen" } as const;
+const QR_RECEIPT_NAME = { telebirr: "Telebirr", dashen: "Dashen", wegagen: "Wegagen", amhara: "Amhara Bank" } as const;
 
 /** BOA has no receipt under this reference + account pair (typed input). */
 export const BOA_NOT_FOUND =
@@ -377,6 +381,7 @@ export class Verifier {
     // bank is looked up by an opaque token (e.g. cbe-new's Receipt ID).
     const gate = verificationGate(parsed, {
       referenceIsOpaqueToken: parser.referenceIsOpaqueToken,
+      referenceIsNumeric: parser.referenceIsNumeric === true,
       requestedReference: ref,
     });
     if (!gate.ok) {
@@ -421,13 +426,23 @@ export class Verifier {
     // still text-extracted here. Either way the result goes through the gate.
     const pdfParsers: Record<
       string,
-      { extract: (b: Buffer) => Promise<string>; parse: (t: string, requested: string) => ParsedReceipt; hint: string; htmlOk?: boolean }
+      {
+        extract: (b: Buffer) => Promise<string>;
+        parse: (t: string, requested: string) => { parsed: ParsedReceipt; referenceMismatch?: boolean };
+        hint: string;
+        htmlOk?: boolean;
+      }
     > = {
-      cbe: { extract: CBEParser.extractPdfText, parse: CBEParser.parsePdfText, hint: "The reference or account may be incorrect." },
-      dashen: { extract: DashenParser.extractPdfText, parse: DashenParser.parsePdfText, hint: "Check the FT Ref.", htmlOk: true },
+      cbe: { extract: CBEParser.extractPdfText, parse: (t) => ({ parsed: CBEParser.parsePdfText(t) }), hint: "The reference or account may be incorrect." },
+      dashen: { extract: DashenParser.extractPdfText, parse: (t) => ({ parsed: DashenParser.parsePdfText(t) }), hint: "Check the FT Ref.", htmlOk: true },
       // Zemen's gate check is skipped (opaque token), so the parser itself
       // requires the receipt's Reference No to match the token's tail.
-      zemen: { extract: ZemenParser.extractPdfText, parse: (t, requested) => ZemenParser.parsePdfText(t, requested), hint: "Check the reference number." },
+      zemen: { extract: ZemenParser.extractPdfText, parse: (t, requested) => ({ parsed: ZemenParser.parsePdfText(t, requested) }), hint: "Check the reference number." },
+      // Hijra and Rammis: when the receipt prints its own reference (TNX-REF)
+      // the parser requires it to equal the refNo asked for. A readable
+      // receipt with a different reference is reported as gate:reference.
+      hijra: { extract: HijraParser.extractPdfText, parse: (t, requested) => HijraParser.readPdfText(t, requested), hint: "Check the number after refNo= in the receipt QR link." },
+      rammis: { extract: RammisParser.extractPdfText, parse: (t, requested) => RammisParser.readPdfText(t, requested), hint: "Check the number after refNo= in the receipt QR link." },
     };
     const pdf = Object.hasOwn(pdfParsers, id) ? pdfParsers[id] : undefined;
 
@@ -435,7 +450,15 @@ export class Verifier {
       const buf = Buffer.isBuffer(data) ? data : Buffer.from(data);
       const isPdf = buf.toString("ascii", 0, 4).includes("%PDF");
       if (isPdf) {
-        const parsed = pdf.parse(await pdf.extract(buf), requestedReference);
+        const { parsed, referenceMismatch } = pdf.parse(await pdf.extract(buf), requestedReference);
+        if (!parsed.verified && referenceMismatch) {
+          return err({
+            kind: "EXTRACTION_ERROR",
+            bank: manifestEntry.name,
+            message: gateFailureMessage({ ok: false, reason: "reference" }),
+            code: gateErrorCode("reference"),
+          });
+        }
         if (!parsed.verified) {
           return err({
             kind: "EXTRACTION_ERROR",
@@ -589,6 +612,56 @@ export class Verifier {
           // under another reference is a mismatch; anything else Siinqee did
           // not confirm is amber "not confirmed", never "no such receipt".
           code: miss === "reference" ? "gate:reference" : "unconfirmed",
+        });
+      }
+      return ok(parsed);
+    }
+
+    // Abay: looked up by a 27-character share token the receipt never prints
+    // whole (the gate treats it as opaque), so parseInfo requires the
+    // receipt's Reference No to be the token's first 16 characters.
+    if (id === "abay") {
+      const { parsed, miss } = AbayParser.parseInfo(data, requestedReference);
+      if (!parsed.verified) {
+        return err({
+          kind: "EXTRACTION_ERROR",
+          bank: manifestEntry.name,
+          message:
+            miss === "reference"
+              ? "The bank returned a receipt with a different reference than the one in the link."
+              : "Could not read the Abay Bank receipt page. Check that the whole link was copied, or scan the receipt QR.",
+          code: miss === "reference" ? "gate:reference" : "unreadable",
+        });
+      }
+      return ok(parsed);
+    }
+
+    // Amhara: looked up by the FT reference itself. The record must echo that
+    // reference and carry the completed status ("MAT"); an unknown reference
+    // never reaches here (HTTP 500 with Amhara's error envelope is mapped to
+    // not found in AmharaParser.toAttempt).
+    if (id === "amhara") {
+      const { parsed, miss, detail } = AmharaParser.parseRecord(data, requestedReference);
+      if (!parsed.verified) {
+        if (miss === "status") {
+          return err({
+            kind: "EXTRACTION_ERROR",
+            bank: manifestEntry.name,
+            message: gateFailureMessage({ ok: false, reason: "status", detail }),
+            code: "gate:status",
+            ...(detail ? { detail } : {}),
+          });
+        }
+        return err({
+          kind: "EXTRACTION_ERROR",
+          bank: manifestEntry.name,
+          message:
+            miss === "reference"
+              ? "The bank returned a receipt with a different reference than the one you entered."
+              : miss === "notFound"
+                ? AMHARA_NOT_FOUND
+                : "Could not read the Amhara Bank receipt.",
+          code: miss === "reference" ? "gate:reference" : miss === "notFound" ? "notFound" : "unreadable",
         });
       }
       return ok(parsed);

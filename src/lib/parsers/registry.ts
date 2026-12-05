@@ -12,6 +12,8 @@ export interface RegisteredParser {
   responseType: "pdf" | "html" | "json";
   /** Looked up by an opaque share token: see BaseParser.referenceIsOpaqueToken. */
   referenceIsOpaqueToken: boolean;
+  /** Looked up by a plain number: see BaseParser.referenceIsNumeric. */
+  referenceIsNumeric?: boolean;
   buildUrl(ref: string, account?: string, phone?: string): string;
   /** Validate and canonicalise a reference before it is put in a URL. */
   normalizeReference(ref: string): import("../security/reference").Checked<string>;

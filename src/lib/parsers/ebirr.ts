@@ -6,7 +6,8 @@
  *   - Wegagen Bank (tenant: wegagen)
  *   - Ahadu Bank (tenant: ahadu)
  *   - KAAFI Microfinance (tenant: kaafimf)
- *   - Cooperative Bank of Oromia, COOPay-Ebirr (tenant: coop)
+ *   - Cooperative Bank of Oromia, COOPay-Ebirr (tenant: coopay; the older
+ *     "coop" route answers 404 "Cannot GET", checked 2026-12-01)
  *   - Siinqee Bank (tenant: siinqee; legacy, answered 404 since 2026-10-10;
  *     its receipts now live on receipts.siinqeebank.com:871)
  *
@@ -29,6 +30,7 @@ import type { ParsedReceipt } from "../core/types";
 import { removeScriptsAndStyles, TAG_RE } from "../core/html";
 import { parseMoney } from "../core/money";
 import { parseEbirrReference, buildEbirrUrl, type Checked } from "../security/reference";
+import { isBilingualEbirrReceipt, parseEbirrBilingual } from "./kaafi";
 
 /**
  * Tenant codes to display names for the receipt's issuing-bank line.
@@ -41,7 +43,7 @@ export const TENANT_MAP: Record<string, string> = {
   wegagen: "Wegagen Bank",
   ahadu: "Ahadu Bank",
   kaafimf: "KAAFI Microfinance",
-  coop: "Cooperative Bank of Oromia",
+  coopay: "Cooperative Bank of Oromia",
   siinqee: "Siinqee Bank",
 };
 
@@ -77,6 +79,12 @@ export class EBirrParser extends BaseParser {
     // Check for "Not Found Page" - eBirr returns this for invalid tokens
     if (html.includes("Not Found Page") || html.includes('color: red')) {
       return { verified: false, raw: html.slice(0, 500) };
+    }
+
+    // eBirr's bilingual receipt page (KAAFI's layout, seen 2026-12-01) has
+    // no "Label: value" lines; it is read cell by cell (parsers/kaafi.ts).
+    if (isBilingualEbirrReceipt(html)) {
+      return parseEbirrBilingual(html);
     }
 
     try {

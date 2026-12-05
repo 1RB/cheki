@@ -400,7 +400,8 @@ class ClientBankInfo:
     swift: str | None = None
     type: str | None = None
     status: str | None = None
-    #: Live, but not yet confirmed with enough real receipts (M-Pesa, ZamZam, CBE Birr, Bunna, Wegagen and Siinqee today).
+    #: Live, but not yet confirmed with enough real receipts (M-Pesa, ZamZam, CBE Birr, Bunna, Wegagen,
+    #: Siinqee, KAAFI, Abay, Hijra, Rammis, Amhara and Zemen today).
     beta: bool = False
     requires_account: bool = False
     account_digits: int | None = None

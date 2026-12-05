@@ -26,9 +26,10 @@ const ROUTING: Record<string, string> = {
   wegagen: "ebirr",
   ahadu: "ahadu",
   kaafimf: "kaafi",
-  // Cooperative Bank of Oromia (COOPay-Ebirr), not Siinqee Bank: coop links
-  // are checked on the shared eBirr parser.
-  coop: "ebirr",
+  // Cooperative Bank of Oromia (COOPay-Ebirr), not Siinqee Bank: coopay links
+  // are checked on the shared eBirr parser. (The older "coop" route answers
+  // 404 "Cannot GET", 2026-12-01, so it is not a tenant.)
+  coopay: "ebirr",
 };
 
 describe("eBirr tenants", () => {

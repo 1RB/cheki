@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { formatTelegramMessage, tidy, validateContribution } from "@/lib/contribute";
 
 const read = (p: string) => readFileSync(join(__dirname, "..", "..", p), "utf8");
-const base = { bank: "abay", consent: true };
+const base = { bank: "nib", consent: true };
 
 describe("tidy", () => {
   it("removes bidi overrides, isolates, zero-width characters, BOM and C1 controls", () => {
@@ -43,12 +43,12 @@ describe("validateContribution", () => {
   });
 
   it("explains which characters a reference may use", () => {
-    const r = validateContribution({ bank: "abay", consent: true, reference: "AB 12?x" });
+    const r = validateContribution({ bank: "nib", consent: true, reference: "AB 12?x" });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.error).toContain("letters and digits");
     expect(r.error).toContain("64");
-    const okRef = validateContribution({ bank: "abay", consent: true, reference: "AB-12_x.y/z" });
+    const okRef = validateContribution({ bank: "nib", consent: true, reference: "AB-12_x.y/z" });
     expect(okRef.ok).toBe(true);
   });
 });

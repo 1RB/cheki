@@ -18,7 +18,8 @@
  *   - Siinqee Bank references (receipts.siinqeebank.com:871/generate/{ref},
  *     or "Ref:" in the SMS) can hold a lowercase letter (SYN000a...), so they
  *     are case-sensitive and only trimmed.
- *   - ZamZam receipt ids are digits; spaces are dropped, nothing else.
+ *   - ZamZam receipt ids and Hijra / Rammis refNos are digits; spaces are
+ *     dropped, nothing else.
  *   - Bunna receipt tokens are base64 from the link fragment (case-sensitive).
  *     Only their encoding is made canonical (canonicalBunnaToken), so a link,
  *     the receipt QR and a pasted token are one receipt and one cache entry.
@@ -66,10 +67,18 @@ const CASE_RULES: Readonly<Record<string, CaseRule>> = Object.freeze({
   dashen: { shape: /^[A-Z0-9]{16}$/, example: "B22W…" },
   // CBE Birr TID from the receipt link: 10 or 11 capitals and digits.
   cbebirr: { shape: /^[A-Z0-9]{10,11}$/, example: "DTS4…" },
+  // Amhara FT reference: FT, 5 digits (year + day of year), 5 capitals and digits.
+  amhara: { shape: /^FT\d{5}[A-Z0-9]{5}$/, example: "FT26…" },
 });
 
-/** Banks whose receipt id is digits only: spaces are dropped, there is no case. */
-const DIGIT_BANKS = new Set(["zamzam"]);
+/**
+ * Banks whose receipt id is digits only: spaces are dropped, there is no case.
+ * Dashes are kept, so a range-like "1-9" reaches the numeric validator and is
+ * rejected rather than becoming receipt 19.
+ */
+const DIGIT_BANKS = new Set(["zamzam", "hijra", "rammis"]);
+/** Spaces (incl. NBSP) and zero-width characters only: no dashes. */
+const WHITESPACE_RE = /[\s\u200B-\u200D\u2060\uFEFF]/g;
 
 /**
  * One spelling of a Bunna receipt token: URL-decoded once, "+" restored where
@@ -126,7 +135,8 @@ export interface CanonicalOptions {
  *     found).
  * Anything else (a URL, a path, a token with other characters, "a b") comes
  * back trimmed and unchanged, so the validators still see it and give their
- * own error. ZamZam ids lose spaces between digit groups.
+ * own error. ZamZam ids and Hijra / Rammis refNos lose spaces between digit
+ * groups, never dashes ("1-9" stays "1-9" and is rejected).
  */
 export function canonicalReference(bank: string | undefined | null, reference: string, opts: CanonicalOptions = {}): string {
   if (typeof reference !== "string") return reference;
@@ -137,7 +147,7 @@ export function canonicalReference(bank: string | undefined | null, reference: s
   if (key === "bunna") return canonicalBunnaToken(trimmed);
   if (DIGIT_BANKS.has(key)) {
     if (!doCompact) return trimmed;
-    const c = compact(trimmed);
+    const c = trimmed.replace(WHITESPACE_RE, "");
     return /^\d+$/.test(c) ? c : trimmed;
   }
   const rule = Object.hasOwn(CASE_RULES, key) ? CASE_RULES[key] : undefined;

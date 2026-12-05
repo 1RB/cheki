@@ -140,8 +140,10 @@ describe("detectBankFromUrl", () => {
     expect(result!.reference).toBe("siinqee/SQ12345678");
   });
 
-  it("checks the coop tenant (Cooperative Bank of Oromia, COOPay-Ebirr) as eBirr, not as Siinqee", () => {
-    expect(detectBankFromUrl("https://receipt.ebirr.com/coop/abc123def")).toEqual({ bank: "ebirr", reference: "coop/abc123def" });
+  it("checks the coopay tenant (Cooperative Bank of Oromia, COOPay-Ebirr) as eBirr, not as Siinqee", () => {
+    expect(detectBankFromUrl("https://receipt.ebirr.com/coopay/abc123def")).toEqual({ bank: "ebirr", reference: "coopay/abc123def" });
+    // The older "coop" route answers 404 "Cannot GET" (2026-12-01): not a tenant.
+    expect(detectBankFromUrl("https://receipt.ebirr.com/coop/abc123def")).toBeNull();
   });
 
   it("maps a named eBirr tenant to its own bank", () => {
