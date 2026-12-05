@@ -1,61 +1,107 @@
 /**
  * What /status and /endpoints say about a bank, in the reader's words.
  *
- * The health check (src/lib/health.ts) records a probe outcome. A merchant
- * asks a different question: "can I check a <bank> receipt right now?" This
- * maps one onto the other, from status.json and the manifest only (no bank
- * data is written here).
+ * The health check (src/lib/health.ts, src/lib/status/model.ts) records a
+ * probe outcome per hourly run, with hysteresis. A merchant asks a different
+ * question: "can I check a <bank> receipt right now?" This maps one onto the
+ * other, from the status model and the manifest only (no bank data is
+ * written here).
  *
- *   working      a live bank whose endpoint answered the daily probe as expected
- *   down         a live bank whose endpoint was unreachable or answered differently
+ *   working      a live bank whose endpoint answered the last hourly probe as expected
+ *   degraded     the last run failed (all 3 attempts), the one before did not:
+ *                often a blip; a second failed run in a row makes it down
+ *   down         2+ failed runs in a row, and the bank answered, just not in
+ *                the expected shape (or an older file did not say why)
+ *   unreachable  2+ failed runs in a row with no answer at all from our
+ *                checker (reset, refused, timed out, TLS). That can be the
+ *                network between our checker and the bank, not the bank
  *   geo          a live bank that only answers Ethiopian networks, so the
  *                cloud probe (outside Ethiopia) cannot see it
- *   unknown      reserved: no status.json row maps here today. No answer from
- *                the probe is "degraded" (down), and "not checked" is only
- *                ever the geo skip, which maps to geo
+ *   unknown      reserved: no status row maps here today. "not checked" is
+ *                only ever the geo skip, which maps to geo
  *   unsupported  cheki does not check this bank's receipts yet (in development)
- *
- * There is no "slow": status.json records no latency today. When it does,
- * this is the one place to add it.
  */
 import type { BankManifestEntry, ReceiptFormat } from "./core/types";
 import type { BankHealth, HealthStatus } from "./health";
 import { isSupportedFormat } from "./manifest/formats";
 
-export type BankState = "working" | "down" | "geo" | "unknown" | "unsupported";
+export type BankState = "working" | "degraded" | "down" | "unreachable" | "geo" | "unknown" | "unsupported";
+export type FailureKind = NonNullable<BankHealth["failureKind"]>;
 
 export const STATE_LABEL: Record<BankState, string> = {
   working: "Working",
+  degraded: "Degraded",
   down: "Down",
+  unreachable: "Unreachable from our checker",
   geo: "Geo-restricted",
   unknown: "Not checked",
   unsupported: "Not supported yet",
 };
 
-/** One sentence under the label: what the state means for a check right now. */
-export function stateMeaning(state: BankState, bank: string, measuredFrom: string): string {
+/**
+ * One sentence under the label: what the state means for a check right now.
+ *
+ * `cadence` is the status file's: "hourly" for the v2 check (up to 3
+ * attempts a run, a failure kind on every failure), "daily" for the bundled
+ * fallback file, which has neither. Only an hourly reading is described with
+ * its attempts, and a failure's cause is only stated when its kind is known.
+ */
+export function stateMeaning(
+  state: BankState,
+  bank: string,
+  measuredFrom: string,
+  kind?: FailureKind,
+  cadence: "hourly" | "daily" = "hourly",
+): string {
+  const never = `A failed check says "couldn't check", never "fake".`;
+  if (cadence === "daily") {
+    switch (state) {
+      case "working":
+        return `cheki can check ${bank} receipts. The endpoint answered the last daily check in the expected shape.`;
+      case "degraded":
+      case "down":
+      case "unreachable":
+        return `The last daily check of ${bank} from ${measuredFrom} did not get the expected answer. Checks from cheki may or may not work right now. ${never}`;
+      case "unknown":
+        return `The last daily check did not check ${bank}, so its state is unknown. ${never}`;
+      default:
+        break;
+    }
+  }
   switch (state) {
     case "working":
-      return `cheki can check ${bank} receipts. The endpoint answered the daily probe in the expected shape.`;
+      return `cheki can check ${bank} receipts. The endpoint answered the last hourly probe in the expected shape.`;
+    case "degraded":
+      if (kind === "unexpected-response") {
+        return `${bank} answered the last hourly probe, but not in the expected shape (after 3 attempts). One failed run is often a blip; if the next run fails too, it shows as down. ${never}`;
+      }
+      if (kind === "unreachable") {
+        return `Our checker in ${measuredFrom} could not reach ${bank} on the last hourly probe (3 attempts). One failed run is often a blip on the network path, not the bank; if the next run fails too, it shows as unreachable. ${never}`;
+      }
+      return `The last hourly probe of ${bank} from ${measuredFrom} did not get the expected answer. One failed run is often a blip; if the next run fails too, it shows as down. ${never}`;
     case "down":
-      return `${bank} checks may fail right now: the endpoint did not answer the daily probe as expected. A failed check says "couldn't check", never "fake".`;
+      return `${bank} checks may fail right now: the endpoint answered differently than expected on two or more hourly probes in a row. ${never}`;
+    case "unreachable":
+      return `Our checker in ${measuredFrom} got no answer from ${bank} on two or more hourly probes in a row. That may be the network between our checker and the bank rather than the bank itself, so checks from cheki may or may not work. ${never}`;
     case "geo":
       return `${bank} only answers Ethiopian networks, so the probe from ${measuredFrom} cannot reach it. From an Ethiopian network, checks usually work.`;
     case "unknown":
-      return `The daily probe from ${measuredFrom} got no answer from ${bank}, so its state is unknown. A failed check says "couldn't check", never "fake".`;
+      return `The hourly probe from ${measuredFrom} got no answer from ${bank}, so its state is unknown. ${never}`;
     case "unsupported":
       return `cheki does not check ${bank} receipts yet, whatever its endpoint does.`;
   }
 }
 
-export function bankState(bank: Pick<BankManifestEntry, "status" | "geoBlocked">, status: HealthStatus): BankState {
+export function bankState(bank: Pick<BankManifestEntry, "status" | "geoBlocked">, status: HealthStatus, kind?: FailureKind): BankState {
   if (bank.status !== "live") return "unsupported";
   // Every HealthStatus is named: a new status.json vocabulary word cannot
   // fall through to "working" (a green dot is the loudest wrong answer), it
   // fails to compile here until this mapping has decided what it means.
   switch (status) {
     case "degraded":
-      return "down";
+      return "degraded";
+    case "down":
+      return kind === "unreachable" ? "unreachable" : "down";
     case "not-checked":
       // Only the geo-restricted skip produces this today (the cloud probe
       // cannot see those banks at all): a bank that simply does not answer
@@ -86,13 +132,26 @@ export function formatStatusTag(f: ReceiptFormat): string {
 
 /** The dot's tone. Green is "answering as expected", nothing stronger; unknown is neutral. */
 export function stateTone(state: BankState): "green" | "red" | "amber" | "neutral" {
-  return state === "working" ? "green" : state === "down" ? "red" : state === "geo" ? "amber" : "neutral";
+  switch (state) {
+    case "working":
+      return "green";
+    case "down":
+      return "red";
+    case "degraded":
+    case "unreachable":
+    case "geo":
+      return "amber";
+    default:
+      return "neutral";
+  }
 }
 
 export interface StatusSummary {
   live: number;
   working: number;
+  degraded: number;
   down: number;
+  unreachable: number;
   geo: number;
   unknown: number;
   tone: "green" | "amber" | "red" | "neutral";
@@ -100,15 +159,24 @@ export interface StatusSummary {
 
 export function summarize(states: BankState[]): StatusSummary {
   const live = states.filter((s) => s !== "unsupported");
-  const working = live.filter((s) => s === "working").length;
-  const down = live.filter((s) => s === "down").length;
-  const geo = live.filter((s) => s === "geo").length;
-  const unknown = live.filter((s) => s === "unknown").length;
-  // Green only when nothing is down and nothing went unanswered; all unknown
-  // is neutral (no reading), some unknown is amber (not a clean bill).
+  const count = (s: BankState) => live.filter((x) => x === s).length;
+  const working = count("working");
+  const degraded = count("degraded");
+  const down = count("down");
+  const unreachable = count("unreachable");
+  const geo = count("geo");
+  const unknown = count("unknown");
+  // Green only when nothing failed and nothing went unanswered; all unknown
+  // is neutral (no reading), all down is red, anything in between is amber.
   const tone =
-    live.length === 0 || unknown === live.length ? "neutral" : down === live.length ? "red" : down > 0 || unknown > 0 ? "amber" : "green";
-  return { live: live.length, working, down, geo, unknown, tone };
+    live.length === 0 || unknown === live.length
+      ? "neutral"
+      : down === live.length
+        ? "red"
+        : down + degraded + unreachable + unknown > 0
+          ? "amber"
+          : "green";
+  return { live: live.length, working, degraded, down, unreachable, geo, unknown, tone };
 }
 
 /** "Telebirr and M-Pesa", "CBE, BOA and Dashen". */
@@ -125,13 +193,22 @@ export function measuredFrom(runner: string): string {
   return runner;
 }
 
-/** status.json older than this is flagged "may be stale" (CI runs daily). */
-export const STALE_AFTER_MS = 36 * 60 * 60 * 1000;
+/**
+ * A status file older than this is flagged "may be stale": 3 hours for the
+ * hourly check (two missed runs), 36 hours for an old daily file.
+ */
+export const STALE_AFTER_MS = 3 * 60 * 60 * 1000;
+export const STALE_AFTER_DAILY_MS = 36 * 60 * 60 * 1000;
 
-export function isStale(generatedAt: string | undefined, now: number): boolean {
+export function isStale(generatedAt: string | undefined, now: number, cadence: "hourly" | "daily" = "hourly"): boolean {
   if (!generatedAt) return true;
   const t = Date.parse(generatedAt);
-  return Number.isNaN(t) || now - t > STALE_AFTER_MS;
+  return Number.isNaN(t) || now - t > (cadence === "daily" ? STALE_AFTER_DAILY_MS : STALE_AFTER_MS);
+}
+
+/** "99.4%" (no trailing ".0"). */
+export function formatPct(p: number): string {
+  return `${Number.isInteger(p) ? p : p.toFixed(1)}%`;
 }
 
 /** Health rows for a bank's older formats ("<bank>:<formatId>"). */

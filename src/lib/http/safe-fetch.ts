@@ -189,13 +189,18 @@ export function isCertificateError(e: unknown): boolean {
   return tlsCode(e) !== undefined;
 }
 
+/** True when a fetch failed because the deadline passed. */
+export function isTimeoutError(e: unknown): boolean {
+  return e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError" || /timeout/i.test(e.message));
+}
+
 /** Fixed, non-leaky description of a fetch failure. */
 export function describeFetchError(e: unknown): string {
   if (e instanceof HostNotAllowedError) return e.message;
   if (e instanceof ResponseTooLargeError) return e.message;
   const tls = tlsCode(e);
   if (tls) return CERT_EXPIRED_CODES.has(tls) ? CERT_EXPIRED_MESSAGE : CERT_INVALID_MESSAGE;
-  if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError" || /timeout/i.test(e.message))) {
+  if (isTimeoutError(e)) {
     return "The bank did not answer in time.";
   }
   return "Could not connect to the bank.";

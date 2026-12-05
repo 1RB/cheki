@@ -333,6 +333,7 @@ class Cheki {
         return {
             status: raw.status ?? "unknown",
             checkedAt: raw.checkedAt ?? "",
+            ...(raw.statusGeneratedAt ? { statusGeneratedAt: raw.statusGeneratedAt } : {}),
             cached: raw.cached === true,
             banks: raw.banks ?? [],
         };
