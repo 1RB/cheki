@@ -14,7 +14,7 @@
 import { accountDigitsFor, extraFieldNeeds, primaryFormat } from "./manifest/formats";
 import type { Bank } from "./banks";
 import { NO_SIGNUP_SENTENCE, competitorPrices } from "./guides-facts";
-import { BANK_HEADING, BANKS_WITH_TOPIC_PAGES } from "./seo-redirects";
+import { BANK_HEADING } from "./seo-redirects";
 import { withArticle } from "./indefinite-article";
 import { swiftFaq } from "./swift";
 
@@ -213,6 +213,23 @@ const VERIFY_BY_HAND: Record<string, { sections: BankSection[]; faq: BankFaq[] }
 
 // ─── Verify pages built from the manifest (banks without a hand-written one) ──
 
+/**
+ * "Do I need an account number?" from the bank's current format, not the
+ * legacy requiresAccount flag alone: a link-first bank (Zemen, Abay, KAAFI)
+ * needs nothing typed, even when its typed fallback needs account digits.
+ */
+function accountAnswer(b: Bank): string {
+  const primary = primaryFormat(b);
+  const { needsAccount, needsPhone } = extraFieldNeeds(primary, b);
+  if (needsAccount) {
+    const digits = accountDigitsFor(primary, b);
+    return `Yes. ${b.shortName}'s receipt record is looked up by the ${refNoun(b)} plus the last ${digits} digits of the account on the receipt. Without the account digits, ${b.shortName} returns no receipt.`;
+  }
+  if (needsPhone) return `No account number, but ${b.shortName} needs the payer's phone number (09XXXXXXXX or 2519XXXXXXXX) with the ${refNoun(b)}, unless you send the receipt QR code or link, which carries both.`;
+  if (primary?.inputs[0]?.name === "link") return `No. The ${refNoun(b)} carries everything ${b.shortName} needs, so paste the whole link or scan the receipt QR. cheki reads the receipt from ${b.shortName}'s own record and shows ${whatItShows(b)}.`;
+  return `No. ${b.shortName} only needs the ${refNoun(b)}. The receipt comes back as ${withArticle(receiptTypeLabel(b))} and cheki shows ${whatItShows(b)}.`;
+}
+
 function generatedVerify(b: Bank): { sections: BankSection[]; faq: BankFaq[] } {
   return {
     faq: [
@@ -222,11 +239,7 @@ function generatedVerify(b: Bank): { sections: BankSection[]; faq: BankFaq[] } {
       },
       {
         q: `Do I need an account number to verify ${b.shortName}?`,
-        a: b.requiresAccount
-          ? `Yes. ${b.shortName}'s receipt endpoint requires the transaction reference plus the last ${b.accountDigits} digits of the account on the receipt. Without the account digits, the endpoint returns no data.`
-          : b.requiresPhone
-          ? `No account number, but ${b.shortName} requires the payer's phone number (09XXXXXXXX or 2519XXXXXXXX) in addition to the transaction reference. This is a security measure to prevent unauthorized receipt enumeration.`
-          : `No. ${b.shortName} only requires the transaction reference number. The receipt is returned as ${withArticle(receiptTypeLabel(b))} with payer name, receiver name, amount, and date.`,
+        a: accountAnswer(b),
       },
       {
         q: b.geoBlocked ? `Why doesn't cheki.et check ${b.shortName} receipts itself?` : `Is ${b.shortName} receipt verification free?`,
@@ -241,8 +254,9 @@ function generatedVerify(b: Bank): { sections: BankSection[]; faq: BankFaq[] } {
   };
 }
 
-/** Live banks whose verify page was generated (no hand-written page). */
-const GENERATED_VERIFY = new Set(["dashen", "awash", "siinqee"]);
+// Every live bank without a hand-written verify page gets the generated one,
+// so a bank added to the manifest (Zemen, KAAFI, Abay, Amhara, Hijra, Rammis)
+// ships with the same "how do I verify / is it free" answers as the rest.
 
 // ─── "Check a payment" (every live bank) ──────────────────────────
 
@@ -479,12 +493,49 @@ const RECEIPT_FORMAT: Record<string, { body: (b: Bank) => string; fields: string
     fields: ["Sender name", "Receiver name", "Amount in ETB", "Transaction date", "FT Ref (shown as Transaction Reference on the web receipt)"],
     faq: "Dashen publishes each receipt as an HTML page at receipts.dashenbanksc.com, looked up by the 16-character FT Ref from the Dashen app.",
   },
+  zemen: {
+    body: (b) =>
+      `Zemen receipts are bilingual VAT invoice PDFs at ${b.endpointFormat}. The 24-character share token is the last 8 digits of the payer's account followed by the 16-character Reference No, and the receipt QR holds the same link. The Reference No alone answers not found. cheki fetches the PDF from Zemen's own host, reads its fields and returns the same JSON shape as every other bank.`,
+    fields: ["Reference No (16 letters and digits)", "Payer name and account", "Receiver name and account", "Amount in ETB, in figures and in words", "Transaction date", "Payment reason"],
+    faq: "Zemen publishes each receipt as a bilingual VAT invoice PDF at share.zemenbank.com/ft/{token}/pdf, where the token is the payer account's last 8 digits followed by the 16-character Reference No. The receipt QR carries the same link.",
+  },
+  kaafi: {
+    body: (b) =>
+      `KAAFI Microfinance receipts are eBirr's bilingual receipt page at ${b.endpointFormat}, under the kaafimf tenant, with a 22-character token. The page never prints the token (it shows a 12-digit receipt number), so the link is the lookup key. An unknown token still answers HTTP 200 with eBirr's "Not Found Page", which cheki reports as not found. Wallet numbers are masked before anything is shown.`,
+    fields: ["Receipt number", "Sender name and wallet number (masked by cheki)", "Receiver name and wallet number (masked by cheki)", "Amount in ETB, in figures and in words", "Charges", "Transaction date and status"],
+    faq: "KAAFI Microfinance receipts are eBirr HTML pages at receipt.ebirr.com/kaafimf/{token}, a 22-character token. The page prints a receipt number and both wallet numbers, which cheki masks.",
+  },
+  abay: {
+    body: (b) =>
+      `Abay receipts are HTML pages at ${b.endpointFormat}. The 27-character token is the 16-character Reference No followed by 11 digits, so the Reference No printed on the receipt does not work on its own: paste the whole share link. An unknown token answers HTTP 404. cheki checks that the page's Reference No matches the link before it calls the receipt verified.`,
+    fields: ["Reference No (16 characters, e.g. 000FTRM250000001)", "Payer name and account (masked by Abay)", "Receiver name and account (masked by Abay)", "Amount in ETB", "Transaction date", "Payment reason"],
+    faq: "Abay Bank publishes each receipt as an HTML page at abaymobile.com.et/info/{token}, a 27-character token made of the Reference No and 11 more digits. The Reference No alone returns not found.",
+  },
+  amhara: {
+    body: (b) =>
+      `Amhara Bank's receipt link (receipt.amharabank.com.et/?trx={FT reference}) opens a page that reads its data as JSON from ${b.endpointFormat}. cheki asks that service directly, with no credential, and masks the full account numbers it returns. The 12-character FT reference (FT, the year, the day of the year, then 5 letters and digits) has the same shape as an older CBE FT reference, so a typed reference needs Amhara Bank chosen.`,
+    fields: ["FT reference (12 characters, e.g. FT26001SAMPL)", "Payer name and account (masked by cheki)", "Receiver name and account (masked by cheki)", "Amount in ETB", "Transaction date and time", "Transaction description (for example IPS Outgoing Txn)"],
+    faq: "Amhara Bank receipts are JSON from transaction.amharabank.com.et/{FT reference}, behind the receipt.amharabank.com.et/?trx= link. The record carries full account numbers, which cheki masks.",
+  },
+  hijra: {
+    body: (b) =>
+      `Hijra receipts are PDFs at ${b.endpointFormat}. The QR printed on the receipt is that link, and the refNo (7 digits on the receipts seen so far) is not printed on the PDF itself. An unknown refNo answers HTTP 404 with an empty body. cheki fetches the PDF from Hijra's own host and reads its fields; account numbers are already masked by Hijra.`,
+    fields: ["Sender name and account (masked by Hijra)", "Receiver name and account (masked by Hijra)", "Amount in ETB", "Transaction date", "Payment reason"],
+    faq: "Hijra Bank receipts are PDFs at receipt.hijradigital.com/pdf?refNo={number}, the link inside the receipt QR. An unknown refNo returns a 404.",
+  },
+  rammis: {
+    body: (b) =>
+      `Rammis receipts are PDFs at ${b.endpointFormat}, on the same receipt template as Hijra Bank. The QR on the receipt is that link; newer receipts (from December 2025) also print the refNo as TNX-REF, and cheki checks that the two match. An unknown refNo answers HTTP 404. Newer receipts print full account numbers, which cheki masks.`,
+    fields: ["TNX-REF (on newer receipts)", "Sender name and account (masked)", "Receiver name and account (masked)", "Amount in ETB", "Transaction date", "Payment reason"],
+    faq: "Rammis Bank receipts are PDFs at invoice.rammisbank.et/pdf?refNo={number}, the link in the receipt QR. Newer receipts print the same number as TNX-REF.",
+  },
 };
 
 // ─── Fake receipts ────────────────────────────────────────────────
 
-/** Banks whose page carries the fake-receipt section (they had a fraud page or section before). */
-const FAKE_SECTION = new Set<string>([...BANKS_WITH_TOPIC_PAGES, "awash", "siinqee"]);
+// Every live bank carries the fake-receipt section: "fake {bank} receipt" is
+// searched for every bank, not only the five that once had a fraud page
+// (BANKS_WITH_TOPIC_PAGES, whose old URLs 301 to this section).
 
 function fakeReceipt(b: Bank): { section: BankSection; faq: BankFaq[] } {
   const s = b.shortName;
@@ -557,11 +608,11 @@ export function bankPageContent(b: Bank): BankPageContent {
   const swift: BankFaq[] = b.swift ? [swiftFaq(b.name, b.shortName, b.swift)] : [];
   if (b.status !== "live") return { sections: [], faq: [...b.faq, ...swift] };
 
-  const verify = VERIFY_BY_HAND[b.code] ?? (GENERATED_VERIFY.has(b.code) ? generatedVerify(b) : { sections: [], faq: [] });
+  const verify = VERIFY_BY_HAND[b.code] ?? generatedVerify(b);
   const check = checkPayment(b);
   const howto = HOWTO_EXTRA[b.code] ?? { sections: [], faq: [] };
   const format = RECEIPT_FORMAT[b.code];
-  const fake = FAKE_SECTION.has(b.code) ? fakeReceipt(b) : null;
+  const fake = fakeReceipt(b);
   const download = RECEIPT_DOWNLOAD[b.code];
 
   const formatSection: BankSection[] = format
@@ -570,7 +621,7 @@ export function bankPageContent(b: Bank): BankPageContent {
   const formatFaq: BankFaq[] = format ? [{ q: `What format does ${b.shortName} use for receipts?`, a: format.faq }] : [];
 
   const seen = new Set(builtInHeadings(b).map((h) => h.toLowerCase()));
-  const sections = [...howto.sections, ...(download ? [download.section(b)] : []), ...verify.sections, ...check.sections, ...formatSection, ...(fake ? [fake.section] : [])].filter((sec) => {
+  const sections = [...howto.sections, ...(download ? [download.section(b)] : []), ...verify.sections, ...check.sections, ...formatSection, fake.section].filter((sec) => {
     const key = sec.heading.toLowerCase();
     if (seen.has(key)) return false;
     seen.add(key);
@@ -578,7 +629,7 @@ export function bankPageContent(b: Bank): BankPageContent {
   });
 
   const seenQ = new Set<string>();
-  const faq = [...b.faq, ...verify.faq, ...howto.faq, ...(download?.faq ?? []), ...check.faq, ...formatFaq, ...(fake?.faq ?? []), ...swift].filter((f) => {
+  const faq = [...b.faq, ...verify.faq, ...howto.faq, ...(download?.faq ?? []), ...check.faq, ...formatFaq, ...fake.faq, ...swift].filter((f) => {
     const key = faqTopic(f.q);
     if (seenQ.has(key)) return false;
     seenQ.add(key);
