@@ -153,8 +153,8 @@ export default function ComparePage() {
       url: "https://check.et",
       banks: banksListed("check.et"),
       pricing: COMPETITOR_PRICING["check.et"].sentence,
-      strengths: ["Bilingual (EN + Amharic)", "Polished UI, good SEO content", "Employee management, roles", "Webhooks on Pro plan", "Affiliate program (250 ETB/referral)"],
-      limitations: ["Charges for public data", "200 free verifications are one-time", "API requires business account", "No self-hosting, no open source", "Receipt source URLs hidden"],
+      strengths: ["Bilingual (EN + Amharic)", "Polished UI, good SEO content", "Employee management, roles", "Webhooks", "Affiliate program (250 ETB/referral)"],
+      limitations: ["Needs an account (it dropped its paid plans in late 2026)", "API requires business account and key", "No self-hosting, no open source", "Receipt source URLs hidden"],
       stack: "Next.js, Vercel, Cloudflare",
     },
     {

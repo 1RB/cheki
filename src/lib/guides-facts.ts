@@ -22,6 +22,15 @@ export const COMPETITOR_BANKS_LISTED = {
 
 export type Competitor = keyof typeof COMPETITOR_BANKS_LISTED;
 
+/**
+ * check.et was re-checked on its own homepage on this date: it now says it is
+ * "Free for everyone" with "No plans" and "nothing to pay"
+ * (https://check.et/, fetched 6 December 2026; /pricing answers 404). On
+ * COMPETITORS_CHECKED it charged 499 ETB/month or 4,990 ETB/year after 200
+ * one-time free verifications.
+ */
+export const CHECK_ET_RECHECKED = "6 December 2026";
+
 /** Everything else said about the other services was last checked then. */
 export const COMPETITOR_FACTS_AS_OF = "June 2026";
 
@@ -45,13 +54,13 @@ export interface CompetitorPricing {
   sentence: string;
 }
 
-/** Prices each service listed on its own site on COMPETITORS_CHECKED, in table order. */
+/** Prices each service listed on its own site on COMPETITORS_CHECKED (check.et: CHECK_ET_RECHECKED), in table order. */
 export const COMPETITOR_PRICING: Record<Competitor, CompetitorPricing> = {
   "check.et": {
-    price: "499 ETB/mo or 4,990/yr",
-    freeTier: "200 (one-time)",
-    perVerification: "Flat fee (Pro is unlimited)",
-    sentence: "check.et charges 499 ETB/month or 4,990 ETB/year after 200 free verifications (one-time, not monthly).",
+    price: "Free (was 499 ETB/mo until late 2026)",
+    freeTier: "Free account required",
+    perVerification: "0 ETB",
+    sentence: `check.et now says it is free for everyone, with no paid plans (its homepage on ${CHECK_ET_RECHECKED}); it still needs an account, and its API needs a business account and key. On ${COMPETITORS_CHECKED} it charged 499 ETB/month or 4,990 ETB/year after 200 one-time free verifications.`,
   },
   "verify.et": {
     price: "500-3,000 ETB/mo (API); 699/mo or 4,000/yr (app)",
@@ -86,9 +95,10 @@ export const CHEKI_PRICING = {
   perVerification: "0 ETB",
 } as const;
 
-/** "check.et charges .... verify.et has .... Prices as listed on each service's site on 15 October 2026." */
+/** "check.et now says .... verify.et has .... Prices as listed on each service's site on 15 October 2026, check.et's on 6 December 2026." */
 export function competitorPrices(services: Competitor[]): string {
-  return `${services.map((c) => COMPETITOR_PRICING[c].sentence).join(" ")} Prices as listed on each service's site on ${COMPETITORS_CHECKED}.`;
+  const recheck = services.includes("check.et") ? `, check.et's on ${CHECK_ET_RECHECKED}` : "";
+  return `${services.map((c) => COMPETITOR_PRICING[c].sentence).join(" ")} Prices as listed on each service's site on ${COMPETITORS_CHECKED}${recheck}.`;
 }
 
 /** Services that list more banks than cheki has live, in table order. */
