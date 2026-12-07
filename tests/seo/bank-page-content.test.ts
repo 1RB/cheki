@@ -215,9 +215,12 @@ describe("bank page content", () => {
       expect(pdfFaq.length, code).toBe(1);
       expect(pdfFaq[0].a).toContain(host);
     }
-    // The other banks have no confirmed receipt-download steps, so they get none.
+    // Banks whose share link or PDF host is documented in the manifest get
+    // download steps too; every version keeps the "not only the PDF" proof line.
     for (const b of live.filter((x) => !["telebirr", "cbe"].includes(x.code))) {
-      expect(bankPageContent(b).sections.some((s) => s.id === BANK_HEADING.download.id), b.code).toBe(false);
+      const sec = bankPageContent(b).sections.filter((s) => s.id === BANK_HEADING.download.id);
+      expect(sec.length, b.code).toBeLessThanOrEqual(1);
+      if (sec.length) expect(sec[0].steps!.join(" "), b.code).toMatch(/not only the PDF/);
     }
   });
 

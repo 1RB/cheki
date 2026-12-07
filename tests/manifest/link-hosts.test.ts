@@ -102,7 +102,8 @@ describe("linkHosts", () => {
       }
     };
     walk(root);
-    expect(readers.sort()).toEqual(["app/endpoints/page.tsx", "lib/core/types.ts"]);
+    // bank-page-content shows the hosts in the "is X the real receipt site?" FAQ.
+    expect(readers.sort()).toEqual(["app/endpoints/page.tsx", "lib/bank-page-content.ts", "lib/core/types.ts"]);
 
     const types = readFileSync(resolve(root, "lib/core/types.ts"), "utf8");
     const comment = types.slice(types.lastIndexOf("/**", types.indexOf("linkHosts?: string[]")), types.indexOf("linkHosts?: string[]"));
