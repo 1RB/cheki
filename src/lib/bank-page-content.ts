@@ -17,6 +17,9 @@ import { NO_SIGNUP_SENTENCE, competitorPrices } from "./guides-facts";
 import { BANK_HEADING } from "./seo-redirects";
 import { withArticle } from "./indefinite-article";
 import { swiftFaq } from "./swift";
+import manifestData from "./manifest/banks.json";
+import type { BankManifestEntry } from "./core/types";
+import { ORGANIZATION_ID, SITE, WEBSITE_ID } from "./site-schema";
 
 export interface BankFaq {
   q: string;
@@ -307,10 +310,32 @@ function checkPayment(b: Bank): { sections: BankSection[]; faq: BankFaq[] } {
 
 const HOWTO_EXTRA: Record<string, { sections: BankSection[]; faq: BankFaq[] }> = {
   cbe: {
-    sections: [],
+    // "mbreciept.cbe.com.et" is the CBE page's biggest query in Search
+    // Console (December 2026), so the page says plainly what the site is.
+    sections: [
+      {
+        id: "mbreciept",
+        heading: "What is mbreciept.cbe.com.et?",
+        body: "mbreciept.cbe.com.et (CBE spells it \"reciept\") is the Commercial Bank of Ethiopia's receipt site for mobile banking transfers. The CBE mobile banking app shares every receipt as mbreciept.cbe.com.et/ followed by a Receipt ID, and the receipt QR code holds the same link. Opening it shows CBE's own copy of that one receipt, from inside or outside Ethiopia. cheki reads the same record through CBE's mb.cbe.com.et service and shows the sender, receiver, amount and date.",
+        bullets: [
+          "Link format: https://mbreciept.cbe.com.et/ followed by the Receipt ID, e.g. https://mbreciept.cbe.com.et/fHCxExampleRcpt01",
+          "Receipt IDs look like fHCx... on v1 receipts and v2-... on newer ones, about 18 to 24 characters",
+          "One receipt per link: it is not a login, a balance or an account lookup",
+          "Only a link on cbe.com.et is CBE's: check the address before you trust the page",
+        ],
+      },
+    ],
     faq: [
       { q: "Can I verify CBE receipts from outside Ethiopia?", a: "Yes. CBE's receipt service answers from anywhere, so the check works abroad too. Unlike Telebirr and M-Pesa, CBE is not geo-blocked." },
       { q: "Is mbreciept.cbe.com.et CBE's real receipt site?", a: "Yes. mbreciept.cbe.com.et (spelled \"reciept\") is the address the CBE mobile banking app puts in every shared receipt link and receipt QR code. Paste the whole link into cheki to check it against CBE's record. A link on any domain that does not end in cbe.com.et is not CBE's, however close the spelling." },
+      // Gap analysis, December 2026: the pages ranking for "cbe transaction
+      // check" and "verify cbe receipt" answer these; the facts are cheki's
+      // own (src/lib/manifest/endpoints.ts, the OCR route, the Receipt ID).
+      { q: "How do I check a CBE transaction online?", a: "Ask the sender for the CBE receipt link or QR code (or its Receipt ID) and paste or scan it into cheki. CBE publishes every transaction's receipt at mbreciept.cbe.com.et/ followed by the Receipt ID, and cheki reads that record and shows the sender, receiver, amount and date. A transaction check and a receipt check are the same lookup." },
+      { q: "What does a CBE Receipt ID look like?", a: "It is the last part of the mbreciept.cbe.com.et link the CBE app shares: an opaque string of letters and digits, fHCx... on v1 receipts and v2-... on newer ones, about 18 to 24 characters long. It is not the FT reference and cannot be worked out from one." },
+      { q: "Can I check a CBE account number online?", a: "Not with cheki. cheki checks receipts, not accounts: it cannot tell you who owns a CBE account number, whether it exists or what its balance is, and the accounts on a checked receipt are masked as CBE's record has them. The only time cheki asks for account digits is an older receipt with just an FT reference, which needs the last 8 digits of the receiving account to find that one receipt. To confirm an account itself, ask CBE (its call center is 951)." },
+      { q: "Can I check a CBE FT number online?", a: "Yes, for an older receipt: select CBE, enter the FT reference (FT plus 10 letters and digits, e.g. FT26SAMPLE01) and the last 8 digits of the receiving account. That uses CBE's older receipt service, which often does not answer, so ask for the mbreciept.cbe.com.et link or QR when you can: a current receipt needs nothing else." },
+      { q: "Can I check a CBE receipt from a screenshot?", a: "Yes, when the screenshot shows the receipt QR or the reference. Upload it on cheki or scan the receipt with your phone's camera: cheki reads the QR (the mbreciept.cbe.com.et link) or the reference out of the image and checks that against CBE's record. The screenshot itself proves nothing: the result is verified only when CBE's record confirms it." },
     ],
   },
   // Searchers who land on the eBirr page often want the dial code, not a
@@ -341,6 +366,19 @@ const HOWTO_EXTRA: Record<string, { sections: BankSection[]; faq: BankFaq[] }> =
   },
   telebirr: {
     sections: [
+      // "transactioninfo.ethiotelecom.et" and "telebirr receipt" are the
+      // Telebirr page's biggest queries in Search Console (December 2026).
+      {
+        id: "transactioninfo",
+        heading: "What is transactioninfo.ethiotelecom.et?",
+        body: "transactioninfo.ethiotelecom.et is Ethio Telecom's official receipt site for Telebirr. Every Telebirr transaction has its receipt at transactioninfo.ethiotelecom.et/receipt/ followed by its transaction number, which is the link in the confirmation SMS. The page is public, in English and Amharic, and shows the payer, the credited party, the amount with its fees, the status and the date. It only opens on Ethiopian networks, so it may not load abroad; cheki.et cannot read it from its cloud servers and opens it for you instead.",
+        bullets: [
+          "Link format: https://transactioninfo.ethiotelecom.et/receipt/ followed by the transaction number, e.g. https://transactioninfo.ethiotelecom.et/receipt/DET0SAMPLE",
+          "One receipt per transaction number: it is not a login, a balance or a transaction history",
+          "To print it or keep a PDF, open it and use the browser's Print or Share option (Save as PDF)",
+          "Only a link on transactioninfo.ethiotelecom.et is Telebirr's receipt page: check the address before you trust it",
+        ],
+      },
       {
         heading: "Telebirr transaction number prefixes",
         body: "A Telebirr transaction number is 10 letters and digits that start with a 2-3 letter prefix. It is sent by SMS to both the payer and the receiver after each transaction, and it is shown on the in-app receipt.",
@@ -374,7 +412,45 @@ const HOWTO_EXTRA: Record<string, { sections: BankSection[]; faq: BankFaq[] }> =
         ],
       },
     ],
-    faq: [],
+    // Gap analysis, December 2026: "telebirr transaction id", "telebirr
+    // transaction check" and "verify telebirr payment" pages answer these.
+    faq: [
+      { q: "Where do I find the Telebirr transaction ID?", a: "The transaction ID (transaction number) is in the confirmation SMS Telebirr sends to both the payer and the receiver after every transaction, on the receipt in the telebirr app, and at the end of the receipt link (transactioninfo.ethiotelecom.et/receipt/ followed by the number). It is 10 letters and digits starting with a 2-3 letter prefix such as DET." },
+      { q: "How do I check a Telebirr transaction?", a: `Enter the transaction number on cheki, or scan the Payment QR Code on the receipt. ${linkOutLine("Telebirr")} ${LINK_OUT_CHECK} The receiver can also use Verify Payment in the telebirr app (Accounts, then Verify Payment at the bottom of the list), which reads Ethio Telecom's records directly.` },
+      { q: "What is transactioninfo.ethiotelecom.et?", a: "It is Ethio Telecom's official Telebirr receipt site: transactioninfo.ethiotelecom.et/receipt/ followed by a transaction number opens that transaction's receipt, with the payer, the credited party, the amount, the status and the date. It is the link in every Telebirr confirmation SMS, and it only opens on Ethiopian networks." },
+      { q: "How do I print a Telebirr receipt?", a: "Open the receipt page (transactioninfo.ethiotelecom.et/receipt/ followed by the transaction number, the link in the SMS) on an Ethiopian network, then use the browser's Print option: pick a printer, or Save as PDF to keep a file. The printout is a copy; the page is the receipt." },
+      { q: "Can I see my Telebirr transaction history online?", a: "Not on a public page. transactioninfo.ethiotelecom.et shows one receipt per transaction number, not a history. Your history is in the telebirr app. cheki checks one transaction number at a time and cannot list anyone's transactions." },
+      { q: "Why doesn't my Telebirr transaction number open a receipt?", a: "Check that you have all 10 letters and digits, starting with the 2-3 letter prefix: a number copied from a cropped screenshot can be cut short, so ask for the SMS or the receipt link instead. Telebirr's receipt page also only opens on an Ethiopian network. If the official page still shows no receipt for the full number, the payment is not confirmed: do not hand anything over until it is." },
+    ],
+  },
+  // Kaafi Ebirr's code, from the same ebirr.com FAQ as the eBirr page's list.
+  kaafi: {
+    sections: [
+      {
+        id: "kaafi-ebirr-code",
+        heading: "Kaafi Ebirr USSD code: *602#",
+        body: "Kaafi Ebirr (KAAFI Microfinance's eBirr wallet) opens with *602# on any phone, without internet. The code opens your own wallet; it does not prove a payment someone sent you. To check a payment, paste its receipt.ebirr.com/kaafimf/... link into cheki, as described below.",
+      },
+    ],
+    faq: [
+      { q: "What is the Kaafi Ebirr USSD code?", a: "*602#. Dial it on any phone to open Kaafi Ebirr, without internet. To confirm a payment you received, check its receipt.ebirr.com/kaafimf/... link with cheki: a code, an SMS or a screenshot is not proof of payment." },
+    ],
+  },
+  // CBE Birr's code: combanketh.et/cbe-birr/ ("CBE Birr (*847#)") and the
+  // combanketh.et/en/faq/ self-registration answer (dial *847#), fetched
+  // 2026-12-06. CBE's call center, 951, is on the same pages.
+  cbebirr: {
+    sections: [
+      {
+        id: "cbebirr-code",
+        heading: "CBE Birr USSD code: *847#",
+        body: "CBE Birr, the Commercial Bank of Ethiopia's mobile money wallet, opens with *847# (CBE's own page names the service \"CBE Birr (*847#)\"), and CBE's FAQ uses the same code for self-registration. The code opens your own wallet; it does not prove a payment someone sent you. To check a payment, use the receipt QR or link (cbepay1.cbe.com.et/aureceipt?...) with cheki, as described below. For help with the wallet itself, CBE's call center is 951.",
+      },
+    ],
+    faq: [
+      { q: "What is the CBE Birr USSD code?", a: "*847#, according to the Commercial Bank of Ethiopia's own CBE Birr page. It opens your CBE Birr wallet. To confirm a payment you received, check the receipt QR or link (cbepay1.cbe.com.et/aureceipt?TID=...&PH=...) with cheki: a code, an SMS or a screenshot is not proof of payment." },
+      { q: "What is cbepay1.cbe.com.et?", a: "It is the CBE Birr receipt host: cbepay1.cbe.com.et/aureceipt?TID={receipt number}&PH={payer phone} answers with the receipt PDF, and the QR on a CBE Birr receipt is that same link. cheki recognises CBE Birr receipt links on cbepay1.cbe.com.et and cbepay2.cbe.com.et and checks them against CBE Birr's record." },
+    ],
   },
   boa: {
     sections: [],
@@ -403,7 +479,7 @@ const RECEIPT_DOWNLOAD: Record<string, { section: (b: Bank) => BankSection; faq:
       steps: [
         "Find the transaction number. Telebirr sends it in the confirmation SMS after every transaction, and it is on the transaction in the telebirr app's history.",
         "Open the receipt: tap the link in the SMS, or open transactioninfo.ethiotelecom.et/receipt/ followed by the transaction number in a browser. The page only opens on an Ethiopian network.",
-        "To keep a PDF, use the browser's Share or Print option and choose Save as PDF. In the telebirr app, use the transaction's share option if it offers one.",
+        "To print it or keep a PDF, use the browser's Print or Share option: pick a printer, or choose Save as PDF. In the telebirr app, use the transaction's share option if it offers one.",
         "When you send proof of payment, send the transaction number or the link, not only the PDF: a PDF or screenshot can be edited, Telebirr's record cannot.",
       ],
     }),
@@ -429,7 +505,185 @@ const RECEIPT_DOWNLOAD: Record<string, { section: (b: Bank) => BankSection; faq:
       { q: "Can I get a CBE receipt from the FT reference?", a: "Not a current one. The Receipt ID cannot be worked out from an FT reference, so ask the sender to share the receipt link from the CBE app. Older receipts can still be looked up by the FT reference plus the last 8 digits of the receiving account, but CBE's older receipt service often does not answer." },
     ],
   },
+  // The banks below, from each one's manifest entry (notes, formats,
+  // evidence): where the receipt link comes from, whether the bank already
+  // serves a PDF, and what a PDF copy is worth. No app menus are invented;
+  // an app step stays "if it offers one".
+  dashen: linkDownload({
+    body: "Dashen's receipt is a web page on its own site: receipts.dashenbanksc.com/receipt/ followed by the 16-character FT Ref. The old Dashen Super App PDF links (receipt.dashensuperapp.com) no longer open; cheki still reads the FT Ref out of them.",
+    get: "Find the FT Ref on the Dashen receipt or app screen (shown as Transaction Reference on the web receipt), not the longer Transaction Ref.",
+    open: "Open receipts.dashenbanksc.com/receipt/ followed by the FT Ref in a browser to see the receipt on Dashen's own site.",
+    proof: "the FT Ref",
+    faq: [
+      { q: "How do I download a Dashen receipt as a PDF?", a: "Open receipts.dashenbanksc.com/receipt/ followed by the 16-character FT Ref in a browser, then use the browser's Share or Print option and choose Save as PDF. The old receipt.dashensuperapp.com PDF links answer 502 since October 2026, so they no longer give you a PDF." },
+      { q: "Can I get a Dashen receipt from the FT Ref?", a: "Yes. The FT Ref is the whole lookup key: receipts.dashenbanksc.com/receipt/ followed by it is the receipt, for within-Dashen and other-bank transfers. The longer Transaction Ref (WDTI..., OBTI...) answers 'Transaction not found'. Anyone with the FT Ref can open the receipt, so check that the receiver and the amount are the ones you expected." },
+    ],
+  }),
+  awash: linkDownload({
+    body: "Awash's receipt is a web page: the share link awashpay.awashbank.com:8225/-{token} that Awash sends by SMS after every transaction, and that the Awash app can share. The Transaction ID alone cannot open it, because the second part of the link is issued by Awash's server.",
+    get: "Find the SMS Awash sent after the transaction (it starts 'Dear Customer') and copy the link to awashpay.awashbank.com:8225, or share the receipt from the Awash app.",
+    open: "Open the link in a browser to see the receipt on Awash's own site.",
+    proof: "the full share link",
+    faq: [
+      { q: "How do I download an Awash receipt as a PDF?", a: "Open the share link from the Awash SMS (awashpay.awashbank.com:8225/-...) in a browser, then use the browser's Share or Print option and choose Save as PDF. Awash serves the receipt as a web page; the PDF is your copy of it." },
+    ],
+  }),
+  zemen: pdfDownload({
+    body: "Zemen's receipt already is a PDF: a bilingual VAT invoice at share.zemenbank.com/ft/{token}/pdf, where the token is the last 8 digits of the payer's account followed by the 16-character Reference No. The QR on the receipt holds the same link.",
+    get: "Get the share link: scan the QR on the receipt, or ask the payer for the share link. With the Reference No and the payer account's last 8 digits, the link is share.zemenbank.com/ft/ followed by the 8 digits, the Reference No and /pdf.",
+    open: "Open the link in a browser: Zemen answers with the receipt PDF from its own host, so you can save that file directly. The Reference No alone, or the full 10-digit account, answers 'Transaction not found'.",
+    proof: "the share link",
+    faq: [
+      { q: "How do I download a Zemen receipt as a PDF?", a: "Open the share link (share.zemenbank.com/ft/{token}/pdf, also in the receipt QR) in a browser: Zemen serves the receipt as a PDF, so you save it directly. The token is the payer account's last 8 digits followed by the 16-character Reference No; the Reference No alone answers not found." },
+    ],
+  }),
+  cbebirr: pdfDownload({
+    body: "CBE Birr's receipt already is a PDF (VAT Invoice/ Customer Receipt) at cbepay1.cbe.com.et/aureceipt?TID={receipt number}&PH={payer phone}. The QR at the bottom right of the receipt is that same link.",
+    get: "Find the receipt link in the CBE Birr SMS, or scan the QR on the receipt. With only the receipt number (TID) and the payer's phone, the link is cbepay1.cbe.com.et/aureceipt?TID= the receipt number, then &PH= the phone as 251XXXXXXXXX.",
+    open: "Open the link in a browser: CBE Birr answers with the receipt PDF, so you can save that file directly. An empty 'Auto Receipt' page means the receipt number and the phone do not match: check both.",
+    proof: "the receipt link (privately: it carries the payer's phone number)",
+    faq: [
+      { q: "How do I download a CBE Birr receipt as a PDF?", a: "Open the receipt link (cbepay1.cbe.com.et/aureceipt?TID=...&PH=..., also the QR on the receipt) in a browser: CBE Birr answers with a one-page PDF you can save directly. The link needs both the receipt number and the payer's phone; a pair that does not match opens an empty 'Auto Receipt' page instead." },
+    ],
+  }),
+  siinqee: linkDownload({
+    body: "Siinqee's receipt is a page at receipts.siinqeebank.com:871/generate/ followed by the reference the SMS prints after \"Ref:\", and the SMS carries the link. Another verifier reports that each receipt link opens only about five times, so keep a copy the first time you open it.",
+    get: "Find the Siinqee SMS for the transaction and copy the receipt link, or the reference after \"Ref:\" exactly as printed (letter case matters).",
+    open: "Open the link in a browser to see the receipt on Siinqee's own site. If Siinqee serves it as a PDF, save that file.",
+    proof: "the receipt link or the reference",
+    faq: [
+      { q: "How do I download a Siinqee Bank receipt as a PDF?", a: "Open the receipt link from the Siinqee SMS (receipts.siinqeebank.com:871/generate/...) in a browser and save it with the browser's Share or Print option (Save as PDF), or keep the file if Siinqee serves a PDF. Another verifier reports that each link opens only about five times, so save it the first time." },
+    ],
+  }),
+  ebirr: linkDownload({
+    body: "eBirr's receipt is a web page at receipt.ebirr.com/{tenant}/{token}, one address for every partner wallet (Nib, Wegagen, Ahadu, KAAFI and Coopbank). Links on transactioninfo.ebirr.com only open on Ethiopian networks.",
+    get: "Share the transaction from the eBirr wallet app to get its receipt.ebirr.com link, or ask the payer for it.",
+    open: "Open the link in a browser to see the receipt on eBirr's own site. A transactioninfo.ebirr.com link opens only on a phone on an Ethiopian network.",
+    proof: "the receipt link",
+    faq: [
+      { q: "How do I download an eBirr receipt as a PDF?", a: "Open the receipt link (receipt.ebirr.com/{tenant}/{token}) in a browser, then use the browser's Share or Print option and choose Save as PDF. eBirr serves the receipt as a web page; the PDF is your copy of it." },
+    ],
+  }),
+  kaafi: linkDownload({
+    body: "KAAFI's receipt is eBirr's bilingual receipt page at receipt.ebirr.com/kaafimf/{token}. The page prints a 12-digit receipt number but never the token, so the link is the only way back to the receipt.",
+    get: "Share the receipt from the Kaafi Ebirr app to get a receipt.ebirr.com/kaafimf/... link, or ask the payer for it.",
+    open: "Open the link in a browser to see the receipt on eBirr's site.",
+    proof: "the receipt link",
+    faq: [
+      { q: "How do I download a KAAFI receipt as a PDF?", a: "Open the receipt link (receipt.ebirr.com/kaafimf/...) in a browser, then use the browser's Share or Print option and choose Save as PDF. The receipt number printed on the page cannot open it again, so keep the link too." },
+    ],
+  }),
+  wegagen: linkDownload({
+    body: "Wegagen shares a receipt as a link: transinfo.wegagenbanksc.com.et:8183/?id= followed by the 24-character share id. It opens Wegagen's own receipt page, which also prints a QR with the same link. The 16-character Reference No printed on the receipt cannot open it on its own.",
+    get: "Share the receipt to get its transinfo.wegagenbanksc.com.et:8183/?id=... link, or ask the payer for it.",
+    open: "Open the link in a browser to see the receipt on Wegagen's own site. Wegagen's service answers intermittently, so try again if it does not load.",
+    proof: "the share link",
+    faq: [
+      { q: "How do I download a Wegagen receipt as a PDF?", a: "Open the share link (transinfo.wegagenbanksc.com.et:8183/?id=...) in a browser, then use the browser's Share or Print option and choose Save as PDF. The Reference No printed on the receipt is only the first 16 characters of the share id, so keep the link." },
+    ],
+  }),
+  abay: linkDownload({
+    body: "Abay's share link (abaymobile.com.et/info/{token}) opens the receipt page on Abay's own site. Abay's host also has /download-pdf/, /download-png/ and /vat/ pages beside /info/ for the same token; cheki only reads the /info/ page.",
+    get: "Ask the payer for the share link from Abay (abaymobile.com.et/info/...). The Reference No printed on the receipt does not open it on its own.",
+    open: "Open the link in a browser to see the receipt on Abay's own site.",
+    pdf: "For a PDF, use the page's download option if it offers one (the same token under /download-pdf/ instead of /info/), or the browser's Share or Print option and Save as PDF.",
+    proof: "the share link",
+    faq: [
+      { q: "How do I download an Abay Bank receipt as a PDF?", a: "Open the share link (abaymobile.com.et/info/...) in a browser. Abay's host has a /download-pdf/ page beside /info/ for the same token, so use the page's download option if it offers one; otherwise use the browser's Share or Print option and choose Save as PDF." },
+    ],
+  }),
+  amhara: linkDownload({
+    body: "Amhara's receipt link is receipt.amharabank.com.et/?trx= followed by the 12-character FT reference. It opens a page whose data comes from Amhara's own transaction service.",
+    get: "Ask the payer for the receipt link or the QR on the receipt. With only the FT reference (FT, 5 digits, then 5 letters and digits), the link is receipt.amharabank.com.et/?trx= followed by it.",
+    open: "Open the link in a browser to see the receipt on Amhara's own site.",
+    proof: "the receipt link or the FT reference",
+    faq: [
+      { q: "How do I download an Amhara Bank receipt as a PDF?", a: "Open receipt.amharabank.com.et/?trx= followed by the FT reference in a browser, then use the browser's Share or Print option and choose Save as PDF. The page is Amhara's own receipt; the PDF is your copy of it." },
+    ],
+  }),
+  bunna: linkDownload({
+    body: "Bunna's receipt link is online.bunnabanksc.com/receipt/#/{token}, and the QR on the receipt points at the same token (online.bunnabanksc.com/#/receipt-v2/{token}). The transaction number printed on the receipt cannot open it.",
+    get: "Ask the payer for the receipt link, or scan the QR on the receipt.",
+    open: "Open the link in a browser to see the receipt on Bunna's own site.",
+    proof: "the receipt link",
+    faq: [
+      { q: "How do I download a Bunna Bank receipt as a PDF?", a: "Open the receipt link (online.bunnabanksc.com/receipt/#/...) in a browser, then use the browser's Share or Print option and choose Save as PDF. The token in the link is the only way back to the receipt, so keep the link too." },
+    ],
+  }),
+  zamzam: linkDownload({
+    body: "ZamZam's receipt link is receipt.zamzambank.com.et/receipt/ followed by a numeric receipt id. The transaction reference printed on the receipt cannot open it.",
+    get: "Share the receipt from the ZamZam app to get its receipt.zamzambank.com.et/receipt/... link, or ask the payer for it.",
+    open: "Open the link in a browser to see the receipt on ZamZam's own site.",
+    proof: "the receipt link",
+    faq: [
+      { q: "How do I download a ZamZam Bank receipt as a PDF?", a: "Open the receipt link (receipt.zamzambank.com.et/receipt/...) in a browser, then use the browser's Share or Print option and choose Save as PDF. The receipt id at the end of the link is what finds it again." },
+    ],
+  }),
+  hijra: pdfDownload({
+    body: "Hijra's receipt already is a PDF: the QR printed on the receipt links to receipt.hijradigital.com/pdf?refNo={number}, which answers with the PDF. The refNo is not printed on the PDF itself, so keep the link. Hijra's receipt host was serving an expired TLS certificate when checked on 2026-12-02, so a browser may warn about it.",
+    get: "Scan the QR printed on the receipt to get its receipt.hijradigital.com/pdf?refNo=... link, or ask the payer for it.",
+    open: "Open the link in a browser: Hijra answers with the receipt PDF, so you can save that file directly. An unknown refNo answers 404.",
+    proof: "the QR link",
+    faq: [
+      { q: "How do I download a Hijra Bank receipt as a PDF?", a: "Open the link inside the receipt QR (receipt.hijradigital.com/pdf?refNo=...) in a browser: Hijra serves the receipt as a PDF, so you save it directly. The PDF does not print the refNo, so keep the link with it." },
+    ],
+  }),
+  rammis: pdfDownload({
+    body: "Rammis' receipt already is a PDF: the QR on the receipt links to invoice.rammisbank.et/pdf?refNo={number}, and newer receipts print that number as TNX-REF. Rammis' receipt host was serving an expired TLS certificate when checked on 2026-12-02, so a browser may warn about it.",
+    get: "Scan the QR printed on the receipt, or on a newer receipt take the TNX-REF: the link is invoice.rammisbank.et/pdf?refNo= followed by it.",
+    open: "Open the link in a browser: Rammis answers with the receipt PDF, so you can save that file directly. An unknown refNo answers 404.",
+    proof: "the QR link or the TNX-REF",
+    faq: [
+      { q: "How do I download a Rammis Bank receipt as a PDF?", a: "Open the link inside the receipt QR (invoice.rammisbank.et/pdf?refNo=...) in a browser, or build it from the TNX-REF on a newer receipt: Rammis serves the receipt as a PDF, so you save it directly." },
+    ],
+  }),
 };
+
+interface DownloadSpec {
+  body: string;
+  /** Where the link or number comes from. */
+  get: string;
+  /** Opening it. */
+  open: string;
+  /** Keeping a PDF; defaults to the browser's Save as PDF. */
+  pdf?: string;
+  /** What to send as proof instead of only the PDF. */
+  proof: string;
+  faq: BankFaq[];
+}
+
+function proofStep(b: Bank, proof: string): string {
+  return `When you send proof of payment, send ${proof}, not only the PDF: a PDF or screenshot can be edited, ${b.shortName}'s record cannot.`;
+}
+
+/** A bank whose receipt is a web page: the PDF is a copy saved from it. */
+function linkDownload(spec: DownloadSpec): { section: (b: Bank) => BankSection; faq: BankFaq[] } {
+  return {
+    section: (b) => ({
+      id: BANK_HEADING.download.id,
+      heading: BANK_HEADING.download.text(b.shortName),
+      body: spec.body,
+      steps: [spec.get, spec.open, spec.pdf ?? "To keep a PDF, use the browser's Share or Print option and choose Save as PDF, or the app's share option if it offers one.", proofStep(b, spec.proof)],
+    }),
+    faq: spec.faq,
+  };
+}
+
+/** A bank that serves the receipt as a PDF itself. */
+function pdfDownload(spec: Omit<DownloadSpec, "pdf">): { section: (b: Bank) => BankSection; faq: BankFaq[] } {
+  return {
+    section: (b) => ({
+      id: BANK_HEADING.download.id,
+      heading: BANK_HEADING.download.text(b.shortName),
+      body: spec.body,
+      steps: [spec.get, spec.open, proofStep(b, spec.proof)],
+    }),
+    faq: spec.faq,
+  };
+}
+
+/** Every bank with download steps: the codes, for tests and the page. */
+export const BANKS_WITH_DOWNLOAD = Object.keys(RECEIPT_DOWNLOAD);
 
 // ─── Receipt format (the five banks that had a format page) ───────
 
@@ -455,8 +709,10 @@ const RECEIPT_FORMAT: Record<string, { body: (b: Bank) => string; fields: string
       "Payer Telebirr number",
       "Credited party name (the receiver)",
       "Credited party account number",
-      "Amount in ETB",
-      "Transaction date and time",
+      "Transaction status",
+      "Settled amount, service fee, VAT and total paid amount in ETB, and the amount in words",
+      "Invoice (receipt) number and payment date and time",
+      "Payment mode, payment reason and payment channel",
     ],
     faq: "Telebirr publishes each receipt as a bilingual HTML page at transactioninfo.ethiotelecom.et/receipt/{transaction number}, with the payer, the credited party, the amount and the date. The endpoint only answers Ethiopian networks.",
   },
@@ -529,6 +785,133 @@ const RECEIPT_FORMAT: Record<string, { body: (b: Bank) => string; fields: string
     fields: ["TNX-REF (on newer receipts)", "Sender name and account (masked)", "Receiver name and account (masked)", "Amount in ETB", "Transaction date", "Payment reason"],
     faq: "Rammis Bank receipts are PDFs at invoice.rammisbank.et/pdf?refNo={number}, the link in the receipt QR. Newer receipts print the same number as TNX-REF.",
   },
+  // The seven below: from the manifest (notes, formats, evidence), llms.txt
+  // and the fields each parser actually reads (src/lib/parsers/{code}.ts).
+  awash: {
+    body: (b) =>
+      `Awash receipts are HTML pages at ${b.endpointFormat}. The share token has two parts: the Transaction ID written in base 36, then a second segment issued by Awash's server, so cheki needs the whole link from the SMS and never builds one. An unknown token answers HTTP 200 with a "Receipt not found" page. cheki reads the labelled fields from Awash's own page and returns the same JSON shape as every other bank.`,
+    fields: [
+      "Transaction ID (YYMMDDHHMM plus a 5-digit sequence on receipts from 2026)",
+      "Sender name and account",
+      "Receiver name and account (beneficiary, merchant and till number, or phone number, depending on the transaction type)",
+      "Amount in ETB",
+      "Transaction date and time",
+      "Transaction type, reason and branch",
+    ],
+    faq: "Awash publishes each receipt as an HTML page at awashpay.awashbank.com:8225/-{token}, where the token is the Transaction ID in base 36 followed by a segment Awash's server issues. The share link comes in the SMS Awash sends after every transaction.",
+  },
+  cbebirr: {
+    body: (b) =>
+      `CBE Birr receipts are one-page PDFs titled "VAT Invoice/ Customer Receipt", served at ${b.endpointFormat}. The receipt number (TID) and the payer's phone must match: a pair that does not match, or an unknown receipt number, answers HTTP 200 with an empty "Auto Receipt" page, which cheki reports as could not confirm, never as fake. The QR at the bottom right of the receipt is that same link. Phone numbers are printed in full on the PDF; cheki masks them. The time has no offset and is Addis Ababa time.`,
+    fields: [
+      "Receipt number and order ID",
+      "Debit account: the payer's phone and name (phone masked by cheki)",
+      "Credit account and receiver name (a wallet number masked by cheki, or a masked bank account)",
+      "Amount, service charge, VAT and total paid amount, and the amount in words",
+      "Transaction date and time (Addis Ababa time)",
+      "Transaction status, payment reason and payment channel",
+    ],
+    faq: "CBE Birr returns each receipt as a one-page PDF (VAT Invoice/ Customer Receipt) from cbepay1.cbe.com.et/aureceipt, looked up by the receipt number plus the payer's phone. The receipt QR holds the same link.",
+  },
+  siinqee: {
+    body: (b) =>
+      `Siinqee receipts are pages at ${b.endpointFormat}, keyed by the 16-character reference the SMS prints after "Ref:". The page reads "Customer Receipt" and "Transaction is successful!". cheki reads it as HTML, or as a PDF if Siinqee serves one, and calls it verified only with that line and the exact, case-sensitive reference asked for. Another verifier reports that each receipt link opens about five times, so cheki fetches once per check and never retries. Accounts arrive masked by Siinqee.`,
+    fields: [
+      "Reference No (16 characters, letter case matters)",
+      "Payer name and account (masked by Siinqee)",
+      "Receiver name and account (masked by Siinqee)",
+      "Transferred amount, charge, VAT and total amount",
+      "Transaction date and currency",
+      "Transaction description",
+    ],
+    faq: "Siinqee Bank publishes each receipt as a page at receipts.siinqeebank.com:871/generate/{reference}, keyed by the case-sensitive reference after \"Ref:\" in the SMS. cheki reads it as HTML or PDF; account numbers are masked by Siinqee.",
+  },
+  ebirr: {
+    body: (b) =>
+      `eBirr receipts are HTML pages at ${b.endpointFormat}: the tenant names the partner (nib, wegagen, ahadu, kaafimf or coopay) and the token names the receipt. An unknown token still answers HTTP 200 with eBirr's "Not Found Page", which cheki reports as not found. cheki reads both eBirr layouts, the label-and-value table and the bilingual receipt page. Links on transactioninfo.ebirr.com only open on Ethiopian networks, so cheki hands them back to open on a phone.`,
+    fields: ["Reference or transaction ID", "Sender name and account", "Receiver name and account", "Amount in ETB", "Transaction date", "Transaction status"],
+    faq: "eBirr publishes shared receipts as HTML pages at receipt.ebirr.com/{tenant}/{token}, one host for every partner bank. An unknown token returns eBirr's Not Found Page.",
+  },
+  wegagen: {
+    body: (b) =>
+      `Wegagen shares a receipt as a link (transinfo.wegagenbanksc.com.et:8183/?id=...) that opens its own receipt page. The data behind it is JSON from ${b.endpointFormat}, keyed by the 24-character share id: the 16-character Reference No, the first 4 digits of the account the record is filed under, the debit/credit flag and the transaction code. An unknown id answers HTTP 200 with "Transaction not found in Daily or History". cheki checks that the record's Reference No starts the share id and masks every account with Wegagen's own rule. The record carries no transaction status.`,
+    fields: [
+      "Reference No (16 characters, the start of the share id)",
+      "Sender name and account (masked)",
+      "Receiver name and account (masked)",
+      "Amount and currency",
+      "Transaction date (Addis Ababa)",
+      "Payment method (for example Account To Account Transfer)",
+    ],
+    faq: "Wegagen returns JSON from transinfo.wegagenbanksc.com.et:8011/sms_wega/txn/{share id}, behind the :8183/?id= share link. The 24-character share id starts with the 16-character Reference No printed on the receipt.",
+  },
+  bunna: {
+    body: (b) =>
+      `Bunna's receipt link (online.bunnabanksc.com/receipt/#/{token}) opens a web app whose data is JSON from ${b.endpointFormat}. The token is opaque base64 (44 characters on the receipts seen so far) and sits after the # in the link; cheki never decodes or derives one. Bunna answers HTTP 200 either way: SUCCESS with the receipt, or FAILURE ("Something went wrong!") for an unknown or malformed token, which cheki reports as not confirmed. Bunna masks the account numbers itself and gives the date without a time.`,
+    fields: [
+      "Transaction ID",
+      "Payer (debit account) name and account (masked by Bunna)",
+      "Receiver (credit account) name and account (masked by Bunna)",
+      "Amount and currency",
+      "Transaction date (no time)",
+      "Type of service, when Bunna fills it",
+    ],
+    faq: "Bunna Bank receipts are JSON from online.bunnabanksc.com/st_backend/api/v1/advice?data={token}, behind the online.bunnabanksc.com/receipt/#/ link and the receipt QR. Account numbers are masked by Bunna.",
+  },
+  zamzam: {
+    body: (b) =>
+      `ZamZam's receipt link (receipt.zamzambank.com.et/receipt/{id}) opens a web app whose data is JSON from ${b.endpointFormat}, keyed by the numeric receipt id at the end of the link (8 digits on the receipts seen so far), not the transaction reference printed on the receipt. An unknown id answers HTTP 200 with the body null. The record names one ZamZam account holder, and only sometimes the other side: cheki infers whether the holder paid or received from the record's debit/credit flag, and masks the full account number to the first digit and the last 4.`,
+    fields: [
+      "Transaction reference",
+      "ZamZam account holder's name and account (masked by cheki)",
+      "The other side's name, when ZamZam gives it",
+      "Amount and currency",
+      "Transaction date (no time)",
+      "Transaction description (for example TELE BIRR OUT GOING)",
+    ],
+    faq: "ZamZam Bank receipts are JSON from receipt-backend.zamzambank.com.et/api/v1/invoice/{receipt id}, behind the receipt.zamzambank.com.et/receipt/ link. The record names the ZamZam account holder; cheki masks the account number.",
+  },
+};
+
+// ─── Fake apps (CBE, Telebirr) ────────────────────────────────────
+//
+// "fake telebirr app download", "fake cbe app", "cbe clone app" and "cbe
+// receipt generator pdf" are searched (Search Console, December 2026). The
+// page answers the intent honestly: from the fraud guide (fake receipts that
+// mimic the real app; SMS sender names are not authenticated), with the one
+// check that settles it. It never names, links or describes a tool.
+
+const FAKE_APP: Record<string, { section: BankSection; faq: BankFaq }> = {
+  telebirr: {
+    section: {
+      id: "fake-app",
+      heading: "Fake Telebirr apps, receipts and SMS",
+      body: "Fake receipts are made to mimic the real telebirr app, and a text message can be sent under Telebirr's own sender name with a made-up transaction number: SMS sender names are not authenticated on most networks, so the fake lands in the same thread as real Telebirr messages. A success screen, a screenshot, a PDF or an SMS is never proof of payment.",
+      bullets: [
+        "Check every payment on Telebirr's official receipt page: transactioninfo.ethiotelecom.et/receipt/ followed by the transaction number (cheki opens it for you)",
+        "Or, as the receiver, use Verify Payment in the telebirr app (Accounts, then Verify Payment)",
+        "Compare the receiver, the amount and the date with what you expected before you hand anything over",
+        "cheki does not offer, link to or describe any app that makes receipts: using one to fake a payment is fraud",
+      ],
+      link: { href: "/guides/payment-fraud-ethiopia#telebirr-sms-spoofing", text: "Fake Telebirr receipts and SMS spoofing" },
+    },
+    faq: { q: "Is there a fake Telebirr app?", a: "Fake receipts are made to look like the real telebirr app, and fake SMS can arrive under Telebirr's sender name. Neither is proof. Open Telebirr's official receipt page for the transaction number (transactioninfo.ethiotelecom.et/receipt/...), or use Verify Payment in the telebirr app, and check the receiver, the amount and the date there. cheki never offers an app that makes receipts." },
+  },
+  cbe: {
+    section: {
+      id: "fake-app",
+      heading: "Fake CBE apps and receipt generators",
+      body: "A cloned CBE app or a \"receipt generator\" draws a receipt or a success screen that looks like CBE's: fake receipts are made to mimic the real banking app, so the design proves nothing. A real CBE receipt is a record at mbreciept.cbe.com.et that cheki can read. A generated PDF or screenshot has no CBE record behind it, so when CBE does not know the Receipt ID, the payment is not confirmed.",
+      bullets: [
+        "Ask for the mbreciept.cbe.com.et link or the receipt QR, not a screenshot or a PDF",
+        "Check it with cheki: the result is verified only when CBE's own record confirms it",
+        "Compare the receiver, the amount and the date with what you expected",
+        "cheki does not offer, link to or describe any app that makes receipts: using one to fake a payment is fraud",
+      ],
+      link: { href: "/guides/payment-fraud-ethiopia", text: "How to check if a receipt is fake: every fraud tactic and how to catch it" },
+    },
+    faq: { q: "Is there a fake CBE app or receipt generator?", a: "Cloned apps and receipt generators make screens and PDFs that look like CBE's, so a receipt's design proves nothing. Ask for the mbreciept.cbe.com.et link or the receipt QR and check it with cheki: a payment is verified only when CBE's own record confirms it. cheki never offers an app that makes receipts." },
+  },
 };
 
 // ─── Fake receipts ────────────────────────────────────────────────
@@ -566,8 +949,168 @@ function fakeReceipt(b: Bank): { section: BankSection; faq: BankFaq[] } {
         q: `What should I do if ${withArticle(s)} receipt is fake?`,
         a: `Do not release the goods. Ask the sender to complete the payment, keep the fake receipt as evidence, and report intentional fraud to ${b.name} and the Ethiopian police.`,
       },
+      {
+        q: `Can the same ${s} receipt be used twice?`,
+        a: `Yes, and it is a common trick: a genuine ${s} receipt ${b.geoBlocked ? "still opens on the official page" : "still checks out"} every time, because the payment really happened, once. Keep a record of every reference you accept, refuse one you have already used, and check that the date is the payment you expected, not an older one.`,
+      },
+      {
+        q: `What should I check after ${b.geoBlocked ? "opening" : "verifying"} ${withArticle(s)} receipt?`,
+        a: b.code === "zamzam"
+          ? `That the ZamZam account holder on the record, and the side they are on, are the ones you expected, that the amount matches and that the date is this payment's. A real receipt for someone else's payment, or an older one, is still not your payment.`
+          : `That the receiver is you (your name and your account), that the amount is the one you expected and that the date is this payment's, not an older one. A real receipt that paid someone else, or an older payment, is still not your payment.`,
+      },
     ],
   };
+}
+
+// ─── Questions every live bank page answers ──────────────────────
+
+/** Hosts of the bank's current receipt links, as people see them (no port). */
+function receiptHosts(b: Bank): string[] {
+  const hosts = (b.formats ?? [])
+    .filter((f) => f.status === "current")
+    .flatMap((f) => f.linkHosts ?? [])
+    .map((h) => h.replace(/:\d+$/, ""));
+  return [...new Set(hosts)];
+}
+
+const orList = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}`);
+
+/**
+ * Siinqee's receipt host has not been fetched from cheki's server yet (its
+ * manifest evidence), so its page does not promise a check from abroad.
+ */
+const NOT_SERVER_CHECKED = new Set(["siinqee"]);
+
+function everyBankFaq(b: Bank): BankFaq[] {
+  const s = b.shortName;
+  const out: BankFaq[] = [];
+  if (!b.geoBlocked && !NOT_SERVER_CHECKED.has(b.code)) {
+    out.push({
+      q: `Can I verify ${s} receipts from outside Ethiopia?`,
+      a: `Yes. The check runs on cheki.et's server, which is not in Ethiopia, and ${s}'s receipt service answers it: unlike Telebirr and M-Pesa, ${s} is not geo-blocked. You need the same ${refNoun(b)} as anywhere else.`,
+    });
+  }
+  const hosts = receiptHosts(b);
+  // CBE has its own hand-written version; M-Pesa's host is an API, not a page people are sent.
+  if (hosts.length > 0 && b.code !== "cbe" && b.code !== "mpesa") {
+    out.push({
+      q: `Is ${hosts[0]} ${s}'s real receipt site?`,
+      a: b.geoBlocked
+        ? `Yes. ${hosts[0]} is the official receipt page for ${s}: ${hosts[0]}/receipt/ followed by the transaction number, the link in the ${s} SMS. cheki only recognises ${s} receipt links on that exact host, and opens that official page for you. A link on any other address, however close the spelling, is not ${withArticle(s)} receipt link cheki recognises: treat it as suspect.`
+        : `Yes. ${orList(hosts)} ${hosts.length > 1 ? "are the addresses" : "is the address"} ${s}'s receipt links use. cheki only recognises ${s} receipt links on ${hosts.length > 1 ? "those exact hosts" : "that exact host"}: paste the whole link into cheki to check it against ${s}'s record. A link on any other address, however close the spelling, is not ${withArticle(s)} receipt link cheki recognises: treat it as suspect.`,
+    });
+  }
+  if (!b.geoBlocked) {
+    out.push({
+      q: `What if ${s}'s receipt service is down?`,
+      a: `cheki checks every bank's receipt endpoint once a day and shows the result on its status page (cheki.et/status), and the API's GET /api/health reports each bank's reachability. When ${s} cannot be reached, cheki says the bank is unreachable rather than calling the receipt fake: the payment is simply not confirmed yet, so check again later before you hand anything over.`,
+    });
+  }
+  out.push({
+    q: `Is cheki part of ${b.name}?`,
+    a: b.geoBlocked
+      ? `No. cheki is an independent, open-source (MIT) receipt checker. For ${s}, it opens the official receipt page ${s} publishes for each transaction, where you check the details yourself. For help with the app, an account or a missing payment, contact ${b.name}.`
+      : `No. cheki is an independent, open-source (MIT) receipt checker. It reads the public receipt record ${b.name} publishes for each transaction, so what it shows is ${s}'s own record. For help with the app, an account or a missing payment, contact ${b.name}.`,
+  });
+  return out;
+}
+
+/** The PDF question every bank with download steps answers. */
+function pdfProofFaq(b: Bank): BankFaq {
+  const s = b.shortName;
+  return {
+    q: `Is ${withArticle(s)} receipt PDF proof of payment?`,
+    a: b.geoBlocked
+      ? `Not on its own. A PDF or screenshot can be edited, or sent again for another order. Open the official receipt page for the transaction number and check the amount, the receiver and the date there.`
+      : `Not on its own. A PDF or screenshot can be edited, or sent again for another order. Check the ${refNoun(b)} with cheki: the payment is confirmed only when ${s}'s own record shows it, with the amount, receiver and date you expected.`,
+  };
+}
+
+// ─── The page's lead, freshness and structured data ──────────────
+
+/**
+ * The first sentence under the H1: the direct answer to "{bank} receipt
+ * check", naming cheki. Geo-blocked wallets get the link-out version.
+ */
+export function leadAnswer(b: Bank): string | null {
+  if (b.status !== "live") return null;
+  const s = b.shortName;
+  if (b.code === "cbe") {
+    return "Check a CBE receipt for free with cheki: paste the mbreciept.cbe.com.et link or Receipt ID above, or scan the receipt QR, and cheki asks CBE's own record and shows the sender, receiver, amount and date. No signup, no account number.";
+  }
+  if (b.geoBlocked) {
+    return `Check ${withArticle(s)} receipt for free with cheki: enter the ${refNoun(b)} above${b.code === "telebirr" ? " or scan the receipt QR" : ""}, and cheki opens ${s}'s official receipt page so you can check the amount, the receiver and the date yourself. No signup.`;
+  }
+  if (b.code === "ebirr") {
+    // "ebirr code" and "ebirr ussd" outnumber receipt searches (Search Console, December 2026).
+    return "Check an eBirr receipt for free with cheki: paste the receipt.ebirr.com link above, and cheki asks eBirr's own record and shows the sender, receiver, amount and date. Looking for the eBirr USSD code? It depends on the bank: *617# for Nib E-Birr, *841# for COOPay-Ebirr, *602# for Kaafi Ebirr and Wegagen Ebirr (see eBirr USSD codes by bank below).";
+  }
+  const primary = primaryFormat(b);
+  const { needsAccount, needsPhone } = extraFieldNeeds(primary, b);
+  const extra = needsAccount ? ` with the last ${accountDigitsFor(primary, b)} digits of the account on the receipt` : needsPhone ? " with the payer's phone, or scan the receipt QR" : "";
+  return `Check ${withArticle(s)} receipt for free with cheki: enter the ${refNoun(b)} above${extra}, and cheki asks ${b.name}'s own record and shows ${whatItShows(b)}. No signup.`;
+}
+
+/**
+ * When the bank pages' copy was last reviewed. Bump it with a content pass;
+ * a bank's own endpoint change (endpointHistory) moves its date later.
+ */
+export const BANK_PAGES_REVIEWED = "2026-12-06";
+
+const HISTORY_DATES = new Map((manifestData as BankManifestEntry[]).map((e) => [e.id, (e.endpointHistory ?? []).map((h) => h.date)]));
+
+export function bankPageUpdated(b: Pick<Bank, "code">): string {
+  const dates = (HISTORY_DATES.get(b.code) ?? []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
+  return [BANK_PAGES_REVIEWED, ...dates].sort().at(-1)!;
+}
+
+/**
+ * The page's JSON-LD, every block built from what the page shows: the
+ * WebPage (H1, meta description, the visible "Updated" date), the FAQPage
+ * (the visible FAQ list, one to one), the breadcrumb, and a HowTo from the
+ * visible "How to verify X receipt, step by step" list.
+ */
+export function bankPageJsonLd(b: Bank, faq: BankFaq[]): Record<string, unknown>[] {
+  const url = `${SITE}/banks/${b.code}`;
+  const blocks: Record<string, unknown>[] = [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      "@id": url,
+      url,
+      name: `${b.shortName} Receipt Check`,
+      description: b.seo.description,
+      inLanguage: "en",
+      dateModified: bankPageUpdated(b),
+      isPartOf: { "@id": WEBSITE_ID },
+      publisher: { "@id": ORGANIZATION_ID },
+      about: { "@type": "Organization", name: b.name },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: `${SITE}/` },
+        { "@type": "ListItem", position: 2, name: "Banks", item: `${SITE}/banks` },
+        { "@type": "ListItem", position: 3, name: b.shortName, item: url },
+      ],
+    },
+  ];
+  if (b.status === "live" && b.howToVerify.length > 0) {
+    blocks.push({
+      "@context": "https://schema.org",
+      "@type": "HowTo",
+      name: BANK_HEADING.howToVerify.text(b.shortName),
+      step: b.howToVerify.map((text, i) => ({ "@type": "HowToStep", position: i + 1, text })),
+    });
+  }
+  return blocks;
 }
 
 // ─── Assembly ─────────────────────────────────────────────────────
@@ -621,7 +1164,8 @@ export function bankPageContent(b: Bank): BankPageContent {
   const formatFaq: BankFaq[] = format ? [{ q: `What format does ${b.shortName} use for receipts?`, a: format.faq }] : [];
 
   const seen = new Set(builtInHeadings(b).map((h) => h.toLowerCase()));
-  const sections = [...howto.sections, ...(download ? [download.section(b)] : []), ...verify.sections, ...check.sections, ...formatSection, fake.section].filter((sec) => {
+  const fakeApp = FAKE_APP[b.code];
+  const sections = [...howto.sections, ...(download ? [download.section(b)] : []), ...verify.sections, ...check.sections, ...formatSection, fake.section, ...(fakeApp ? [fakeApp.section] : [])].filter((sec) => {
     const key = sec.heading.toLowerCase();
     if (seen.has(key)) return false;
     seen.add(key);
@@ -629,7 +1173,8 @@ export function bankPageContent(b: Bank): BankPageContent {
   });
 
   const seenQ = new Set<string>();
-  const faq = [...b.faq, ...verify.faq, ...howto.faq, ...(download?.faq ?? []), ...check.faq, ...formatFaq, ...fake.faq, ...swift].filter((f) => {
+  const downloadFaq = download ? [...download.faq, pdfProofFaq(b)] : [];
+  const faq = [...b.faq, ...verify.faq, ...howto.faq, ...downloadFaq, ...check.faq, ...formatFaq, ...fake.faq, ...(fakeApp ? [fakeApp.faq] : []), ...everyBankFaq(b), ...swift].filter((f) => {
     const key = faqTopic(f.q);
     if (seenQ.has(key)) return false;
     seenQ.add(key);
