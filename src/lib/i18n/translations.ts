@@ -22,9 +22,8 @@ export const translations = {
       system: "System",
     },
     hero: {
-      title: "Verify Ethiopian receipts for free",
-      titleLead: "Verify an Ethiopian receipt for free",
-      titleRest: "against the bank's own record.",
+      title: "Verify an Ethiopian bank receipt for free",
+      titleLead: "Verify an Ethiopian bank receipt for free",
       bankLabel: "Bank or wallet",
       referenceLabel: "Receipt",
       referencePlaceholder: "e.g. https://mbreciept.cbe.com.et/fHCxExampleRcpt01",
@@ -378,9 +377,8 @@ export const translations = {
       system: "ሲስተም",
     },
     hero: {
-      title: "የኢትዮጵያ ደረሰኞችን በነፃ ያረጋግጡ",
-      titleLead: "የኢትዮጵያ ደረሰኞችን በነፃ ያረጋግጡ",
-      titleRest: "",
+      title: "የኢትዮጵያ የባንክ ደረሰኞችን በነፃ ያረጋግጡ",
+      titleLead: "የኢትዮጵያ የባንክ ደረሰኞችን በነፃ ያረጋግጡ",
       bankLabel: "ባንክ ወይም ዋላት",
       referenceLabel: "የማጣበቂያ ቁጥር",
       referencePlaceholder: "ለምሳሌ https://mbreciept.cbe.com.et/fHCxExampleRcpt01",

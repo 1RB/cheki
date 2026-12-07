@@ -58,10 +58,16 @@ export const PUBLISHER = {
   logo: { "@type": "ImageObject", url: LOGO.url, width: LOGO.width, height: LOGO.height },
 } as const;
 
+/**
+ * Alternate names people actually type for the brand. "cheki" stays first;
+ * "checki" is the common misspelling.
+ */
+export const ALTERNATE_NAMES = ["cheki", "cheki.et", "checki", "Cheki Ethiopia"] as const;
+
 export const organizationJsonLd = {
   "@context": "https://schema.org",
   ...PUBLISHER,
-  alternateName: ["cheki"],
+  alternateName: [...ALTERNATE_NAMES],
   description: DEFINITION,
   sameAs: [...SAME_AS],
   foundingDate: "2026",
@@ -73,7 +79,7 @@ export const websiteJsonLd = {
   "@type": "WebSite",
   "@id": WEBSITE_ID,
   name: "cheki.et",
-  alternateName: ["cheki"],
+  alternateName: [...ALTERNATE_NAMES],
   url: `${SITE}/`,
   description: DEFINITION,
   inLanguage: ["en", "am"],
@@ -89,7 +95,7 @@ export const webApplicationJsonLd = {
   "@type": "WebApplication",
   "@id": WEBAPP_ID,
   name: "cheki.et",
-  alternateName: ["cheki", "cheki Ethiopian receipt checker"],
+  alternateName: [...ALTERNATE_NAMES, "cheki Ethiopian receipt checker"],
   url: `${SITE}/`,
   publisher: { "@id": ORGANIZATION_ID },
   applicationCategory: "FinanceApplication",

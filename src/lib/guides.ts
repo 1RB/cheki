@@ -1359,7 +1359,7 @@ export const articles: Article[] = [
       { type: "text", text: "You do not need to be a developer to translate cheki. Translations live in a single JSON file per language. If you can edit text, you can translate it." },
 
       { type: "heading", text: "How translation works" },
-      { type: "text", text: "Every piece of user-facing text in cheki has a key. For example, the hero title is stored as 'hero.title'. The English file says 'Verify Ethiopian receipts for free'. The Amharic file says 'የኢትዮጵያ ደረሰኞችን በነፃ ያረጋግጡ'." },
+      { type: "text", text: "Every piece of user-facing text in cheki has a key. For example, the hero title is stored as 'hero.title'. The English file says 'Verify an Ethiopian bank receipt for free'. The Amharic file says 'የኢትዮጵያ የባንክ ደረሰኞችን በነፃ ያረጋግጡ'." },
       { type: "text", text: "To add a new language, you copy the English file, translate each value, and submit it. The site will automatically load the new language once the file is merged." },
 
       { type: "heading", text: "Two ways to contribute" },
@@ -1476,7 +1476,7 @@ export const articles: Article[] = [
       { q: "Do I need an account or an API key to confirm a transfer?", a: "No. cheki.et is free with no signup and no API key. The hosted API has fair per-IP rate limits (verify 30 per minute, batch 5 per minute); self-host with Docker if you need more." },
       { q: "What if the check says it could not reach the bank?", a: "That means not confirmed, not fake. Open the receipt link from the customer's SMS yourself and compare the amount, the receiver and the date, or wait and check again. Telebirr and M-Pesa only answer Ethiopian networks, so cheki opens their official receipt page instead." },
     ],
-    related: ["payment-fraud-ethiopia", "which-bank-is-this-receipt-from", "islamic-bank-receipts-zamzam-hijra-rammis"],
+    related: ["payment-fraud-ethiopia", "ethiopian-mobile-money-ussd-codes", "which-bank-is-this-receipt-from"],
     relatedPages: ["/banks", "/banks/cbe"],
     seo: {
       title: "How to Confirm a Bank Transfer Before Releasing Goods (Ethiopia)",
@@ -1629,6 +1629,74 @@ export const articles: Article[] = [
       title: "Islamic Bank Receipts in Ethiopia: ZamZam, Hijra and Rammis",
       description: "Check ZamZam, Hijra and Rammis Bank receipts against each bank's own record: which link or number each needs, what comes back, and what to do when it is down. Free.",
       keywords: ["islamic bank receipt ethiopia", "interest-free bank receipt verification", "zamzam hijra rammis receipt", "ethiopian islamic bank transfer check", "hijra bank receipt qr", "zamzam receipt id", "rammis TNX-REF"],
+    },
+  },
+  {
+    slug: "ethiopian-mobile-money-ussd-codes",
+    // Buyer question from the audit: "ebirr code", "cbe birr code", "telebirr
+    // code", "ebirr ussd" (~3,500 GSC impressions, few clicks). Only codes
+    // confirmed on each provider's own site are listed, with that source.
+    // Not a checker page: checking a receipt stays on /banks/{code}, which
+    // every row links to.
+    title: "Ethiopian Mobile Money USSD Codes (Telebirr, CBE Birr, M-Pesa, eBirr)",
+    description:
+      "The USSD codes for Telebirr, CBE Birr, M-Pesa Ethiopia and the eBirr wallets (Kaafi, COOPay, Nib), each from the provider's own site, and why dialing one is not proof that someone paid you.",
+    category: "business",
+    excerpt:
+      "Telebirr is *127#, CBE Birr *847#, M-Pesa *733#; Kaafi Ebirr, COOPay-Ebirr and Nib E-Birr each have their own code. A code opens your own wallet. It is not proof of payment: check the receipt with the bank instead.",
+    date: "2026-12-07",
+    updated: "2026-12-07",
+    readTime: "4 min",
+    content: [
+      { type: "text", text: "**Short answer:** Telebirr is *127# (balance *127*5#), CBE Birr is *847#, M-Pesa Ethiopia is *733#, Kaafi Ebirr is *602#, COOPay-Ebirr is *841# and Nib E-Birr is *617#. Each code is taken from the provider's own website, linked below. A USSD code opens your own wallet menu on your own phone. It does not show whether a customer paid you: for that, check the customer's receipt with the bank on cheki.et, a free and open-source receipt checker." },
+
+      { type: "heading", id: "codes", text: "USSD codes by wallet" },
+      {
+        type: "table",
+        headers: ["Wallet", "Run by", "Dial", "Official source", "Check a receipt"],
+        rows: [
+          ["Telebirr", "Ethio telecom", "*127# (balance: *127*5#)", "https://ethiotelecom.et/getting-started", "https://cheki.et/banks/telebirr"],
+          ["CBE Birr", "Commercial Bank of Ethiopia", "*847#", "https://combanketh.et/cbe-birr", "https://cheki.et/banks/cbebirr"],
+          ["M-Pesa Ethiopia", "Safaricom Ethiopia", "*733#", "https://m-pesa.safaricom.et/faqs", "https://cheki.et/banks/mpesa"],
+          ["Kaafi Ebirr", "KAAFI Microfinance", "*602#", "https://ebirr.com", "https://cheki.et/banks/kaafi"],
+          ["COOPay-Ebirr", "Cooperative Bank of Oromia", "*841#", "https://coopbankoromia.com.et", "https://cheki.et/banks/ebirr"],
+          ["Nib E-Birr", "Nib International Bank", "*617#", "https://nibbanksc.com", "https://cheki.et/banks/ebirr"],
+        ],
+      },
+      { type: "callout", variant: "info", title: "eBirr is a platform, not one wallet", text: "Kaafi Ebirr, COOPay-Ebirr and Nib E-Birr all run on the eBirr platform, but each institution has its own code. There is no single \"eBirr code\": dial the one for the institution that holds your wallet. Codes for other eBirr partners are not listed here because we could not confirm them on the institution's own site." },
+      { type: "text", text: "Whether a USSD session costs anything is set by the wallet and your mobile operator, not by cheki. The provider's page above is the place to check." },
+
+      { type: "heading", id: "not-proof", text: "A USSD code is not proof of payment" },
+      { type: "text", text: "A USSD menu shows your own wallet: your balance, your transfers, your settings. It cannot show what is in someone else's wallet, and a customer showing you their phone screen is no better than a screenshot. Screens and SMS messages can be faked, and SMS sender names are not authenticated on most networks." },
+      { type: "text", text: "The only thing that confirms a payment is the bank's or wallet's own record of the receipt. If you received the money, your own wallet history shows it too; if you can't see your history at the moment of the sale, check the customer's receipt with the bank." },
+      { type: "callout", variant: "warning", title: "Only dial codes from the provider", text: "Dial codes you got from the provider's own website, app or SIM pack. A code a stranger sends you over SMS, Telegram or a phone call can open a payment or transfer menu in your own wallet." },
+
+      { type: "heading", id: "check-receipt", text: "How to check a receipt from each wallet" },
+      {
+        type: "list",
+        items: [
+          "Telebirr: ask for the transaction number or the Payment QR on the receipt. Telebirr blocks cloud servers, so cheki.et opens the official receipt page for you to check the amount and receiver yourself. Direct checks return once a local relay is live. https://cheki.et/banks/telebirr",
+          "CBE Birr: ask for the receipt number and the payer's phone number, or the QR on the receipt. cheki asks CBE Birr's own server for the receipt. https://cheki.et/banks/cbebirr",
+          "M-Pesa Ethiopia: ask for the transaction number. M-Pesa blocks cloud servers, so cheki.et gives you the official receipt link to check the amount and receiver yourself. Direct checks return once a local relay is live. https://cheki.et/banks/mpesa",
+          "Kaafi Ebirr: ask for the shared receipt link (receipt.ebirr.com/kaafimf/...). https://cheki.et/banks/kaafi",
+          "COOPay-Ebirr and Nib E-Birr: ask for the shared eBirr receipt link (receipt.ebirr.com/coopay/... or receipt.ebirr.com/nib/...) and paste it on the eBirr page. https://cheki.et/banks/ebirr",
+        ],
+      },
+      { type: "text", text: "A green result on cheki means the bank or wallet confirmed the receipt. Anything else means not confirmed yet, which is not the same as fake: the bank may be down or the details may not match. Before you hand anything over, match the amount, the receiver (you) and the date with the sale." },
+    ],
+    faq: [
+      { q: "What is the Telebirr USSD code?", a: "*127#, according to Ethio telecom's getting-started page (ethiotelecom.et/getting-started). The balance check is *127*5#." },
+      { q: "What is the CBE Birr USSD code?", a: "*847#, according to the Commercial Bank of Ethiopia's CBE Birr page (combanketh.et/cbe-birr)." },
+      { q: "What is the eBirr USSD code?", a: "Each eBirr institution has its own code: Kaafi Ebirr is *602# (ebirr.com), COOPay-Ebirr from Cooperative Bank of Oromia is *841# (coopbankoromia.com.et) and Nib E-Birr is *617# (nibbanksc.com)." },
+      { q: "What is the M-Pesa Ethiopia USSD code?", a: "*733#, according to Safaricom Ethiopia's M-Pesa FAQ (m-pesa.safaricom.et/faqs)." },
+      { q: "Does dialing a USSD code prove someone paid me?", a: "No. A USSD code opens your own wallet menu; it says nothing about a customer's receipt. Check your own wallet history, or check the customer's receipt with the bank on cheki.et, and match the amount, receiver and date." },
+    ],
+    related: ["confirm-bank-transfer-before-releasing-goods", "payment-fraud-ethiopia", "which-bank-is-this-receipt-from"],
+    relatedPages: ["/banks/telebirr", "/banks/cbebirr"],
+    seo: {
+      title: "Ethiopian Mobile Money USSD Codes: Telebirr, CBE Birr, M-Pesa, eBirr",
+      description: "Telebirr *127#, CBE Birr *847#, M-Pesa *733#, Kaafi Ebirr *602#, COOPay-Ebirr *841#, Nib E-Birr *617#, each from the provider's site. Why a code is not proof of payment.",
+      keywords: ["telebirr code", "telebirr ussd code", "cbe birr code", "cbe birr ussd", "ebirr code", "ebirr ussd", "kaafi ebirr code", "coopay ebirr code", "nib ebirr code", "m-pesa ethiopia ussd code"],
     },
   },
 ];

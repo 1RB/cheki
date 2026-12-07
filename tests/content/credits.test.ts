@@ -11,7 +11,8 @@ import { join, relative } from "node:path";
 import { THIRD_PARTY_PROVIDER_LIST } from "@/lib/manifest/endpoints";
 
 const ROOT = join(__dirname, "..", "..");
-const SKIP = new Set(["node_modules", ".next", ".git", "vendor", "build", "dist", ".dart_tool", "__pycache__", ".venv", "screenshots"]);
+// aeo/ holds internal audit notes (competitor lists, outreach drafts), never rendered.
+const SKIP = new Set(["aeo", "node_modules", ".next", ".git", "vendor", "build", "dist", ".dart_tool", "__pycache__", ".venv", "screenshots"]);
 const TEXT = /\.(tsx?|jsx?|mjs|json|md|txt|py|go|php|dart|ya?ml)$/;
 
 function walk(dir: string): string[] {

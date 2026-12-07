@@ -122,6 +122,10 @@ SDKs, all at version 1.6.0 and tested against one shared set of response fixture
 - [Telebirr receipt QR code](https://cheki.et/guides/telebirr-receipt-qr-code): the Payment QR Code's format (base64, EMVCo-style TLV, CRC-16) and why it holds only the transaction number
 - [Self-hosting with Docker](https://cheki.et/guides/self-hosting-docker-guide): run cheki on an Ethiopian IP
 - [Payment fraud in Ethiopia](https://cheki.et/guides/payment-fraud-ethiopia): common fake receipt patterns and how to redact a receipt before sharing it
+- [Confirm a bank transfer before releasing goods](https://cheki.et/guides/confirm-bank-transfer-before-releasing-goods): the routine for shops, riders and online sellers: ask for the QR or link, check it with the bank, match amount, receiver and date
+- [Which bank is this receipt from?](https://cheki.et/guides/which-bank-is-this-receipt-from): tell a receipt's bank by its link's host or its reference's shape
+- [ZamZam, Hijra and Rammis Bank receipts](https://cheki.et/guides/islamic-bank-receipts-zamzam-hijra-rammis): what each bank's receipt link or number needs and what comes back
+- [Ethiopian mobile money USSD codes](https://cheki.et/guides/ethiopian-mobile-money-ussd-codes): Telebirr, CBE Birr, M-Pesa and eBirr wallet codes from each provider's own site; a USSD code is not proof of payment
 
 ## Optional
 
