@@ -80,9 +80,11 @@ export function stateMeaning(
       }
       return `The last hourly probe of ${bank} from ${measuredFrom} did not get the expected answer. One failed run is often a blip; if the next run fails too, it shows as down. ${never}`;
     case "down":
-      return `${bank} checks may fail right now: the endpoint answered differently than expected on two or more hourly probes in a row. ${never}`;
+      // Only the latest run's failure kind is kept, so say what is known: the
+      // runs failed, and how the latest one did (the earlier one may differ).
+      return `${bank} checks may fail right now: two or more hourly probes in a row failed, and on the latest one the endpoint answered differently than expected. ${never}`;
     case "unreachable":
-      return `Our checker in ${measuredFrom} got no answer from ${bank} on two or more hourly probes in a row. That may be the network between our checker and the bank rather than the bank itself, so checks from cheki may or may not work. ${never}`;
+      return `Two or more hourly probes of ${bank} in a row failed, and on the latest one our checker in ${measuredFrom} got no answer. That may be the network between our checker and the bank rather than the bank itself, so checks from cheki may or may not work. ${never}`;
     case "geo":
       return `${bank} only answers Ethiopian networks, so the probe from ${measuredFrom} cannot reach it. From an Ethiopian network, checks usually work.`;
     case "unknown":
@@ -191,6 +193,32 @@ export function measuredFrom(runner: string): string {
   if (m && !/ubuntu|latest|windows|macos/i.test(m[1])) return m[1];
   if (/github actions/i.test(runner)) return "GitHub's cloud (outside Ethiopia)";
   return runner;
+}
+
+/**
+ * Every place a run was measured from. The hourly script joins the runner
+ * names with " + " when another vantage's results were used (the cloud run
+ * first, then the Addis runner, which only answers for geo-restricted banks).
+ */
+export function vantages(runner: string): string[] {
+  const parts = runner.split(" + ").map((p) => measuredFrom(p.trim())).filter((p) => p.length > 0);
+  return parts.length > 0 ? parts : [runner];
+}
+
+/** Where one bank's reading came from: the second vantage only probes geo-restricted banks. */
+export function vantageFor(runner: string, geoBlocked: boolean | undefined): string {
+  const v = vantages(runner);
+  return geoBlocked && v.length > 1 ? v[v.length - 1] : v[0];
+}
+
+/** The text already says where it is relative to Ethiopia ("outside Ethiopia", "Addis Ababa, ET"). */
+const NAMES_ETHIOPIA = /ethiopia|, ET$/i;
+
+/** "GitHub's cloud (outside Ethiopia) and Addis Ababa, ET", for the page's one-line summary. */
+export function measuredFromLine(runner: string): string {
+  const v = vantages(runner);
+  const joined = v.length > 1 ? `${v.slice(0, -1).join(", ")} and ${v[v.length - 1]}` : v[0];
+  return v.some((p) => NAMES_ETHIOPIA.test(p)) ? joined : `${joined}, outside Ethiopia`;
 }
 
 /**

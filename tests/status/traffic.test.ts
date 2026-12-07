@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { answeredPct, hourBucket, readTraffic, recordTraffic, recordVerifyOutcome, trafficBankId, trafficOutcome, trafficStore } from "@/lib/status/traffic";
+import { answeredPct, foldAliases, hourBucket, readTraffic, recordTraffic, recordVerifyOutcome, trafficBankId, trafficOutcome, trafficStore } from "@/lib/status/traffic";
 import { err, ok, type Receipt } from "@/lib/core/types";
 
 afterEach(() => {
@@ -215,5 +215,43 @@ describe("review fixes (CodeRabbit #87)", () => {
     expect(trafficBankId("awash", err({ kind: "ENDPOINT_ERROR", bank: "Some Other Bank", message: "m" }))).toBe("awash");
     expect(trafficBankId(undefined, err({ kind: "ENDPOINT_ERROR", bank: "Some Other Bank", message: "m" }))).toBeUndefined();
     expect(trafficBankId("not-a-bank", err({ kind: "ENDPOINT_ERROR", bank: "Some Other Bank", message: "m" }))).toBeUndefined();
+  });
+});
+
+describe("review fixes, second round (CodeRabbit #87)", () => {
+  it("a BOA QR rejected before any request is not counted (no bank was asked)", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const { Verifier } = await import("@/lib");
+    const r = await new Verifier().verify({ bank: "boa", qrData: "not-a-boa-qr" });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error).toMatchObject({ kind: "EXTRACTION_ERROR", code: "unreadable", local: true });
+      expect(trafficOutcome(r)).toBeUndefined();
+    }
+    // An unreadable answer the bank did send still proves it answered.
+    expect(trafficOutcome(err({ kind: "EXTRACTION_ERROR", bank: "Bank of Abyssinia", message: "m", code: "unreadable" }))).toBe("ok");
+  });
+
+  it("the internal local flag never reaches a response", async () => {
+    const { errorPayload } = await import("@/lib/core/types");
+    const body = errorPayload({ kind: "EXTRACTION_ERROR", bank: "Bank of Abyssinia", message: "m", code: "unreadable", local: true });
+    expect(body).not.toHaveProperty("local");
+  });
+
+  it("folds alias counts (cbe-new) into their bank's row", () => {
+    const c = (ok: number, endpointError = 0) => ({ ok, notFound: 0, endpointError, timeout: 0 });
+    const folded = foldAliases(
+      {
+        cbe: { last24h: c(10), lastHour: c(1) },
+        "cbe-new": { last24h: c(5, 1) },
+        awash: { last24h: c(3) },
+      },
+      (id) => (id === "cbe-new" ? "cbe" : undefined),
+    );
+    expect(Object.keys(folded).sort()).toEqual(["awash", "cbe"]);
+    expect(folded.cbe.last24h).toEqual(c(15, 1));
+    expect(folded.cbe.lastHour).toEqual(c(1));
+    expect(folded.awash.last24h).toEqual(c(3));
   });
 });

@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Nav, Footer } from "@/components/Chrome";
 import { StatusView } from "@/components/status/StatusView";
 import { loadStatus } from "@/lib/status/source";
-import { readTraffic } from "@/lib/status/traffic";
+import { foldAliases, readTraffic } from "@/lib/status/traffic";
+import { getEndpointDoc } from "@/lib/manifest/endpoints";
 import "@/components/reference/reference.css";
 
 export const metadata: Metadata = {
@@ -17,7 +18,9 @@ export const metadata: Metadata = {
 export const revalidate = 300;
 
 export default async function StatusPage() {
-  const [{ status }, traffic] = await Promise.all([loadStatus(), readTraffic()]);
+  const [{ status }, raw] = await Promise.all([loadStatus(), readTraffic()]);
+  // One row per bank: alias counts (cbe-new) join their bank's.
+  const traffic = raw && foldAliases(raw, (id) => getEndpointDoc(id)?.aliasOf);
   return (
     <>
       <Nav />

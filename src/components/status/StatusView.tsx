@@ -8,7 +8,7 @@ import { getEndpointRows } from "@/lib/manifest/endpoints";
 import { primaryFormat } from "@/lib/manifest/formats";
 import type { StatusFile } from "@/lib/health";
 import { getBankHealth, healthStateFor } from "@/lib/status-data";
-import { bankState, formatPct, healthFormatId, legacyHealth, measuredFrom, stateMeaning, summarize, type BankState } from "@/lib/status-view";
+import { bankState, formatPct, healthFormatId, legacyHealth, measuredFromLine, stateMeaning, vantageFor, vantages, summarize, type BankState } from "@/lib/status-view";
 import { answeredPct, totalChecks, type BankTraffic } from "@/lib/status/traffic";
 import { formatAbsolute, parseTimestamp } from "@/lib/time/relative";
 
@@ -51,7 +51,6 @@ function trafficLine(t: BankTraffic | undefined): string | undefined {
 }
 
 export function StatusView({ status, traffic }: { status: StatusFile; traffic?: Record<string, BankTraffic> }) {
-  const from = measuredFrom(status.runner);
   const cadence = status.cadence ?? "daily";
   // One row per bank (its current format); parser aliases are folded into their bank.
   const rows = getEndpointRows()
@@ -97,7 +96,7 @@ export function StatusView({ status, traffic }: { status: StatusFile; traffic?: 
             <span>{sum.working} of {sum.live} banks working</span>
           </p>
           <p className="st-sub">{sub}</p>
-          <p className="st-meta">Measured {cadence} from {from}{/outside Ethiopia/.test(from) ? "" : ", outside Ethiopia"}.</p>
+          <p className="st-meta">Measured {cadence} from {measuredFromLine(status.runner)}.</p>
           <p className="st-meta st-when">
             Last run <RelativeTime value={status.generatedAt} absolute={abs(status.generatedAt)} />
             <StaleNote generatedAt={status.generatedAt} cadence={cadence} />
@@ -122,7 +121,7 @@ export function StatusView({ status, traffic }: { status: StatusFile; traffic?: 
                       <Chevron />
                     </summary>
                     <div className="st-body ref-disclose">
-                      <p>{stateMeaning(r.state, label, from, h?.failureKind, cadence)}</p>
+                      <p>{stateMeaning(r.state, label, vantageFor(status.runner, r.bank.geoBlocked), h?.failureKind, cadence)}</p>
                       {workaround(r.state, label)}
                       <dl className="st-facts">
                         {h?.detail && (
@@ -203,7 +202,11 @@ export function StatusView({ status, traffic }: { status: StatusFile; traffic?: 
       <section className="st-method" aria-labelledby="how-measured">
         <h2 id="how-measured" className="ref-h2">How this is measured</h2>
         <p>
-          Every hour, CI sends each bank a fake reference and checks that the error comes back in the shape we expect. A changed shape usually means the bank moved its endpoint. Each bank gets up to 3 attempts a few seconds apart, and the error code of a failure (a reset, a refusal, a timeout, a certificate problem, an HTTP status) is recorded. The check runs from {from}, outside Ethiopia, so banks that only answer Ethiopian networks show as geo-restricted rather than working or down.
+          Every hour, CI sends each bank a fake reference and checks that the error comes back in the shape we expect. A changed shape usually means the bank moved its endpoint. Each bank gets up to 3 attempts a few seconds apart, and the error code of a failure (a reset, a refusal, a timeout, a certificate problem, an HTTP status) is recorded. {vantages(status.runner).length > 1 ? (
+            <>The check runs from {vantageFor(status.runner, false)}; banks that only answer Ethiopian networks are probed from {vantageFor(status.runner, true)} instead, when that reading is less than 2 hours old.</>
+          ) : (
+            <>The check runs from {measuredFromLine(status.runner)}, so banks that only answer Ethiopian networks show as geo-restricted rather than working or down.</>
+          )}
         </p>
         <p>
           One failed run marks a bank <strong>degraded</strong>; only two failed runs in a row mark it <strong>down</strong>, and one good run brings it back. When our checker gets no answer at all, the bank shows as <strong>unreachable from our checker</strong> rather than down: the problem may be the network between the checker and the bank, not the bank. The last 7 days of runs give each bank its uptime.

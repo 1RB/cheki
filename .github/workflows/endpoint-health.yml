@@ -100,8 +100,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # Newest unexpired geo-probes artifact from main, at most 2 hours old.
+          # Only from this repository's own runs: a fork's pull request can
+          # name its branch "main" and upload an artifact with the same name,
+          # so the head repository must be this one, not just the branch name.
           id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=geo-probes&per_page=20" --jq '
-            [.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")
+            [.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main"
+                and .workflow_run.head_repository_id == .workflow_run.repository_id)
               | select((now - (.created_at | fromdateiso8601)) <= 7200)] | sort_by(.created_at) | last | .id // empty')
           if [ -z "$id" ]; then echo "No fresh Addis probe; geo-restricted banks stay not-checked."; exit 0; fi
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/geo.zip"

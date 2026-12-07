@@ -217,6 +217,8 @@ describe("health check and workflow", () => {
     const fetchStep = wf.slice(wf.indexOf("Fetch the newest Addis probe"), wf.indexOf("Probe bank endpoints"));
     expect(fetchStep).toMatch(/continue-on-error: true/);
     expect(fetchStep).not.toMatch(/npm|npx|node /);
+    // Only this repository's own runs: a fork's branch can also be called main.
+    expect(fetchStep).toMatch(/\.workflow_run\.head_repository_id == \.workflow_run\.repository_id/);
   });
 
   it("only a missing status-data branch starts a fresh history (CodeRabbit #87)", () => {

@@ -55,7 +55,8 @@ export function hourBucket(d: Date): string {
 
 /**
  * What a verify result says about the bank's endpoint. Undefined when the
- * check never reached a bank (bad input, unknown bank, internal error).
+ * check never reached a bank (bad input, a QR rejected before any request,
+ * unknown bank, internal error).
  */
 export function trafficOutcome(result: Result<Receipt, ChekiError>): TrafficOutcome | undefined {
   // A BOA QR shown decoded-only means BOA could not be reached (the verifier
@@ -65,6 +66,8 @@ export function trafficOutcome(result: Result<Receipt, ChekiError>): TrafficOutc
   const e = result.error;
   switch (e.kind) {
     case "EXTRACTION_ERROR":
+      // Failed before any request (a BOA QR cheki could not use): no bank was asked.
+      if (e.local) return undefined;
       return isNotFoundCode(e.code) ? "notFound" : "ok";
     case "ENDPOINT_ERROR":
       return e.cause === "timeout" ? "timeout" : "endpointError";
@@ -223,4 +226,28 @@ export async function readTraffic(now = new Date()): Promise<Record<string, Bank
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Fold parser aliases into the bank they belong to: a check sent as
+ * bank=cbe-new is stored under cbe-new (its own manifest id), but /status
+ * shows one row per bank, so its counts join CBE's. `aliasOf` maps an id to
+ * its bank's id (getEndpointDoc(id)?.aliasOf); ids it does not map stay put.
+ */
+export function foldAliases(
+  traffic: Record<string, BankTraffic>,
+  aliasOf: (id: string) => string | undefined,
+): Record<string, BankTraffic> {
+  const out: Record<string, BankTraffic> = {};
+  const add = (into: BankTraffic, key: keyof BankTraffic, c: OutcomeCounts | undefined) => {
+    if (!c) return;
+    const t = (into[key] ??= zero());
+    for (const o of TRAFFIC_OUTCOMES) t[o] += c[o];
+  };
+  for (const [id, t] of Object.entries(traffic)) {
+    const target = (out[aliasOf(id) ?? id] ??= {});
+    add(target, "lastHour", t.lastHour);
+    add(target, "last24h", t.last24h);
+  }
+  return out;
 }

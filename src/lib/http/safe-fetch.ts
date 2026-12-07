@@ -189,9 +189,25 @@ export function isCertificateError(e: unknown): boolean {
   return tlsCode(e) !== undefined;
 }
 
-/** True when a fetch failed because the deadline passed. */
+/** Timeout codes Node's fetch (undici) and its sockets put on an error or its `cause`. */
+const TIMEOUT_CODES = new Set(["UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT", "ETIMEDOUT"]);
+
+/**
+ * True when a fetch failed because a deadline passed: our own (an aborted
+ * signal) or one inside undici. A connect timeout reaches us as
+ * `TypeError: fetch failed` with the timeout on `cause`, so the cause chain is
+ * read too (a few levels, the same chain probe.ts classifies).
+ */
 export function isTimeoutError(e: unknown): boolean {
-  return e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError" || /timeout/i.test(e.message));
+  let cur: unknown = e;
+  for (let depth = 0; depth < 4 && cur && typeof cur === "object"; depth++) {
+    const o = cur as { name?: unknown; code?: unknown; message?: unknown; cause?: unknown };
+    if (o.name === "TimeoutError" || o.name === "AbortError") return true;
+    if (typeof o.code === "string" && TIMEOUT_CODES.has(o.code)) return true;
+    if (depth === 0 && typeof o.message === "string" && /timeout/i.test(o.message)) return true;
+    cur = o.cause;
+  }
+  return false;
 }
 
 /** Fixed, non-leaky description of a fetch failure. */

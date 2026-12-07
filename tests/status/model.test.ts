@@ -117,3 +117,27 @@ describe("history", () => {
     expect(b).toMatchObject({ status: "down", uptime7d: 0, runs7d: 2, consecutiveFailures: 2 });
   });
 });
+
+describe("a replayed reading is not a new run (CodeRabbit #87)", () => {
+  // The Addis file is accepted for up to 2 hours, so when that runner misses
+  // an hour the hourly run is handed the same reading again (same checkedAt).
+  const addisFail = (checkedAt: string): ProbeResult => ({ ...fail("telebirr", "ETIMEDOUT"), row: { ...row("telebirr", "degraded"), checkedAt } });
+  const run = (prev: ReturnType<typeof nextStatus> | undefined, res: ProbeResult, at: string) =>
+    nextStatus({ previous: prev?.status, history: prev?.history, results: [res], at, runner: "r", checkedGeoRestricted: true });
+
+  it("one failed Addis probe used in two hourly runs stays degraded, counted once", () => {
+    const first = run(undefined, addisFail("2026-12-04T10:05:30Z"), "2026-12-04T10:17:00Z");
+    expect(first.status.banks[0]).toMatchObject({ status: "degraded", consecutiveFailures: 1 });
+    const replay = run(first, addisFail("2026-12-04T10:05:30Z"), "2026-12-04T11:17:00Z");
+    expect(replay.status.banks[0]).toMatchObject({ status: "degraded", consecutiveFailures: 1 });
+    expect(replay.history.runs.filter((x) => x.r.telebirr !== undefined)).toHaveLength(1);
+    expect(replay.status.banks[0].runs7d).toBe(1);
+  });
+
+  it("a second, fresh failed probe still makes it down", () => {
+    const first = run(undefined, addisFail("2026-12-04T10:05:30Z"), "2026-12-04T10:17:00Z");
+    const second = run(first, addisFail("2026-12-04T11:05:30Z"), "2026-12-04T11:17:00Z");
+    expect(second.status.banks[0]).toMatchObject({ status: "down", consecutiveFailures: 2 });
+    expect(second.history.runs.filter((x) => x.r.telebirr !== undefined)).toHaveLength(2);
+  });
+});

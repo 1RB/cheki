@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { getEndpointRows } from "@/lib/manifest/endpoints";
 import { isSupportedFormat, secondaryFormats } from "@/lib/manifest/formats";
-import { bankState, isStale, listNames, measuredFrom, stateMeaning, summarize, STALE_AFTER_MS, STALE_AFTER_DAILY_MS, STATE_LABEL } from "@/lib/status-view";
+import { bankState, isStale, listNames, measuredFrom, measuredFromLine, stateMeaning, vantageFor, vantages, summarize, STALE_AFTER_MS, STALE_AFTER_DAILY_MS, STATE_LABEL } from "@/lib/status-view";
 import { StatusView } from "@/components/status/StatusView";
 import EndpointsPage from "@/app/endpoints/page";
 import { statusFile } from "@/lib/status-data";
@@ -236,5 +236,52 @@ describe("daily fallback wording (CodeRabbit #87)", () => {
     const awash = html.slice(html.indexOf('id="awash"'), html.indexOf("</li>", html.indexOf('id="awash"')));
     expect(awash).toMatch(/last daily check/);
     expect(awash).not.toMatch(/hourly probe|3 attempts/);
+  });
+});
+
+describe("second review round (CodeRabbit #87)", () => {
+  const both = "GitHub Actions (ubuntu-latest) + self-hosted runner (Addis Ababa, ET)";
+
+  it("keeps both vantages when the Addis reading was used", () => {
+    expect(vantages(both)).toEqual(["GitHub's cloud (outside Ethiopia)", "Addis Ababa, ET"]);
+    expect(vantageFor(both, false)).toBe("GitHub's cloud (outside Ethiopia)");
+    expect(vantageFor(both, true)).toBe("Addis Ababa, ET");
+    expect(measuredFromLine(both)).toBe("GitHub's cloud (outside Ethiopia) and Addis Ababa, ET");
+    // A single vantage reads as before.
+    expect(measuredFromLine("GitHub Actions (ubuntu-latest)")).toBe("GitHub's cloud (outside Ethiopia)");
+    expect(measuredFromLine("manual run (Oregon, US)")).toBe("Oregon, US, outside Ethiopia");
+    expect(vantageFor("GitHub Actions (ubuntu-latest)", true)).toBe("GitHub's cloud (outside Ethiopia)");
+  });
+
+  it("the page names each bank's own vantage", () => {
+    const at = "2026-12-04T10:17:00Z";
+    const file: StatusFile = {
+      ...statusFile,
+      schemaVersion: 2,
+      cadence: "hourly",
+      generatedAt: at,
+      runner: both,
+      banks: statusFile.banks.map((b) =>
+        b.id === "awash" ? { ...b, status: "degraded", failureKind: "unreachable", errorCode: "ECONNRESET", attempts: 3, consecutiveFailures: 1 } : b,
+      ),
+    };
+    const html = renderToStaticMarkup(<StatusView status={file} />);
+    expect(html).toContain("Measured hourly from GitHub&#x27;s cloud (outside Ethiopia) and Addis Ababa, ET.");
+    expect(html).not.toContain("Addis Ababa, ET, outside Ethiopia");
+    expect(html).toContain("Our checker in GitHub&#x27;s cloud (outside Ethiopia) could not reach Awash");
+  });
+
+  it("down and unreachable text does not assume both failed runs were the same kind", () => {
+    const down = stateMeaning("down", "Dashen", "GitHub's cloud (outside Ethiopia)", "unexpected-response", "hourly");
+    expect(down).toMatch(/two or more hourly probes in a row failed, and on the latest one the endpoint answered differently/);
+    const unreachable = stateMeaning("unreachable", "Siinqee", "GitHub's cloud (outside Ethiopia)", "unreachable", "hourly");
+    expect(unreachable).toMatch(/Two or more hourly probes of Siinqee in a row failed, and on the latest one our checker/);
+    expect(unreachable).not.toMatch(/got no answer from Siinqee on two or more/);
+  });
+
+  it("the pinned hosts' notes match the hourly probe", () => {
+    const src = read("src/lib/manifest/endpoints.ts");
+    expect(src).not.toMatch(/daily health check does not use the pin/);
+    expect(src).toMatch(/hourly health check uses the same pin/);
   });
 });

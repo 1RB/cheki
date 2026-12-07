@@ -86,6 +86,13 @@ export type ChekiError =
        * the receipt, so anyone can open it and see the bank's answer.
        */
       checkedUrl?: string;
+      /**
+       * Internal: cheki failed this before asking the bank (a BOA QR it could
+       * not decrypt or that lacks a checkable reference or account), so it
+       * says nothing about the bank's endpoint. Keeps it out of the traffic
+       * counters (src/lib/status/traffic.ts); never sent in a response.
+       */
+      local?: true;
     }
   | { kind: "MISSING_INPUT"; field: string; message: string }
   | { kind: "INTERNAL_ERROR"; message: string };

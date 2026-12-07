@@ -115,6 +115,23 @@ export function applyRun(prev: BankHealth | undefined, run: ProbeResult, at: str
   return row;
 }
 
+/**
+ * True when a result is a probe execution the previous run already counted.
+ * Each execution stamps its row's checkedAt, so the same checkedAt means the
+ * same reading: another vantage's file (the Addis runner) is accepted for up
+ * to 2 hours, and when that runner misses an hour the hourly run is handed
+ * the reading it used last time. Counting it again would turn one failed
+ * probe into "down" and double its weight in the 7-day uptime.
+ */
+export function isReplay(prev: BankHealth | undefined, res: ProbeResult): boolean {
+  return (
+    res.outcome !== "skipped" &&
+    prev !== undefined &&
+    prev.checkedAt === res.row.checkedAt &&
+    !Number.isNaN(Date.parse(res.row.checkedAt))
+  );
+}
+
 /** Build the next status file and history from the previous ones and this run's results. */
 export function nextStatus(args: {
   previous?: StatusFile;
@@ -127,12 +144,16 @@ export function nextStatus(args: {
   const prevById = new Map((args.previous?.banks ?? []).map((b) => [b.id, b]));
   const r: Record<string, string> = {};
   for (const res of args.results) {
+    if (isReplay(prevById.get(res.row.id), res)) continue;
     const c = historyCode(res);
     if (c) r[res.row.id] = c;
   }
   const history = appendHistory(args.history, { at: args.at, r });
   const banks = args.results.map((res) => {
-    const row = applyRun(prevById.get(res.row.id), res, args.at);
+    const prev = prevById.get(res.row.id);
+    // A replayed reading keeps the previous row as it was: it is not a new
+    // run, so it neither extends a failure streak nor adds to the history.
+    const row = isReplay(prev, res) ? { ...prev! } : applyRun(prev, res, args.at);
     const up = uptimeFor(history, row.id);
     if (up) {
       row.uptime7d = up.pct;
