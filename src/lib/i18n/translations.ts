@@ -294,7 +294,7 @@ export const translations = {
     },
     compare: {
       title: "Ethiopian receipt verification services compared",
-      verdict: "All six services fetch from the same public bank endpoints. cheki is the only open-source option, and it is free with no signup and no API key, under per-IP rate limits (self-host for more). Choose a paid service only if you need a dashboard, mobile app, or Ethiopian IP relay.",
+      verdict: "All six services fetch from the same public bank endpoints. cheki is the only open-source option, and it is free with no signup and no API key, under per-IP rate limits (self-host for more). As of 7 December 2026, check.et is free too but requires an account. Choose another service if you need a business dashboard, a native mobile app, or an Ethiopian IP relay.",
       pricing: "Pricing and access",
       platform: "Platform and features",
       transparency: "Transparency and openness",
@@ -416,7 +416,7 @@ export const translations = {
     },
     compare: {
       title: "chekiን ከሌሎች ጋር አወዳድር",
-      verdict: "ሁሉም ስድስት አገልግሎቶች ከተመሳሳይ የህዝብ የባንክ ዩአርኤሎች ይሳባሉ። የክፍት ምንጭ የሆነው cheki ብቻ ነው፤ ያለ ምዝገባ እና ያለ API ቁልፍ በነፃ ይሰራል፣ በአይፒ አድራሻ የጥያቄ ገደብ አለው (ለበለጠ በራስዎ ሰርቨር ያስተናግዱት)። ዳሽቦርድ፣ የሞባይል መተግበሪያ፣ ወይም የኢትዮጵያ አይፒ ማሰላለፊያ የሚያስፈልግዎ ከሆነ ብቻ የሚከፈልበትን አገልግሎት ይምረጡ።",
+      verdict: "ሁሉም ስድስት አገልግሎቶች ከተመሳሳይ የህዝብ የባንክ ዩአርኤሎች ይሳባሉ። የክፍት ምንጭ የሆነው cheki ብቻ ነው፤ ያለ ምዝገባ እና ያለ API ቁልፍ በነፃ ይሰራል፣ በአይፒ አድራሻ የጥያቄ ገደብ አለው (ለበለጠ በራስዎ ሰርቨር ያስተናግዱት)። በ7 ዲሴምበር 2026 በተደረገ ፍተሻ መሠረት check.et እንዲሁ ነፃ ነው፣ ግን መለያ ያስፈልገዋል። የንግድ ዳሽቦርድ፣ የሞባይል መተግበሪያ፣ ወይም የኢትዮጵያ አይፒ ማሰላለፊያ የሚያስፈልግዎ ከሆነ ሌላ አገልግሎት ይምረጡ።",
       pricing: "ዋጋ እና መዳረሻ",
       platform: "መድረክ እና ባህሪያት",
       transparency: "ግልጽነት እና ክፍትነት",

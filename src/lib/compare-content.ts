@@ -9,6 +9,8 @@
  */
 import { LIVE_BANK_COUNT } from "./bank-counts";
 import {
+  CHECK_ET_AS_OF,
+  CHECK_ET_RECHECKED,
   COMPETITORS_CHECKED,
   COMPETITOR_FACTS_AS_OF,
   COMPETITOR_PRICING,
@@ -28,7 +30,7 @@ export const FIT_ROWS: ReadonlyArray<readonly [need: string, service: string]> =
   ["Free verification with no signup", "cheki"],
   ["A paid API with an Ethiopian relay for geo-blocked banks", "qbirr"],
   ["A cashier mobile app for physical counters", "tinaverify"],
-  ["A polished business dashboard and employee accounts", "check.et"],
+  ["A free business dashboard and employee accounts", "check.et"],
   ["Verification inside Telegram", "tally"],
   ["An Android app with bank status pages", "verify.et"],
 ];
@@ -63,7 +65,11 @@ export const compareFaqs: CompareFaq[] = [
   },
   {
     q: "Can I self-host check.et, verify.et, qbirr, or tinaverify?",
-    a: `No. As of ${COMPETITOR_FACTS_AS_OF}, all of them were closed source. cheki is the only one that is open source and includes Docker support for self-hosting on your own infrastructure.`,
+    a: `No. check.et was still closed source when re-checked on ${CHECK_ET_RECHECKED} (its site says "All rights reserved" and publishes no code), and as of ${COMPETITOR_FACTS_AS_OF} verify.et, qbirr and tinaverify were closed source too. cheki is the only one that is open source (MIT) and includes Docker support for self-hosting on your own infrastructure.`,
+  },
+  {
+    q: "Is check.et free now?",
+    a: `Yes. As of ${CHECK_ET_AS_OF}, check.et's homepage says it is free for everyone, with no paid plans. You still need an account to use it, its API keys need a business account, and it is closed source. cheki is also free, and differs in needing no signup and no API key, being open source under MIT, and being self-hostable.`,
   },
   {
     q: "Is qbirr's API better than cheki's?",

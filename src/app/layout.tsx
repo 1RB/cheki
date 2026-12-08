@@ -28,15 +28,18 @@ const inter = localFont({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    // The head terms first ("Ethiopian bank receipt" + checker/verify), then
-    // the two banks buyers name most, then "free" (OpenAEO audit, Dec 2026).
-    default: "Ethiopian Bank Receipt Checker: Verify CBE & Telebirr Free | cheki",
+    // The brand first ("cheki": 1,412 impressions at position 3.4, Search
+    // Console 28 days to 2026-12-04), then the head term "verify an
+    // Ethiopian bank receipt free", then the two banks buyers name most.
+    // 60 characters, so search results show it whole.
+    default: "cheki: Verify an Ethiopian Bank Receipt Free (CBE, Telebirr)",
     template: "%s | cheki",
   },
   description:
-    // Four names and a derived count: the full direct list (14 names) ran
-    // past 240 characters, which search results cut off at about 160.
-    `Check CBE, BOA, Dashen, CBE Birr and ${DIRECT_BANK_COUNT - 4} more Ethiopian bank receipts against each bank's own record. ${linkOutBankList()} open on their official receipt pages. Free and open source.`,
+    // The head term first, then three names and a derived count: the full
+    // direct list ran past 240 characters, which search results cut off at
+    // about 160.
+    `Verify an Ethiopian bank receipt free: CBE, Dashen, CBE Birr and ${DIRECT_BANK_COUNT - 3} more against each bank's own record. ${linkOutBankList()} open on their official receipt pages.`,
   applicationName: "cheki",
   category: "finance",
   creator: "cheki open source",
@@ -65,7 +68,7 @@ export const metadata: Metadata = {
     canonical: "/",
   },
   openGraph: {
-    title: "Ethiopian Bank Receipt Checker, Free | cheki",
+    title: "cheki: Verify an Ethiopian Bank Receipt Free",
     description:
       `Check CBE, BOA and ${DIRECT_BANK_COUNT - 2} more Ethiopian bank and wallet receipts against the bank's own record. ${linkOutBankList()} open on their official receipt pages. Free, open source.`,
     type: "website",
@@ -75,7 +78,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Ethiopian Bank Receipt Checker, Free | cheki",
+    title: "cheki: Verify an Ethiopian Bank Receipt Free",
     description:
       `Check CBE, BOA and ${DIRECT_BANK_COUNT - 2} more Ethiopian bank and wallet receipts against the bank's own record. ${linkOutBankList()} open on their official receipt pages. Free, open source.`,
   },

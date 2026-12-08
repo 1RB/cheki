@@ -104,6 +104,12 @@ export function HomePage() {
             reads it, and returns the same JSON for every bank, with the source link so you can open it yourself.
           </p>
           {linkOut > 0 && <p className="hp-p">{linkOutNote()}</p>}
+          {/* Descriptive links to the two most-searched bank pages (Search Console, December 2026). */}
+          <p className="hp-p">
+            The two most checked: <Link href="/banks/cbe" prefetch={false}>check a CBE receipt</Link> from its
+            mbreciept.cbe.com.et link, or <Link href="/banks/telebirr" prefetch={false}>check a Telebirr receipt</Link> on
+            Ethio Telecom&apos;s official receipt page, transactioninfo.ethiotelecom.et.
+          </p>
           <div className="hp-term">
             <div className="hp-term-bar" aria-hidden="true">
               <span /><span /><span />

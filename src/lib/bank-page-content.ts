@@ -38,6 +38,9 @@ export interface BankSection {
   link?: { href: string; text: string };
 }
 
+/** The one page for "telebirr code", "cbe birr code", "ebirr code" (src/lib/guides.ts). */
+const USSD_GUIDE = "/guides/ethiopian-mobile-money-ussd-codes";
+
 // ─── Helpers ──────────────────────────────────────────────────────
 
 /** What a receipt is served as, for copy ("JSON response", "PDF document inside a JSON response"). */
@@ -155,7 +158,7 @@ const VERIFY_BY_HAND: Record<string, { sections: BankSection[]; faq: BankFaq[] }
     faq: [
       { q: "How do I verify a CBE receipt?", a: "Paste the receipt link from the CBE app (mbreciept.cbe.com.et/...) or its Receipt ID, and click Verify. cheki reads the receipt from CBE's own record and shows the sender, receiver, amount and date in a few seconds." },
       { q: "Do I need the account number to verify CBE?", a: "Not for new receipts: the Receipt ID or receipt link is enough. Only an older receipt that shows just an FT reference needs the last 8 digits of the receiving account, and CBE's older receipt service does not always answer." },
-      { q: "Is CBE receipt verification free?", a: `Yes. cheki is free. ${NO_SIGNUP_SENTENCE} ${competitorPrices(["check.et"])} cheki uses the same public CBE endpoint but charges nothing.` },
+      { q: "Is CBE receipt verification free?", a: `Yes. cheki is free. ${NO_SIGNUP_SENTENCE} ${competitorPrices(["check.et"])} cheki reads the same public CBE record with no account, no API key and open source code you can self-host.` },
       { q: "Can I verify CBE receipts in bulk?", a: "Yes. Use the POST /api/verify/batch endpoint to verify up to 20 CBE receipts in a single API call. Perfect for end-of-day reconciliation." },
     ],
     sections: [
@@ -170,7 +173,7 @@ const VERIFY_BY_HAND: Record<string, { sections: BankSection[]; faq: BankFaq[] }
       { q: "How do I verify a Telebirr receipt?", a: `Paste the transaction number into cheki, or scan the Payment QR Code on the receipt. ${linkOutLine("Telebirr")} ${LINK_OUT_CHECK}` },
       { q: "Why doesn't cheki.et check Telebirr receipts itself?", a: "Telebirr's receipt page (transactioninfo.ethiotelecom.et) only answers Ethiopian networks and blocks cloud servers, cheki.et's included. So cheki.et opens the official receipt page for you instead of checking it. A cheki server self-hosted on an Ethiopian network checks Telebirr directly." },
       { q: "Do I need an account number for Telebirr?", a: "No. Telebirr only requires the transaction reference number. The receipt is returned as an HTML page with payer name, receiver name, amount, and date." },
-      { q: "Is Telebirr receipt verification free?", a: `Yes. cheki is free for Telebirr too. ${NO_SIGNUP_SENTENCE} check.et uses the same endpoint. ${competitorPrices(["check.et"])}` },
+      { q: "Is Telebirr receipt verification free?", a: `Yes. cheki is free for Telebirr too. ${NO_SIGNUP_SENTENCE} ${competitorPrices(["check.et"])} cheki needs no account or API key, and its code is open source (MIT).` },
     ],
     sections: [
       {
@@ -248,7 +251,7 @@ function generatedVerify(b: Bank): { sections: BankSection[]; faq: BankFaq[] } {
         q: b.geoBlocked ? `Why doesn't cheki.et check ${b.shortName} receipts itself?` : `Is ${b.shortName} receipt verification free?`,
         a: b.geoBlocked
           ? `${b.shortName}'s receipt endpoint only answers Ethiopian networks. ${linkOutLine(b.shortName)} A cheki server self-hosted on an Ethiopian network checks it directly.`
-          : `Yes. cheki is free. ${NO_SIGNUP_SENTENCE} ${competitorPrices(["check.et"])} cheki uses the same public ${b.shortName} endpoint but charges nothing.`,
+          : `Yes. cheki is free. ${NO_SIGNUP_SENTENCE} ${competitorPrices(["check.et"])} cheki reads the same public ${b.shortName} record with no account, no API key and open source code you can self-host.`,
       },
     ],
     // "What you need" is already on the page (What you need to verify X
@@ -324,6 +327,15 @@ const HOWTO_EXTRA: Record<string, { sections: BankSection[]; faq: BankFaq[] }> =
           "Only a link on cbe.com.et is CBE's: check the address before you trust the page",
         ],
       },
+      // "cbe birr code" (position 10.3, Search Console 28 days to 2026-12-04)
+      // lands here; the code itself is answered on /banks/cbebirr and in the
+      // USSD guide, so this only points there.
+      {
+        id: "cbe-birr-code",
+        heading: "Looking for the CBE Birr code?",
+        body: "CBE Birr, CBE's mobile money wallet, opens with *847#. It is a separate service from CBE mobile banking, with its own receipts: a CBE Birr receipt is checked with its receipt number and the payer's phone on cheki's CBE Birr page. A USSD code opens your own wallet; it is not proof that someone paid you.",
+        link: { href: USSD_GUIDE, text: "CBE Birr, Telebirr and eBirr USSD codes, each from the provider's own site" },
+      },
     ],
     faq: [
       { q: "Can I verify CBE receipts from outside Ethiopia?", a: "Yes. CBE's receipt service answers from anywhere, so the check works abroad too. Unlike Telebirr and M-Pesa, CBE is not geo-blocked." },
@@ -357,6 +369,7 @@ const HOWTO_EXTRA: Record<string, { sections: BankSection[]; faq: BankFaq[] }> =
           "Wegagen Ebirr (Wegagen Bank): *602#, announced at its launch in January 2025",
           "Ahadu Ebirr (Ahadu Bank): use the Ahadu Bank app or ask the bank for the current code",
         ],
+        link: { href: USSD_GUIDE, text: "eBirr, Telebirr and CBE Birr USSD codes, each from the provider's own site" },
       },
     ],
     faq: [
@@ -411,6 +424,14 @@ const HOWTO_EXTRA: Record<string, { sections: BankSection[]; faq: BankFaq[] }> =
           "Telebirr shows the payment details from its own system.",
         ],
       },
+      // "telebirr code" (position 9.1, Search Console 28 days to 2026-12-04).
+      // Code from Ethio Telecom's getting-started page, as in the USSD guide.
+      {
+        id: "telebirr-code",
+        heading: "Telebirr USSD code: *127#",
+        body: "Telebirr opens with *127# on any phone, without internet (balance check: *127*5#), according to Ethio Telecom's getting-started page. The code opens your own wallet; it does not prove that someone paid you. To check a payment, use the transaction number or the receipt QR as described above.",
+        link: { href: USSD_GUIDE, text: "Telebirr, CBE Birr, M-Pesa and eBirr USSD codes, each from the provider's own site" },
+      },
     ],
     // Gap analysis, December 2026: "telebirr transaction id", "telebirr
     // transaction check" and "verify telebirr payment" pages answer these.
@@ -420,6 +441,7 @@ const HOWTO_EXTRA: Record<string, { sections: BankSection[]; faq: BankFaq[] }> =
       { q: "What is transactioninfo.ethiotelecom.et?", a: "It is Ethio Telecom's official Telebirr receipt site: transactioninfo.ethiotelecom.et/receipt/ followed by a transaction number opens that transaction's receipt, with the payer, the credited party, the amount, the status and the date. It is the link in every Telebirr confirmation SMS, and it only opens on Ethiopian networks." },
       { q: "How do I print a Telebirr receipt?", a: "Open the receipt page (transactioninfo.ethiotelecom.et/receipt/ followed by the transaction number, the link in the SMS) on an Ethiopian network, then use the browser's Print option: pick a printer, or Save as PDF to keep a file. The printout is a copy; the page is the receipt." },
       { q: "Can I see my Telebirr transaction history online?", a: "Not on a public page. transactioninfo.ethiotelecom.et shows one receipt per transaction number, not a history. Your history is in the telebirr app. cheki checks one transaction number at a time and cannot list anyone's transactions." },
+      { q: "What is the Telebirr USSD code?", a: "*127#, according to Ethio Telecom's getting-started page; the balance check is *127*5#. The code opens your own Telebirr wallet. It is not proof that someone paid you: check the transaction number on Telebirr's official receipt page, which cheki opens for you." },
       { q: "Why doesn't my Telebirr transaction number open a receipt?", a: "Check that you have all 10 letters and digits, starting with the 2-3 letter prefix: a number copied from a cropped screenshot can be cut short, so ask for the SMS or the receipt link instead. Telebirr's receipt page also only opens on an Ethiopian network. If the official page still shows no receipt for the full number, the payment is not confirmed: do not hand anything over until it is." },
     ],
   },
@@ -430,6 +452,7 @@ const HOWTO_EXTRA: Record<string, { sections: BankSection[]; faq: BankFaq[] }> =
         id: "kaafi-ebirr-code",
         heading: "Kaafi Ebirr USSD code: *602#",
         body: "Kaafi Ebirr (KAAFI Microfinance's eBirr wallet) opens with *602# on any phone, without internet. The code opens your own wallet; it does not prove a payment someone sent you. To check a payment, paste its receipt.ebirr.com/kaafimf/... link into cheki, as described below.",
+        link: { href: USSD_GUIDE, text: "Every Ethiopian mobile money USSD code: Kaafi Ebirr, other eBirr wallets, Telebirr, CBE Birr" },
       },
     ],
     faq: [
@@ -445,6 +468,7 @@ const HOWTO_EXTRA: Record<string, { sections: BankSection[]; faq: BankFaq[] }> =
         id: "cbebirr-code",
         heading: "CBE Birr USSD code: *847#",
         body: "CBE Birr, the Commercial Bank of Ethiopia's mobile money wallet, opens with *847# (CBE's own page names the service \"CBE Birr (*847#)\"), and CBE's FAQ uses the same code for self-registration. The code opens your own wallet; it does not prove a payment someone sent you. To check a payment, use the receipt QR or link (cbepay1.cbe.com.et/aureceipt?...) with cheki, as described below. For help with the wallet itself, CBE's call center is 951.",
+        link: { href: USSD_GUIDE, text: "CBE Birr, Telebirr and eBirr USSD codes, each from the provider's own site" },
       },
     ],
     faq: [
@@ -1037,7 +1061,13 @@ export function leadAnswer(b: Bank): string | null {
   if (b.status !== "live") return null;
   const s = b.shortName;
   if (b.code === "cbe") {
-    return "Check a CBE receipt for free with cheki: paste the mbreciept.cbe.com.et link or Receipt ID above, or scan the receipt QR, and cheki asks CBE's own record and shows the sender, receiver, amount and date. No signup, no account number.";
+    // "cbe receipt check" ranks #1-2 (Search Console, December 2026): keep the head term first.
+    return "CBE receipt check, free and online: paste the mbreciept.cbe.com.et link or Receipt ID above, or scan the receipt QR, and cheki asks CBE's own record and shows the sender, receiver, amount and date. No signup, no account number.";
+  }
+  if (b.code === "telebirr") {
+    // "telebirr receipt" is the page's biggest query (3,920 impressions, position 6.4,
+    // Search Console 28 days to 2026-12-04): the head term leads the first paragraph.
+    return "Telebirr receipt check, free: enter the transaction number above or scan the receipt QR, and cheki opens Ethio Telecom's official receipt page so you can check the amount, the receiver and the date yourself. No signup, no app.";
   }
   if (b.geoBlocked) {
     return `Check ${withArticle(s)} receipt for free with cheki: enter the ${refNoun(b)} above${b.code === "telebirr" ? " or scan the receipt QR" : ""}, and cheki opens ${s}'s official receipt page so you can check the amount, the receiver and the date yourself. No signup.`;
@@ -1053,10 +1083,40 @@ export function leadAnswer(b: Bank): string | null {
 }
 
 /**
+ * The official receipt host, stated right under the lead (server-rendered,
+ * above the checker): the CBE and Telebirr pages' hostname queries
+ * ("mbreciept.cbe.com.et", "transactioninfo.ethiotelecom.et") are among the
+ * site's biggest in Search Console. `anchor` is the section further down
+ * that explains the host in full.
+ */
+export interface OfficialHost {
+  host: string;
+  text: string;
+  anchor: { id: string; text: string };
+}
+
+const OFFICIAL_HOSTS: Record<string, OfficialHost> = {
+  telebirr: {
+    host: "transactioninfo.ethiotelecom.et",
+    text: "The official Telebirr receipt site is transactioninfo.ethiotelecom.et, run by Ethio Telecom: every receipt is at transactioninfo.ethiotelecom.et/receipt/ followed by the transaction number, the link in the Telebirr SMS. It only opens on Ethiopian networks. A receipt link on any other address is not a Telebirr receipt.",
+    anchor: { id: "transactioninfo", text: "What is transactioninfo.ethiotelecom.et?" },
+  },
+  cbe: {
+    host: "mbreciept.cbe.com.et",
+    text: "The official CBE receipt site is mbreciept.cbe.com.et (CBE's own spelling, \"reciept\"): the CBE mobile banking app shares every receipt as mbreciept.cbe.com.et/ followed by the Receipt ID, and the receipt QR holds the same link. A link on any domain that does not end in cbe.com.et is not CBE's.",
+    anchor: { id: "mbreciept", text: "What is mbreciept.cbe.com.et?" },
+  },
+};
+
+export function officialHost(b: Pick<Bank, "code" | "status">): OfficialHost | null {
+  return b.status === "live" ? OFFICIAL_HOSTS[b.code] ?? null : null;
+}
+
+/**
  * When the bank pages' copy was last reviewed. Bump it with a content pass;
  * a bank's own endpoint change (endpointHistory) moves its date later.
  */
-export const BANK_PAGES_REVIEWED = "2026-12-06";
+export const BANK_PAGES_REVIEWED = "2026-12-07";
 
 const HISTORY_DATES = new Map((manifestData as BankManifestEntry[]).map((e) => [e.id, (e.endpointHistory ?? []).map((h) => h.date)]));
 
