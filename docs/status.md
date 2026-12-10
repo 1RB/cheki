@@ -63,7 +63,7 @@ Setup: create an Upstash Redis database (the free tier is plenty: about 2 comman
 
 GitHub's runners are outside Ethiopia, so Telebirr and M-Pesa (which only answer Ethiopian IPs) show as geo-restricted. A self-hosted runner on an Ethiopian network can probe them. It is optional; without it nothing changes.
 
-1. On a small always-on machine in Ethiopia (a VPS at an Ethiopian host, or a Raspberry Pi on an office line), with Node 20 and git installed, add a runner: GitHub → 1RB/cheki → Settings → Actions → Runners → New self-hosted runner. When `config.sh` asks for labels, add `addis` (it gets `self-hosted` automatically). Install it as a service (`sudo ./svc.sh install && sudo ./svc.sh start`).
+1. On a small always-on machine in Ethiopia (a VPS at an Ethiopian host, or a Raspberry Pi on an office line), with Node 26 and git installed, add a runner (GitHub's runner software 2.327.1 or newer, which the workflow's actions need): GitHub → 1RB/cheki → Settings → Actions → Runners → New self-hosted runner. When `config.sh` asks for labels, add `addis` (it gets `self-hosted` automatically). Install it as a service (`sudo ./svc.sh install && sudo ./svc.sh start`).
 2. Settings → Secrets and variables → Actions → Variables: set `CHEKI_ADDIS_RUNNER` to `true`. Optionally set `CHEKI_ADDIS_RUNNER_NAME` (default `self-hosted runner (Addis Ababa, ET)`).
 3. `.github/workflows/endpoint-health-addis.yml` then runs every hour at :05 on that runner: `health-check --only-geo` (geo-restricted banks only, same retries), uploaded as a `geo-probes` artifact. The main hourly run (:17) reads the newest such artifact from `main` and uses it instead of "not checked" only when it is at most 2 hours old; `/status` then names both vantages.
 

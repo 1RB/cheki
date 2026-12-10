@@ -12,6 +12,9 @@
     "url": "https://github.com/1RB/cheki/issues"
   },
   "homepage": "https://cheki.et",
+  "engines": {
+    "node": "26.x"
+  },
   "scripts": {
     "prebuild": "node scripts/download-tesseract-data.js",
     "dev": "next dev",
