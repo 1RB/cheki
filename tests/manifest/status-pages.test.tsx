@@ -163,7 +163,11 @@ describe("/status with an hourly (v2) status file", () => {
       if (b.id === "awash") return { ...b, status: "degraded", failureKind: "unreachable", errorCode: "ECONNRESET", attempts: 3, consecutiveFailures: 1, lastFailure: { at, code: "ECONNRESET", kind: "unreachable" }, uptime7d: 99.4, runs7d: 168 };
       if (b.id === "siinqee") return { ...b, status: "down", failureKind: "unreachable", errorCode: "ETIMEDOUT", attempts: 3, consecutiveFailures: 2, lastFailure: { at, code: "ETIMEDOUT", kind: "unreachable" }, uptime7d: 97, runs7d: 168 };
       if (b.id === "dashen") return { ...b, status: "down", failureKind: "unexpected-response", errorCode: "HTTP_503", attempts: 3, consecutiveFailures: 4 };
-      return b.status === "not-checked" ? b : { ...b, uptime7d: 100, runs7d: 168 };
+      // Every other bank is healthy here, whatever the bundled file says today
+      // (the daily check marks banks degraded there, which would change the
+      // summary sentences this test reads).
+      if (b.status === "not-checked" || b.status === "in-development") return b;
+      return { ...b, status: "live", failureKind: undefined, errorCode: undefined, consecutiveFailures: 0, lastFailure: undefined, uptime7d: 100, runs7d: 168 };
     }),
   };
   const html = renderToStaticMarkup(
