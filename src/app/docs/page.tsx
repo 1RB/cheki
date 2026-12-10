@@ -480,12 +480,14 @@ export default async function DocsPage() {
   const healthRespHtml = await highlightCode(
     JSON.stringify(
       {
-        status: "ok",
+        status: "degraded",
         checkedAt: "2026-10-11T09:00:00.000Z",
+        statusGeneratedAt: "2026-10-11T08:17:00Z",
         banks: [
-          { id: "cbe", name: "Commercial Bank of Ethiopia", status: "reachable", latencyMs: 340 },
-          { id: "telebirr", name: "Telebirr", status: "geo-blocked", latencyMs: 5004 },
-          { id: "nib", name: "Nib International Bank", status: "in-development", latencyMs: 0 },
+          { id: "cbe", name: "Commercial Bank of Ethiopia", status: "reachable", latencyMs: 340, attempts: 1, state: "live" },
+          { id: "siinqee", name: "Siinqee Bank", status: "unreachable", latencyMs: 1712, attempts: 3, state: "degraded", errorCode: "ECONNRESET" },
+          { id: "telebirr", name: "Telebirr", status: "geo-blocked", latencyMs: 5004, attempts: 1, state: "not-checked", errorCode: "ETIMEDOUT" },
+          { id: "nib", name: "Nib International Bank", status: "in-development", latencyMs: 0, attempts: 0, state: "in-development" },
         ],
         cached: false,
       },
@@ -954,7 +956,7 @@ docker-compose up -d
               <EndpointHeader
                 method="GET"
                 path="/api/health"
-                desc="Check if each bank endpoint is reachable: status (reachable, unreachable, geo-blocked, no-parser, in-development) and latency per bank. Results are cached for up to 5 minutes (cached: true), so this never hammers the banks."
+                desc="Check if each bank endpoint is reachable, the same way the hourly check behind /status does: up to 3 attempts per bank with the health check's fake reference. Per bank: status (reachable, unreachable, unexpected-response, geo-blocked, no-parser, in-development), latency, attempts, errorCode on a failure (ECONNRESET, ETIMEDOUT, HTTP_503, SHAPE_CHANGED; a code, never a message), and state: the /status state (live, degraded after 1 failed run, down after 2, not-checked, in-development) with this probe applied. The envelope status is ok or degraded. Results are cached for up to 5 minutes (cached: true), so this never hammers the banks."
               />
               <p
                 style={{
@@ -969,12 +971,14 @@ docker-compose up -d
               <CodeBlock
                 code={JSON.stringify(
                   {
-                    status: "ok",
+                    status: "degraded",
                     checkedAt: "2026-10-11T09:00:00.000Z",
+                    statusGeneratedAt: "2026-10-11T08:17:00Z",
                     banks: [
-                      { id: "cbe", name: "Commercial Bank of Ethiopia", status: "reachable", latencyMs: 340 },
-                      { id: "telebirr", name: "Telebirr", status: "geo-blocked", latencyMs: 5004 },
-                      { id: "nib", name: "Nib International Bank", status: "in-development", latencyMs: 0 },
+                      { id: "cbe", name: "Commercial Bank of Ethiopia", status: "reachable", latencyMs: 340, attempts: 1, state: "live" },
+                      { id: "siinqee", name: "Siinqee Bank", status: "unreachable", latencyMs: 1712, attempts: 3, state: "degraded", errorCode: "ECONNRESET" },
+                      { id: "telebirr", name: "Telebirr", status: "geo-blocked", latencyMs: 5004, attempts: 1, state: "not-checked", errorCode: "ETIMEDOUT" },
+                      { id: "nib", name: "Nib International Bank", status: "in-development", latencyMs: 0, attempts: 0, state: "in-development" },
                     ],
                     cached: false,
                   },
@@ -987,6 +991,7 @@ docker-compose up -d
               <SubTitle id="health-patterns">Using the health check</SubTitle>
               <ul style={proseList}>
                 <li>Before a batch, skip the banks that are unreachable right now.</li>
+                <li>Prefer state over status for alerts: one failed probe is degraded, often a blip; down means two failed runs in a row.</li>
                 <li>Show bank status on your dashboard, refreshed at most every 5 minutes.</li>
                 <li>Fall back to a manual check when a bank is geo-blocked from your server.</li>
               </ul>
@@ -1072,7 +1077,7 @@ docker-compose up -d
               {/* Bank endpoints */}
               <SectionTitle id="bank-endpoints">Bank endpoints</SectionTitle>
               <p style={{ fontSize: "15px", color: "var(--ink-2)", lineHeight: 1.7, marginBottom: "12px" }}>
-                The <Link href="/endpoints" style={{ color: "var(--green-dark)", fontWeight: 600 }}>endpoint reference</Link> lists every bank receipt URL cheki reads, with placeholders, unknown-reference error shapes and a dated changelog. It is generated from the manifest. Daily health checks are on the <Link href="/status" style={{ color: "var(--green-dark)", fontWeight: 600 }}>status page</Link>.
+                The <Link href="/endpoints" style={{ color: "var(--green-dark)", fontWeight: 600 }}>endpoint reference</Link> lists every bank receipt URL cheki reads, with placeholders, unknown-reference error shapes and a dated changelog. It is generated from the manifest. Hourly health checks, with 7-day uptime, are on the <Link href="/status" style={{ color: "var(--green-dark)", fontWeight: 600 }}>status page</Link>.
               </p>
 
               {/* Self-hosting */}

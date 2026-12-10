@@ -15,7 +15,8 @@
  * Details" table: Payer Name, Payer Account (masked by Abay), Receiver Name,
  * Receiver Account (masked), Type, Reference No, Date (DD/MM/YYYY), Remark,
  * Amount ("ETB 500"), Service fee, 15% VAT on service fee.
- * Unknown token: HTTP 404 text/html, a short "404 Not Found" page.
+ * Unknown token: HTTP 404 text/html, a short "Abay Bank Info" page reading
+ * "404" / "Not Found" (in separate elements).
  *
  * The token is an opaque lookup key (the receipt never prints it whole), so
  * the gate's reference check is skipped and this parser does it instead: the

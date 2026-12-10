@@ -6,8 +6,9 @@
  *   - status.json can't make an in-development bank look live; probe output is
  *     linear and has no control characters
  *   - the health check verifies TLS and stays on the allowlist; the workflow
- *     runs repo code read-only and only commits real changes (so it doesn't
- *     redeploy and reset the /api/health cache every day)
+ *     runs repo code read-only and never commits to main (the hourly data
+ *     goes to the status-data branch, so it doesn't redeploy production and
+ *     reset the /api/health cache every hour)
  *   - /status and /endpoints describe the limits, the cache and the states
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -148,7 +149,7 @@ describe("status data and probe output", () => {
     expect(healthStatusFor(nib)).not.toBe("live");
     const fakeLive = { ...nib, id: "no-such-bank", status: "live" } as BankManifestEntry;
     expect(healthStatusFor(fakeLive)).toBe("live");
-    expect(["live", "degraded", "not-checked"]).toContain(healthStatusFor(dashen));
+    expect(["live", "degraded", "down", "not-checked"]).toContain(healthStatusFor(dashen));
   });
 
   it("describeResponse is linear and strips control and bidi characters", () => {
@@ -167,26 +168,76 @@ describe("status data and probe output", () => {
 
 describe("health check and workflow", () => {
   const script = read("scripts/health-check.ts");
+  const probe = read("src/lib/status/probe.ts");
   const wf = read(".github/workflows/endpoint-health.yml");
 
   it("the probe verifies TLS and stays on the receipt-host allowlist", () => {
-    expect(script).not.toMatch(/rejectUnauthorized:\s*false/);
-    expect(script).toMatch(/assertAllowedUrl\(url\)/);
+    for (const src of [script, probe]) expect(src).not.toMatch(/rejectUnauthorized:\s*false|NODE_TLS_REJECT_UNAUTHORIZED/);
+    expect(probe).toMatch(/assertAllowedUrl\(url\)/);
+    expect(script).toMatch(/probeAll\(/);
   });
 
-  it("repo code runs with a read-only token; only real changes are committed", () => {
+  it("repo code runs with a read-only token; results never land on main", () => {
     expect(wf).toMatch(/^permissions:\n\s+contents: read/m);
     expect(wf).toMatch(/persist-credentials: false/);
-    expect(wf).toMatch(/needs\.probe\.outputs\.changed == 'true'/);
-    expect(wf).toMatch(/delete j\.generatedAt/);
     // The commit job runs no repo code.
     const commitJob = wf.slice(wf.indexOf("  commit:"));
     expect(commitJob).not.toMatch(/npm ci|npx tsx/);
+    // It pushes to the status-data branch only, as one replaced commit.
+    expect(commitJob).toMatch(/git push --force origin HEAD:refs\/heads\/status-data/);
+    expect(commitJob).not.toMatch(/git push(?! --force origin HEAD:refs\/heads\/status-data)/);
+    expect(commitJob).not.toMatch(/public\/status\.json/);
+    // Vercel builds main only, so the hourly push never deploys.
+    const vercel = JSON.parse(read("vercel.json"));
+    expect(vercel.git.deploymentEnabled).toEqual({ "**": false, main: true });
+  });
+
+  it("the optional Addis runner stays opt-in", () => {
+    const addis = read(".github/workflows/endpoint-health-addis.yml");
+    expect(addis).toMatch(/if: vars\.CHEKI_ADDIS_RUNNER == 'true'/);
+    expect(addis).toMatch(/runs-on: \[self-hosted, addis\]/);
+    expect(wf).toMatch(/if: vars\.CHEKI_ADDIS_RUNNER == 'true'/);
+  });
+
+  it("an offline Addis runner can never hold up the hourly run (CodeRabbit #87)", () => {
+    const addis = read(".github/workflows/endpoint-health-addis.yml");
+    // The self-hosted job lives in its own workflow, with its own concurrency
+    // group and an execution timeout; the hourly workflow has no job on it and
+    // no job that waits for one.
+    expect(wf).not.toMatch(/runs-on:[^\n]*self-hosted/);
+    expect(wf).not.toMatch(/needs:\s*\[?[^\n]*probe-addis/);
+    expect(wf).toMatch(/^ {2}probe:\n(?: {4}.*\n)*? {4}runs-on: ubuntu-latest/m);
+    expect(wf.slice(wf.indexOf("  probe:"), wf.indexOf("    steps:", wf.indexOf("  probe:")))).not.toMatch(/needs:/);
+    expect(addis).toMatch(/timeout-minutes: \d+/);
+    expect(addis).toMatch(/group: endpoint-health-addis/);
+    expect(addis).not.toMatch(/contents: write/);
+    // It reads the newest artifact only when it is fresh, and a missing one never fails the run.
+    expect(wf).toMatch(/7200/);
+    expect(wf).toMatch(/--extra-max-age-minutes 120/);
+    const fetchStep = wf.slice(wf.indexOf("Fetch the newest Addis probe"), wf.indexOf("Probe bank endpoints"));
+    expect(fetchStep).toMatch(/continue-on-error: true/);
+    expect(fetchStep).not.toMatch(/npm|npx|node /);
+    // Only this repository's own runs: a fork's branch can also be called main.
+    expect(fetchStep).toMatch(/\.workflow_run\.head_repository_id == \.workflow_run\.repository_id/);
+  });
+
+  it("only a missing status-data branch starts a fresh history (CodeRabbit #87)", () => {
+    const read_ = wf.slice(wf.indexOf("Read the previous run"), wf.indexOf("Fetch the newest Addis probe"));
+    expect(read_).toMatch(/git ls-remote --exit-code --heads origin refs\/heads\/status-data/);
+    // Exit 2 (no such branch) is the only bootstrap path.
+    expect(read_).toMatch(/if \[ "\$rc" -eq 2 \]; then[\s\S]*?cp public\/status\.json/);
+    // An existing branch must be fetched and read, with no "|| true" to hide a failure.
+    expect(read_).not.toMatch(/\|\| true/);
+    expect(read_).not.toMatch(/2>\/dev\/null/);
+    expect(read_).toMatch(/exit 1/);
+    expect(wf).toMatch(/--require-previous/);
+    expect(script).toMatch(/--require-previous/);
+    expect(script).toMatch(/throw new Error\(`--require-previous/);
   });
 });
 
 describe("/status and /endpoints copy", () => {
-  const status = read("src/app/status/page.tsx");
+  const status = read("src/app/status/page.tsx") + read("src/components/status/StatusView.tsx");
   const endpoints = read("src/app/endpoints/page.tsx");
 
   it("explains the states and that health is not verification", () => {

@@ -260,7 +260,7 @@ describe("SDK contract fixtures match the route handlers", () => {
     }
   });
 
-  it("health: status, checkedAt, banks[{id,name,status,latencyMs}], cached", async () => {
+  it("health: status, checkedAt, statusGeneratedAt, banks[{id,name,status,latencyMs,attempts,state,errorCode?}], cached", async () => {
     const f = fx("health");
     vi.stubGlobal("fetch", vi.fn(async () => new Response("ok", { status: 200 })));
     const r = await healthGET();
@@ -272,7 +272,9 @@ describe("SDK contract fixtures match the route handlers", () => {
     // checkedAt is an ISO 8601 timestamp, in the response and in the fixture.
     expect(new Date(top.checkedAt).toISOString()).toBe(top.checkedAt);
     expect(new Date(expTop.checkedAt as string).toISOString()).toBe(expTop.checkedAt);
-    for (const b of banks) expectShape(b, (expBanks as Record<string, Json>[])[0], new Set(), `health ${b.id}`);
+    // errorCode is only present on a failed probe; the fixture shows it on its geo-blocked row.
+    const expBank = (expBanks as Record<string, Json>[]).reduce((a, b) => ({ ...a, ...b }), {});
+    for (const b of banks) expectShape(b, expBank, new Set(["errorCode"]), `health ${b.id}`);
   });
 
   it("error_400_missing_input", async () => {

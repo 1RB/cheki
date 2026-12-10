@@ -24,6 +24,7 @@ import { assertAllowedUrl } from "../security/hosts";
 import {
   safeFetch,
   describeFetchError,
+  isTimeoutError,
   isCertificateError,
   MAX_PDF_BYTES,
   MAX_TEXT_BYTES,
@@ -128,7 +129,7 @@ export abstract class BaseParser {
 
   /**
    * The bank-specific headers every fetch sends (requestHeaders), for the
-   * daily health probe so it asks the endpoint the same way the parser does.
+   * hourly health probe so it asks the endpoint the same way the parser does.
    * Server-side only: never put these in a response.
    */
   probeHeaders(): Record<string, string> {
@@ -172,6 +173,9 @@ export abstract class BaseParser {
         bank: this.bankName,
         message: "Our server can't reach this bank (it blocks cloud IPs). Open the receipt directly:",
         fallbackUrl: options.fallbackUrl,
+        // Keep why it failed (a timeout vs. a refused connection), so the
+        // traffic counters (status/traffic.ts) classify it the same way.
+        ...(result.error.cause ? { cause: result.error.cause } : {}),
       });
     }
     return result;
@@ -197,6 +201,7 @@ export abstract class BaseParser {
           kind: "ENDPOINT_ERROR" as const,
           bank: this.bankName,
           message: `${this.bankName} server is currently unavailable (HTTP ${resp.status}).`,
+          cause: "http" as const,
         }),
         retryable: true,
       };
@@ -207,6 +212,7 @@ export abstract class BaseParser {
           kind: "ENDPOINT_ERROR" as const,
           bank: this.bankName,
           message: `${this.bankName} refused the request (HTTP ${resp.status}).`,
+          cause: "http" as const,
         }),
         retryable: false,
       };
@@ -221,6 +227,7 @@ export abstract class BaseParser {
       bank: this.bankName,
       message: describeFetchError(e),
       ...(fallbackUrl ? { fallbackUrl } : {}),
+      cause: isTimeoutError(e) ? "timeout" : "network",
     };
     // An oversized body, a blocked host or a bad bank certificate will not change on a retry.
     const retryable =
