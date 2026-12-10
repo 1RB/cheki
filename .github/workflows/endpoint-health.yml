@@ -54,13 +54,13 @@ jobs:
       # Only to list and download the Addis workflow's geo-probes artifact.
       actions: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 26
           cache: npm
 
       - run: npm ci --ignore-scripts
@@ -126,7 +126,7 @@ jobs:
             ${{ steps.prev.outputs.required == 'true' && '--require-previous' || '' }} \
             --out-dir "$RUNNER_TEMP/out"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: status-data
           path: |
@@ -144,9 +144,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: status-data
           path: ${{ runner.temp }}/status

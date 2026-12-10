@@ -319,7 +319,7 @@ cd cheki
 docker compose up -d        # serves on http://localhost:3000
 ```
 
-For development you need Node 20+:
+For development you need Node 26:
 
 ```bash
 npm install
