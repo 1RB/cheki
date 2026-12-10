@@ -32,10 +32,21 @@ export const STATE_LABEL: Record<BankState, string> = {
   working: "Working",
   degraded: "Degraded",
   down: "Down",
-  unreachable: "Unreachable from our checker",
+  unreachable: "Unreachable",
   geo: "Geo-restricted",
   unknown: "Not checked",
   unsupported: "Not supported yet",
+};
+
+/**
+ * What a short label means, shown on hover. Only for the words that don't
+ * explain themselves; the open row says the same in full, so nothing depends
+ * on hovering (phones can't).
+ */
+export const STATE_HINT: Partial<Record<BankState, string>> = {
+  degraded: "The last hourly check failed. One failure is often a blip; two in a row mark it down.",
+  unreachable: "Our checker got no answer. That may be the network between our checker and the bank, not the bank itself.",
+  geo: "Only answers Ethiopian networks, so our checker outside Ethiopia can't see it.",
 };
 
 /**

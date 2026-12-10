@@ -209,7 +209,7 @@ export function StatusView({ status, traffic }: { status: StatusFile; traffic?: 
           )}
         </p>
         <p>
-          One failed run marks a bank <strong>degraded</strong>; only two failed runs in a row mark it <strong>down</strong>, and one good run brings it back. When our checker gets no answer at all, the bank shows as <strong>unreachable from our checker</strong> rather than down: the problem may be the network between the checker and the bank, not the bank. The last 7 days of runs give each bank its uptime.
+          One failed run marks a bank <strong>degraded</strong>; only two failed runs in a row mark it <strong>down</strong>, and one good run brings it back. When our checker gets no answer at all, the bank shows as <strong>unreachable</strong> rather than down: the problem may be the network between the checker and the bank, not the bank. The last 7 days of runs give each bank its uptime.
         </p>
         <p>
           This is about the endpoints, not about any receipt. <strong>Working</strong> means cheki checks receipts for that bank and its endpoint answered as expected; a receipt only counts as verified when the bank&apos;s own record confirms it. <strong>In development</strong> banks are not checked by cheki yet, whatever their endpoint does.

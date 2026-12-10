@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { getEndpointRows } from "@/lib/manifest/endpoints";
 import { isSupportedFormat, secondaryFormats } from "@/lib/manifest/formats";
-import { bankState, isStale, listNames, measuredFrom, measuredFromLine, stateMeaning, vantageFor, vantages, summarize, STALE_AFTER_MS, STALE_AFTER_DAILY_MS, STATE_LABEL } from "@/lib/status-view";
+import { bankState, isStale, listNames, measuredFrom, measuredFromLine, stateMeaning, vantageFor, vantages, summarize, STALE_AFTER_MS, STALE_AFTER_DAILY_MS, STATE_LABEL, STATE_HINT } from "@/lib/status-view";
 import { StatusView } from "@/components/status/StatusView";
 import EndpointsPage from "@/app/endpoints/page";
 import { statusFile } from "@/lib/status-data";
@@ -38,9 +38,10 @@ describe("status-view", () => {
     expect(bankState(live, "degraded", "unreachable")).toBe("degraded");
     expect(bankState(live, "down")).toBe("down");
     expect(bankState(live, "down", "unexpected-response")).toBe("down");
-    // No answer at all is "unreachable from our checker", not "bank down".
+    // No answer at all is "unreachable", not "bank down", and the hover says why.
     expect(bankState(live, "down", "unreachable")).toBe("unreachable");
-    expect(STATE_LABEL.unreachable).toMatch(/from our checker/);
+    expect(STATE_LABEL.unreachable).toBe("Unreachable");
+    expect(STATE_HINT.unreachable).toMatch(/network between our checker and the bank/);
     expect(stateMeaning("unreachable", "Siinqee", "GitHub's cloud")).toMatch(/network between our checker and the bank/);
     expect(stateMeaning("degraded", "Awash", "GitHub's cloud", "unreachable")).toMatch(/often a blip/);
     expect(bankState({ status: "live", geoBlocked: true }, "not-checked")).toBe("geo");
@@ -95,7 +96,7 @@ describe("server HTML", async () => {
     for (const r of banks) expect(status, r.bank.id).toContain(`id="${r.bank.id}"`);
     expect(status).toMatch(/outside Ethiopia/);
     expect(status).toContain("only two failed runs in a row mark it");
-    expect(status).toContain("unreachable from our checker");
+    expect(status).toContain("<strong>unreachable</strong> rather than down");
     expect(status).not.toContain("There is no uptime history yet");
   });
 
@@ -171,7 +172,8 @@ describe("/status with an hourly (v2) status file", () => {
 
   it("words one failed run, no answer, and a changed answer differently", () => {
     expect(html).toContain("Degraded");
-    expect(html).toContain("Unreachable from our checker");
+    expect(html).toContain(">Unreachable<");
+    expect(html).toContain('title="Our checker got no answer.');
     expect(html).toMatch(/Dashen<\/span> is down/);
     expect(html).toMatch(/Our checker can&#x27;t reach <span class="st-nowrap">Siinqee/);
     expect(html).toMatch(/Awash<\/span> failed the last check/);

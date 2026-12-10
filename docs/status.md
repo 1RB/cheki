@@ -19,7 +19,7 @@ How [cheki.et/status](https://cheki.et/status), `/status.json`, `/status-history
 |--------|------|-----------|
 | `live` | the last run answered as expected | Working |
 | `degraded` | the last run failed (all 3 attempts), the one before did not | Degraded: "often a blip" |
-| `down` | 2 or more failed runs in a row | **Down** if the bank answered in the wrong shape (`unexpected-response`), **Unreachable from our checker** if nothing answered (`unreachable`: reset, refused, timeout, TLS) |
+| `down` | 2 or more failed runs in a row | **Down** if the bank answered in the wrong shape (`unexpected-response`), **Unreachable** if nothing answered (`unreachable`: reset, refused, timeout, TLS) |
 | `not-checked` | geo-restricted, not probed from this runner | Geo-restricted |
 | `in-development` | cheki does not check this bank yet | Not supported yet |
 
