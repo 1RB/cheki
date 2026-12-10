@@ -1408,7 +1408,7 @@ export const articles: Article[] = [
   },
   {
     slug: "confirm-bank-transfer-before-releasing-goods",
-    // Buyer question from the OpenAEO audit (aeo/prompts.md): "best way for a
+    // Buyer question from the OpenAEO audit: "best way for a
     // shop to confirm a bank transfer". The per-bank how-to stays on
     // /banks/{code}; this page is the counter, delivery and online-order
     // routine that works for every bank.
