@@ -52,3 +52,31 @@ describe("geo-blocked fetch", () => {
     expect(src).not.toMatch(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/);
   });
 });
+
+describe("geo-blocked fallback keeps the failure's cause (CodeRabbit #87)", () => {
+  beforeEach(() => {
+    safeFetchMock.mockReset();
+  });
+
+  it("a timeout behind the fallback link is still a timeout, for the traffic counters", async () => {
+    const { trafficOutcome } = await import("@/lib/status/traffic");
+    safeFetchMock.mockImplementation(async () => {
+      throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
+    });
+    const fallbackUrl = "https://transactioninfo.ethiotelecom.et/receipt/CHQ0SAMPLE";
+    const result = await new TelebirrParser().fetchReceipt("CHQ0SAMPLE", undefined, undefined, { fallbackUrl });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toMatchObject({ kind: "ENDPOINT_ERROR", fallbackUrl, cause: "timeout" });
+    expect(trafficOutcome(result as never)).toBe("timeout");
+  });
+
+  it("a refused connection stays a network failure", async () => {
+    safeFetchMock.mockImplementation(async () => {
+      throw Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" }) });
+    });
+    const fallbackUrl = "https://transactioninfo.ethiotelecom.et/receipt/CHQ0SAMPLE";
+    const result = await new TelebirrParser().fetchReceipt("CHQ0SAMPLE", undefined, undefined, { fallbackUrl });
+    expect(!result.ok && result.error).toMatchObject({ kind: "ENDPOINT_ERROR", fallbackUrl, cause: "network" });
+  });
+});

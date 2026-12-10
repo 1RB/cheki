@@ -4,6 +4,7 @@ import { verificationState, type VerifyResult } from "@/lib/banks";
 import { getCached, setCached, verificationCacheKey } from "@/lib/receipt-cache";
 import { limiters, rateLimited } from "@/lib/rate-limit";
 import { readJsonCapped, bodyErrorResponse } from "@/lib/http/read-body";
+import { recordVerifyOutcome } from "@/lib/status/traffic";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -81,6 +82,9 @@ export async function POST(request: NextRequest) {
       missIndices.length > 0
         ? await verifier.verifyBatch(missIndices.map((i) => inputs[i]))
         : [];
+    // Per-bank endpoint counters for /status (bank id + outcome + hour only).
+    // Fire-and-forget, and a no-op unless a store is configured.
+    fresh.forEach((r, j) => recordVerifyOutcome(inputs[missIndices[j]]?.bank, r));
 
     let freshCursor = 0;
     type BatchItem = { [key: string]: unknown; success?: boolean };

@@ -89,7 +89,7 @@ Confirmed results are cached in memory for 6 hours, so checking the same receipt
 
 References are not case-sensitive for CBE FT references, BOA, Telebirr, M-Pesa, Dashen, CBE Birr and Amhara, whose receipts print them in capitals: `det0sample` is checked as `DET0SAMPLE`, and spaces or dashes typed inside are dropped. CBE Receipt IDs, Awash and eBirr links and Siinqee references are used exactly as given; ZamZam ids and Hijra / Rammis refNos only lose spaces (a dash is kept, so `1-9` is rejected) (Abay tokens are uppercased); Bunna tokens keep their case (only their URL encoding is normalised).
 
-Beta means the bank is live but not yet confirmed with enough real receipts. [cheki.et/endpoints](https://cheki.et/endpoints) shows every format with a dated changelog, and [cheki.et/status](https://cheki.et/status) shows the daily endpoint health check.
+Beta means the bank is live but not yet confirmed with enough real receipts. [cheki.et/endpoints](https://cheki.et/endpoints) shows every format with a dated changelog, and [cheki.et/status](https://cheki.et/status) shows the hourly endpoint health check, with 7-day uptime and the last error per bank ([how it works](docs/status.md)).
 
 <details>
 <summary>In research (13)</summary>
@@ -300,7 +300,7 @@ Base URL `https://cheki.et`. No authentication. Full reference: [cheki.et/docs](
 | [`POST /api/verify`](https://cheki.et/docs#verify) | Verify one receipt. Body: `bank`, and `reference` or `qrData`; `accountNumber` for BOA and legacy CBE; `phoneNumber` for CBE Birr |
 | [`POST /api/verify/batch`](https://cheki.et/docs#batch) | Verify up to 20 receipts: `{ "receipts": [...] }`. Returns `results`, `total`, `verified`, `failed`, `cached` |
 | [`GET /api/banks`](https://cheki.et/docs#banks) | Every bank with its `id`, status, `beta` flag and receipt `formats` |
-| [`GET /api/health`](https://cheki.et/docs#health) | Per-bank reachability, cached up to 5 minutes |
+| [`GET /api/health`](https://cheki.et/docs#health) | Per-bank reachability with retries and error codes, judged by the same rule as /status; cached up to 5 minutes |
 | [`GET /api/receipt`](https://cheki.et/docs#receipt) | Open the bank's own copy of a receipt (`bank`, `reference`, `account`) for CBE, Dashen, Zemen and ZamZam |
 | `POST /api/parse` | Read receipt text you pasted, or a page sent by the bookmarklet. Never verified |
 | `POST /api/ocr` | Read a receipt screenshot (image up to 10 MB) |
@@ -338,6 +338,8 @@ All are optional.
 | `CHEKI_CACHE_MAX_ENTRIES` | `1000` | Cache size |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CONTRIB_CHAT_ID` | unset | Where `/api/contribute` (the "help us add a bank" form) forwards submissions; without them the form is disabled |
 | `OG_VARIANT` | `current` | Which social card design to render |
+| `CHEKI_STATUS_DATA_URL` | the `status-data` branch on GitHub | Where `/status`, `/status.json` and `/api/health` read the hourly status model; `off` uses the bundled `public/status.json` |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL`, `KV_REST_API_TOKEN`) | unset | Turns on per-bank, per-hour outcome counters from real checks, shown on `/status`. Bank, outcome and hour only; without them it is a no-op ([docs/status.md](docs/status.md)) |
 
 </details>
 
@@ -351,7 +353,7 @@ All are optional.
 | `npm run lint` | ESLint |
 | `npm run cli -- <command>` | The local CLI |
 | `npm run probe -- <receipt-url>` | Test a receipt on your own machine without sending it anywhere (`--redact` masks names and accounts) |
-| `npm run health-check` | The daily endpoint check that writes `public/status.json` |
+| `npm run health-check` | The hourly endpoint check (CI writes its result to the `status-data` branch, see [docs/status.md](docs/status.md)) |
 | `npm run smoke -- <base-url>` | Smoke test a running deployment |
 | `npm run link-audit -- <base-url>` | Check every sitemap page has an in-content inbound link |
 | `npm run indexnow` | Ask IndexNow engines to recrawl after a production deploy |

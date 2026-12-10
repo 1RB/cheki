@@ -3,8 +3,10 @@
  * that the error comes back in the expected shape. A changed shape usually
  * means the bank moved its endpoint or changed its receipt format.
  *
- * Pure logic lives here so it can be unit tested; scripts/health-check.ts
- * does the network calls and writes public/status.json.
+ * Pure logic lives here so it can be unit tested. src/lib/status/probe.ts
+ * does the network calls (with retries), src/lib/status/model.ts turns runs
+ * into the status model (hysteresis, 7-day history), and
+ * scripts/health-check.ts writes it out every hour.
  */
 import { getEndpointRows, type ProbeExpectation, type ProbeSpec } from "./manifest/endpoints";
 import type { BankManifestEntry } from "./core/types";
@@ -19,7 +21,7 @@ import { removeScriptsAndStyles, TAG_RE } from "./core/html";
  * consumers (bankState, /status) have decided what it means, and
  * tests/manifest/status-vocab.test.ts pins the committed file to it.
  */
-export const HEALTH_STATUSES = ["live", "in-development", "degraded", "not-checked"] as const;
+export const HEALTH_STATUSES = ["live", "in-development", "degraded", "down", "not-checked"] as const;
 export type HealthStatus = (typeof HEALTH_STATUSES)[number];
 
 export interface ObservedResponse {
@@ -40,6 +42,25 @@ export interface BankHealth {
   checkedAt: string;
   /** Set on rows for a bank's older format ("<bank>:<formatId>"). A legacy host being down never fails the run. */
   formatStatus?: "legacy";
+  // ── v2 (hourly, src/lib/status/model.ts). Absent on a v1 (daily) file. ──
+  /** Why the last run failed: no answer at all, or an answer in the wrong shape. Only on degraded/down rows. */
+  failureKind?: "unreachable" | "unexpected-response";
+  /** Machine code of the last run's failure: ECONNRESET, ETIMEDOUT, CERT_HAS_EXPIRED, HTTP_503, SHAPE_CHANGED. */
+  errorCode?: string;
+  /** Attempts the last run made (1 to 3). */
+  attempts?: number;
+  /** Latency of the last attempt, ms. */
+  latencyMs?: number;
+  /** Failed runs in a row (0 after a good run). Two make a bank "down". */
+  consecutiveFailures?: number;
+  /** When this row's status began (first run that produced it). */
+  since?: string;
+  /** The most recent failed run, kept after the bank recovers. */
+  lastFailure?: { at: string; code: string; kind: "unreachable" | "unexpected-response" };
+  /** Share of checked runs in the last 7 days that answered as expected, 0-100, one decimal. */
+  uptime7d?: number;
+  /** Checked runs behind uptime7d. */
+  runs7d?: number;
 }
 
 export interface StatusFile {
@@ -47,6 +68,10 @@ export interface StatusFile {
   runner: string;
   checkedGeoRestricted: boolean;
   banks: BankHealth[];
+  /** 2 for the hourly model with hysteresis and history; absent on the old daily file. */
+  schemaVersion?: number;
+  /** How often the check runs. Absent on the old daily file. */
+  cadence?: "hourly" | "daily";
 }
 
 /** ISO 8601 UTC timestamp built from the clock fields (no locale formatting). */

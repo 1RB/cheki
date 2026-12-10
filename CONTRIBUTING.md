@@ -272,7 +272,7 @@ Then run `npx vitest run` (`tests/manifest/formats.test.ts` checks the ordering,
 
 ### Endpoint health checks
 
-`.github/workflows/endpoint-health.yml` runs `npm run health-check` daily. It sends each bank a known-fake reference, compares the answer with the `probe.expect` in `endpoints.ts`, and writes `public/status.json`. A changed shape shows as "degraded" on `/status`. GitHub runners are outside Ethiopia, so geo-restricted endpoints (Telebirr, M-Pesa) are recorded as "not checked from CI". Run it yourself with `npm run health-check -- --dry-run`, or `CHEKI_CHECK_GEO=1 npm run health-check -- --dry-run` from an Ethiopian network.
+`.github/workflows/endpoint-health.yml` runs `npm run health-check` every hour. It sends each bank a known-fake reference (up to 3 attempts), compares the answer with the `probe.expect` in `endpoints.ts`, and force-pushes `status.json` and a 7-day `status-history.json` to the `status-data` branch, which `/status` reads at runtime. One failed run shows as "degraded", two in a row as "down" (or "unreachable from our checker" when nothing answered). GitHub runners are outside Ethiopia, so geo-restricted endpoints (Telebirr, M-Pesa) are recorded as "not checked from CI" unless the optional Addis runner is set up. Run it yourself with `npm run health-check -- --dry-run`, or `CHEKI_CHECK_GEO=1 npm run health-check -- --dry-run` from an Ethiopian network. [docs/status.md](docs/status.md) has the details.
 
 ## Writing or updating a guide
 

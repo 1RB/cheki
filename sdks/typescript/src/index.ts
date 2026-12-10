@@ -283,8 +283,14 @@ export interface BankListResponse {
 export interface BankHealth {
   id: string;
   name: string;
-  status: "reachable" | "unreachable" | "geo-blocked" | "no-parser" | "in-development" | (string & {});
+  status: "reachable" | "unreachable" | "unexpected-response" | "geo-blocked" | "no-parser" | "in-development" | (string & {});
   latencyMs: number;
+  /** Attempts this probe made (up to 3; 0 when the bank was not probed). */
+  attempts?: number;
+  /** The cheki.et/status state with this probe applied: live, degraded (1 failed run), down (2+), not-checked, in-development. */
+  state?: "live" | "degraded" | "down" | "not-checked" | "in-development" | (string & {});
+  /** Machine code of a failed probe: ECONNRESET, ECONNREFUSED, ETIMEDOUT, a TLS code, HTTP_503, SHAPE_CHANGED. */
+  errorCode?: string;
 }
 
 /** Response from `GET /api/health` (cached up to 5 minutes server-side). */
@@ -292,6 +298,8 @@ export interface HealthStatus {
   status: "ok" | (string & {});
   /** When the probe ran (ISO 8601). */
   checkedAt: string;
+  /** When the hourly check behind cheki.et/status last ran (ISO 8601). */
+  statusGeneratedAt?: string;
   /** True when this response came from the server's 5-minute cache. */
   cached: boolean;
   banks: BankHealth[];
@@ -608,6 +616,7 @@ export class Cheki {
     return {
       status: raw.status ?? "unknown",
       checkedAt: raw.checkedAt ?? "",
+      ...(raw.statusGeneratedAt ? { statusGeneratedAt: raw.statusGeneratedAt } : {}),
       cached: raw.cached === true,
       banks: raw.banks ?? [],
     };

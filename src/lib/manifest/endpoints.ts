@@ -5,7 +5,7 @@
  * response type, geo-blocking and input fields. This file adds what a
  * contributor needs on top (where to find each placeholder, traps, the
  * unknown-reference error shape, gotchas, a dated changelog) plus the probe
- * the daily health check sends. Both the /endpoints page and
+ * the hourly health check sends. Both the /endpoints page and
  * scripts/health-check.ts read it, and tests/manifest/endpoints.test.ts fails
  * when a manifest bank has no entry here, so the docs cannot drift.
  */
@@ -693,7 +693,7 @@ export const endpointDocs: EndpointDoc[] = [
     ],
     redactedExample: "https://abaymobile.com.et/info/XXXFTRMXXXXXXXXXXXXXXXXXXXX",
     fieldsParsed: ["senderName", "senderAccount", "receiverName", "receiverAccount", "amount", "currency", "date", "reference", "transactionType", "reason", "serviceFee", "serviceFeeVat"],
-    unknownRef: 'HTTP 404 text/html, a short "404 Not Found" page.',
+    unknownRef: 'HTTP 404 text/html, a short "Abay Bank Info" page reading "404" / "Not Found".',
     gotchas: [
       "The page is about 2 MB because the logo, stamp and QR are inline base64 images, so the parser allows the PDF size cap.",
       "The token is opaque to the gate; the parser itself requires the page's Reference No to equal the token's first 16 characters, and the page's own download links to carry the same token.",
@@ -706,8 +706,11 @@ export const endpointDocs: EndpointDoc[] = [
     fixture: "tests/parsers/abay.test.ts",
     probe: {
       ref: "000CHEK00000000000000000000",
-      expect: { status: 404, contentType: "text/html", bodyIncludes: ["404 Not Found"] },
-      observed: "cheki, 2026-12-01",
+      // The page puts "404" and "Not Found" in separate elements, so the
+      // raw body never holds "404 Not Found" (the probe read SHAPE_CHANGED on
+      // every run, 2026-12-05).
+      expect: { status: 404, contentType: "text/html", bodyIncludes: ["<title>Abay Bank Info</title>", "Not Found"] },
+      observed: "cheki, 2026-12-05",
     },
   },
   unknownBank("addis"),
@@ -850,7 +853,7 @@ export const endpointDocs: EndpointDoc[] = [
     gotchas: [
       "Same Transaction Receipt template and vendor (iText pdfHTML) as Rammis Bank. Labels and values are two columns, so the PDF text is read by position (src/lib/parsers/hijra.ts).",
       "The receipt does not print the refNo, so there is nothing for the gate to compare: the match rests on Hijra answering that refNo at all (an unknown one is a 404).",
-      "The TLS certificate on receipt.hijradigital.com had expired when this was checked (2026-12-02). Verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-01-01. Only this exact host, only an expired leaf whose chain, signatures and hostname still verify, and only the key seen on 2026-12-02 (src/lib/http/cert-pin.ts); any other certificate problem still fails. The daily health check does not use the pin, so it can still show the host as degraded.",
+      "The TLS certificate on receipt.hijradigital.com had expired when this was checked (2026-12-02). Verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-01-01. Only this exact host, only an expired leaf whose chain, signatures and hostname still verify, and only the key seen on 2026-12-02 (src/lib/http/cert-pin.ts); any other certificate problem still fails. The hourly health check uses the same pin (src/lib/status/probe.ts), so the host shows as working while the pin holds.",
     ],
     changelog: [
       { date: "2026-12-01", note: "Live (beta): three real receipt QR links answered with the receipt PDF; parser added." },
@@ -891,7 +894,7 @@ export const endpointDocs: EndpointDoc[] = [
     gotchas: [
       "Same Transaction Receipt template and vendor (iText pdfHTML) as Hijra Bank. Labels and values are two columns, so the PDF text is read by position (src/lib/parsers/hijra.ts).",
       "Two layouts. The newer one (Dec 2025) prints TNX-REF, which must equal the refNo, and full account numbers, which cheki masks (first digit and last 4). The older one (Jun 2025) prints neither, so for it the match rests on Rammis answering that refNo.",
-      "The TLS certificate on invoice.rammisbank.et had expired when this was checked (2026-12-02). Verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-01-01. Only this exact host, only an expired leaf whose chain, signatures and hostname still verify, and only the key seen on 2026-12-02 (src/lib/http/cert-pin.ts); any other certificate problem still fails. The daily health check does not use the pin, so it can still show the host as degraded.",
+      "The TLS certificate on invoice.rammisbank.et had expired when this was checked (2026-12-02). Verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-01-01. Only this exact host, only an expired leaf whose chain, signatures and hostname still verify, and only the key seen on 2026-12-02 (src/lib/http/cert-pin.ts); any other certificate problem still fails. The hourly health check uses the same pin (src/lib/status/probe.ts), so the host shows as working while the pin holds.",
     ],
     changelog: [
       { date: "2026-12-01", note: "Live (beta): two real receipt QR links (two layouts) answered with the receipt PDF; parser added." },

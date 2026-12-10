@@ -326,10 +326,11 @@
       "body": {
         "status": "ok",
         "checkedAt": "2026-10-11T09:00:00.000Z",
+        "statusGeneratedAt": "2026-10-11T08:17:00Z",
         "banks": [
-          { "id": "cbe", "name": "Commercial Bank of Ethiopia", "status": "reachable", "latencyMs": 812 },
-          { "id": "telebirr", "name": "Telebirr", "status": "geo-blocked", "latencyMs": 5004 },
-          { "id": "nib", "name": "Nib International Bank", "status": "in-development", "latencyMs": 0 }
+          { "id": "cbe", "name": "Commercial Bank of Ethiopia", "status": "reachable", "latencyMs": 812, "attempts": 1, "state": "live" },
+          { "id": "telebirr", "name": "Telebirr", "status": "geo-blocked", "latencyMs": 5004, "attempts": 1, "state": "not-checked", "errorCode": "ETIMEDOUT" },
+          { "id": "nib", "name": "Nib International Bank", "status": "in-development", "latencyMs": 0, "attempts": 0, "state": "in-development" }
         ],
         "cached": false
       }

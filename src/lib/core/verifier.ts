@@ -724,6 +724,7 @@ export class Verifier {
         bank: manifestEntry.name,
         message: "Could not decrypt the QR code. It may be malformed or not a BOA receipt.",
         code: "unreadable",
+        local: true,
       });
     }
 
@@ -739,6 +740,7 @@ export class Verifier {
         bank: manifestEntry.name,
         message: "The QR code does not contain a valid BOA reference, so it can't be checked with the bank.",
         code: "unreadable",
+        local: true,
       });
     }
     const accountCheck = decoded.receiverAccount ? checkAccountSuffix(decoded.receiverAccount, digits) : null;
@@ -748,6 +750,7 @@ export class Verifier {
         bank: manifestEntry.name,
         message: "The QR code does not contain a full receiving account number, so it can't be checked with the bank.",
         code: "unreadable",
+        local: true,
       });
     }
 

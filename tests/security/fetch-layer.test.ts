@@ -241,3 +241,28 @@ describe("pinned dispatcher stops at PIN_END", () => {
     expect(pinnedDispatcherFor("https://receipt.hijradigital.com/", before).dispatcher).not.toBe(first);
   });
 });
+
+describe("isTimeoutError reads the cause chain (CodeRabbit #87)", () => {
+  const wrapped = (code: string) => Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error("Connect Timeout Error"), { code }) });
+
+  it("a connect timeout wrapped in `fetch failed` is a timeout, for the message and the traffic counters", async () => {
+    const { describeFetchError, isTimeoutError } = await import("@/lib/http/safe-fetch");
+    expect(isTimeoutError(wrapped("UND_ERR_CONNECT_TIMEOUT"))).toBe(true);
+    expect(isTimeoutError(wrapped("UND_ERR_HEADERS_TIMEOUT"))).toBe(true);
+    expect(describeFetchError(wrapped("UND_ERR_CONNECT_TIMEOUT"))).toBe("The bank did not answer in time.");
+    expect(isTimeoutError(Object.assign(new DOMException("aborted", "TimeoutError")))).toBe(true);
+    // A refused connection is not a timeout.
+    expect(isTimeoutError(Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" }) }))).toBe(false);
+  });
+
+  it("a parser classifies it as a timeout on the ENDPOINT_ERROR", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(wrapped("UND_ERR_CONNECT_TIMEOUT"));
+    const { trafficOutcome } = await import("@/lib/status/traffic");
+    const r = await getParser("awash")!.fetchReceipt("FT26001ABCDE");
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error).toMatchObject({ kind: "ENDPOINT_ERROR", cause: "timeout" });
+      expect(trafficOutcome(r as never)).toBe("timeout");
+    }
+  });
+});
