@@ -47,10 +47,10 @@ export interface ProbeOptions {
    */
   timeoutByBank?: Readonly<Record<string, number>>;
   /**
-   * Total time one target may take, retries and waits included. A retry only
-   * starts when its wait and its full timeout still fit, so a slow bank can't
-   * push a caller (the /api/health route) past its own deadline. The first
-   * attempt always runs.
+   * Total time one target may take, retries and waits included, so a slow
+   * bank can't push a caller (the /api/health route) past its own deadline.
+   * The first attempt always runs; a retry gets what is left, up to its own
+   * timeout, and is skipped when less than a normal attempt (timeoutMs) is left.
    */
   budgetMs?: number;
   /** Injected in tests; defaults to fetchTransport. */
@@ -76,7 +76,7 @@ export const SLOW_BANK_PROBE_TIMEOUT_MS: Readonly<Record<string, number>> = Obje
  * /api/health answers a caller, so it waits less: 0 s, 1 s, 3 s, 5 s each
  * (worst case about 19 s), 15 s for the slow banks above. No target takes
  * longer than 24 s, which leaves the route (maxDuration 30 s) headroom: a
- * slow bank's retry only starts if its full timeout still fits.
+ * slow bank's retry gets whatever is left of the 24 s.
  */
 export const ROUTE_PROBE: Pick<ProbeOptions, "backoffMs" | "timeoutMs" | "timeoutByBank" | "budgetMs"> = {
   backoffMs: [0, 1000, 3000],
@@ -186,14 +186,23 @@ export async function probeTarget(t: ProbeTarget, opts: ProbeOptions): Promise<P
   let last: Omit<ProbeResult, "attempts"> | undefined;
   for (let i = 0; i < Math.max(1, opts.backoffMs.length); i++) {
     const wait = i > 0 ? Math.max(0, opts.backoffMs[i] ?? 0) : 0;
-    // A retry that could not finish inside the budget is not started.
-    if (i > 0 && opts.budgetMs !== undefined && now() - began + wait + timeoutMs > opts.budgetMs) break;
+    let attemptMs = timeoutMs;
+    if (i > 0 && opts.budgetMs !== undefined) {
+      // A retry gets what is left of the budget, up to its own timeout. A
+      // slow bank's attempt often ends early (Node gives up on a connection
+      // after 10 s whatever the timeout; Zemen's host sometimes accepts none),
+      // so the time left can still hold a real retry. It is skipped only when
+      // less than a normal attempt would be left.
+      const left = opts.budgetMs - (now() - began) - wait;
+      if (left < Math.min(timeoutMs, opts.timeoutMs)) break;
+      attemptMs = Math.min(timeoutMs, left);
+    }
     if (wait > 0) await sleep(wait);
     const start = now();
     let response: ObservedResponse | undefined;
     let code: string | undefined;
     try {
-      response = await transport(t.url, t.headers, timeoutMs);
+      response = await transport(t.url, t.headers, attemptMs);
     } catch (e) {
       code = classifyError(e);
     }

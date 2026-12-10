@@ -111,16 +111,51 @@ describe("per-bank timeouts and the route budget", () => {
     expect(seen.sort()).toEqual([15000, 5000].sort());
   });
 
-  it("a slow bank that times out is not retried past the budget", async () => {
+  it("a slow bank that times out gets one shorter retry, never past the budget", async () => {
     let clock = 0;
+    const seen: number[] = [];
     const transport: Transport = async (_u, _h, ms) => {
+      seen.push(ms);
       clock += ms;
       throw Object.assign(new Error("timeout"), { name: "TimeoutError" });
     };
     const r = await probeTarget(target("zemen"), { ...ROUTE_PROBE, transport, now: () => clock, sleep: async (ms) => void (clock += ms) });
-    expect(r.attempts).toHaveLength(1);
+    // 15 s, then 1 s wait, then the 8 s left of 24 s; no room for a third.
+    expect(seen).toEqual([15000, 8000]);
     expect(r.errorCode).toBe("ETIMEDOUT");
     expect(clock).toBeLessThanOrEqual(ROUTE_PROBE.budgetMs!);
+  });
+
+  it("a slow bank whose connection stalls at Node's 10 s limit is retried and can recover", async () => {
+    let clock = 0;
+    let n = 0;
+    const seen: number[] = [];
+    const transport: Transport = async (_u, _h, ms) => {
+      seen.push(ms);
+      if (n++ === 0) {
+        clock += 10500;
+        throw Object.assign(new TypeError("fetch failed"), { cause: { code: "UND_ERR_CONNECT_TIMEOUT" } });
+      }
+      clock += 400;
+      return { status: 404, contentType: "text/plain", body: "" };
+    };
+    const r = await probeTarget(target("zemen"), { ...ROUTE_PROBE, transport, now: () => clock, sleep: async (ms) => void (clock += ms) });
+    expect(r.outcome).toBe("ok");
+    expect(r.attempts.map((a) => a.code)).toEqual(["ETIMEDOUT", undefined]);
+    // The retry got the rest of the budget (24 - 10.5 - 1 = 12.5 s), not its full 15 s.
+    expect(seen).toEqual([15000, 12500]);
+    expect(clock).toBeLessThanOrEqual(ROUTE_PROBE.budgetMs!);
+  });
+
+  it("no retry starts when less than a normal attempt is left", async () => {
+    let clock = 0;
+    const transport: Transport = async () => {
+      clock += 19000;
+      throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } });
+    };
+    const r = await probeTarget(target("zemen"), { ...ROUTE_PROBE, transport, now: () => clock, sleep: async (ms) => void (clock += ms) });
+    // 24 - 19 - 1 = 4 s left, under the 5 s a normal attempt gets.
+    expect(r.attempts).toHaveLength(1);
   });
 
   it("a fast failure still gets its retry inside the budget", async () => {
