@@ -72,6 +72,27 @@ SDKs, all at version 1.6.0 and tested against one shared set of response fixture
 - [Status](https://cheki.et/status): the hourly endpoint health check per bank, with 7-day uptime
 - [Banks](https://cheki.et/banks): live and in-development banks, with a page per bank
 
+## Bank pages
+
+- [Commercial Bank of Ethiopia receipt check](https://cheki.et/banks/cbe): Check a CBE receipt by Receipt ID, mbreciept link or older FT reference against CBE's own record. Spot a fake CBE receipt and see the receipt format. Free.
+- [Telebirr receipt check](https://cheki.et/banks/telebirr): Paste a Telebirr transaction number or scan the receipt QR, then check the amount, receiver and date on Ethio telecom's official receipt page. Free, no account needed.
+- [Bank of Abyssinia receipt check](https://cheki.et/banks/boa): Check a Bank of Abyssinia receipt by reference and account digits against BOA's own record, or read its QR code. Spot a fake BOA receipt. Free, no signup.
+- [M-Pesa Ethiopia receipt check](https://cheki.et/banks/mpesa): Check an M-Pesa Ethiopia receipt by transaction ID: cheki opens Safaricom's official receipt page so you can confirm the amount, receiver and date. Free, no signup.
+- [Dashen Bank receipt check](https://cheki.et/banks/dashen): Verify a Dashen Bank receipt by FT Ref against Dashen's own record before you hand over goods. Spot a fake Dashen receipt, see its format. Free.
+- [Awash Bank receipt check](https://cheki.et/banks/awash): Check an Awash Bank receipt by pasting the share link from the Awash SMS and confirm it against Awash's own record. Spot fake or edited receipts. Free, no signup.
+- [Zemen Bank receipt check](https://cheki.et/banks/zemen): Check a Zemen Bank receipt by share link, QR or Reference No against Zemen's own record. Spot a fake Zemen receipt and see the receipt format. Free, no signup.
+- [CBE Birr receipt check](https://cheki.et/banks/cbebirr): Check a CBE Birr payment by transaction ID and payer phone. Confirm it against CBE Birr's own record and spot fake screenshots. Free, no signup.
+- [Siinqee Bank receipt check](https://cheki.et/banks/siinqee): Check a Siinqee Bank receipt link or SMS reference against Siinqee's own receipt page: cheki confirms the amount, date, payer and receiver. Free, no signup.
+- [eBirr receipt check](https://cheki.et/banks/ebirr): Check an eBirr payment by pasting the eBirr receipt link or its tenant/token and confirm it against the eBirr record. Free, no signup. Works for eBirr partner banks.
+- [Wegagen Bank receipt check](https://cheki.et/banks/wegagen): Check a Wegagen Bank receipt link against Wegagen's own record: cheki confirms the amount, date and both sides, with account numbers masked. Free, no signup.
+- [KAAFI Microfinance receipt check](https://cheki.et/banks/kaafi): Check a KAAFI Microfinance (Kaafi Ebirr) receipt link against eBirr's own record: cheki shows the amount, date, both sides and status. Spot fakes. Free.
+- [Abay Bank receipt check](https://cheki.et/banks/abay): Check an Abay Bank receipt link against Abay's own receipt page: cheki confirms the Reference No and shows the amount, date and both sides. Spot fakes. Free.
+- [Amhara Bank receipt check](https://cheki.et/banks/amhara): Check an Amhara Bank receipt link, QR or FT reference against Amhara's own record: cheki shows the amount, date and both sides, accounts masked. Free.
+- [Bunna International Bank receipt check](https://cheki.et/banks/bunna): Check a Bunna Bank receipt link or QR against Bunna's own record: cheki confirms the receipt exists and shows the amount, date, payer and receiver. Free, no signup.
+- [ZamZam Bank receipt check](https://cheki.et/banks/zamzam): Check a ZamZam Bank receipt link against ZamZam's own record: cheki confirms the receipt exists and shows the amount, date and account holder. Free, no signup.
+- [Hijra Bank receipt check](https://cheki.et/banks/hijra): Check a Hijra Bank receipt QR or link against Hijra's own receipt PDF: cheki shows the amount, date and both sides. Spot a fake Hijra receipt. Free, no signup.
+- [Rammis Bank receipt check](https://cheki.et/banks/rammis): Check a Rammis Bank receipt QR, link or TNX-REF against Rammis' own receipt PDF: cheki shows the amount, date and both sides. Spot fakes. Free, no signup.
+
 ## API
 
 - [POST /api/verify](https://cheki.et/docs#verify): verify one receipt

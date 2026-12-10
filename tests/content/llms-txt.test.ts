@@ -14,6 +14,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { liveProviders, LIVE_BANK_COUNT, IN_DEVELOPMENT_BANK_COUNT } from "@/lib/bank-counts";
 import { getAllBanks } from "@/lib/manifest/loader";
+import { getBank } from "@/lib/banks";
 import { RATE_LIMITS } from "@/lib/rate-limit-config";
 import { SAMPLE, SAMPLE_VERIFY_RESPONSE } from "@/lib/sample-receipt";
 
@@ -64,7 +65,9 @@ describe("llms.txt structure (llmstxt.org)", () => {
       const path = u.replace("https://cheki.et/", "");
       if (path.startsWith("api/")) continue;
       const guide = path.match(/^guides\/(.+)$/);
+      const bank = path.match(/^banks\/([a-z0-9-]+)$/);
       if (guide) expect(read("src/lib/guides.ts"), u).toContain(`slug: "${guide[1]}"`);
+      else if (bank) expect(getBank(bank[1])?.status, u).toBe("live");
       else expect(() => read(`src/app/${path}/page.tsx`), u).not.toThrow();
     }
   });

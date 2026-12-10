@@ -9,7 +9,9 @@ import { ContributeBox } from "@/components/ContributeBox";
 import { getEndpointDoc } from "@/lib/manifest/endpoints";
 import { formatNeeds, primaryFormat, secondaryFormats } from "@/lib/manifest/formats";
 import { contributeLeadMode } from "@/lib/contribute";
-import { apiExampleBody, bankPageContent, hasGeoSection, linkOutLine, receiptTypeLabel, requiredInfoIntro } from "@/lib/bank-page-content";
+import { apiExampleBody, bankPageContent, bankPageJsonLd, bankPageUpdated, hasGeoSection, leadAnswer, linkOutLine, receiptTypeLabel, requiredInfoIntro } from "@/lib/bank-page-content";
+import { formatGuideDate } from "@/lib/guides-index";
+import { jsonLdScript } from "@/lib/guides-seo";
 import { articles } from "@/lib/guides";
 import { BANK_HEADING } from "@/lib/seo-redirects";
 import { withArticle } from "@/lib/indefinite-article";
@@ -74,33 +76,20 @@ export default async function BankPage({ params }: { params: Promise<{ code: str
     ? articles.filter((a) => a.bankCode === bank.code || a.slug === "payment-fraud-ethiopia" || a.slug === "ethiopian-bank-receipt-formats")
     : [];
 
-  const faqJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: allFaq.map((f) => ({
-      "@type": "Question",
-      name: f.q,
-      acceptedAnswer: { "@type": "Answer", text: f.a },
-    })),
-  };
-
-  const breadcrumbJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: "https://cheki.et/" },
-      { "@type": "ListItem", position: 2, name: "Banks", item: "https://cheki.et/banks" },
-      { "@type": "ListItem", position: 3, name: bank.shortName, item: `https://cheki.et/banks/${bank.code}` },
-    ],
-  };
+  // WebPage, FAQPage (the visible FAQ list, one to one), BreadcrumbList and
+  // HowTo (the visible step list): all built from what the page shows.
+  const jsonLd = bankPageJsonLd(bank, allFaq);
+  const updated = bankPageUpdated(bank);
+  const lead = leadAnswer(bank);
 
   const otherBanks = banks.filter((b) => b.code !== bank.code && b.status === "live");
 
   return (
     <>
       <Nav />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
+      {jsonLd.map((block) => (
+        <script key={String(block["@type"])} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(block) }} />
+      ))}
       <main className="container" style={{ paddingTop: "48px", paddingBottom: "48px" }}>
         <nav aria-label="Breadcrumb" style={{ fontSize: "13px", color: "var(--ink-3)", marginBottom: "16px" }}>
           <Link href="/" style={{ color: "var(--ink-3)" }}>Home</Link>
@@ -110,7 +99,7 @@ export default async function BankPage({ params }: { params: Promise<{ code: str
           <span style={{ color: "var(--ink)" }}>{bank.shortName}</span>
         </nav>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "16px", marginBottom: "24px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "16px", marginBottom: "16px" }}>
           <div aria-hidden="true" style={{ width: "48px", height: "48px", borderRadius: "12px", background: brandTileBg(bank.color), display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 700, fontSize: "18px" }}>
             {bank.shortName.slice(0, 3)}
           </div>
@@ -118,6 +107,20 @@ export default async function BankPage({ params }: { params: Promise<{ code: str
             {bank.shortName} Receipt Check
           </h1>
         </div>
+
+        {/* The direct answer to "{bank} receipt check", server-rendered above the checker. */}
+        {lead && (
+          <p style={{ color: "var(--ink-2)", fontSize: "16px", lineHeight: 1.6, maxWidth: "680px", marginBottom: "8px" }}>{lead}</p>
+        )}
+        <p style={{ color: "var(--ink-3)", fontSize: "13px", marginBottom: "24px" }}>
+          Updated <time dateTime={updated}>{formatGuideDate(updated)}</time>
+          {isLive && (
+            <>
+              {" · "}
+              <Link href="/status" style={{ color: "var(--ink-3)" }}>Endpoint status, checked daily</Link>
+            </>
+          )}
+        </p>
 
         {isLive && (
           <section id="check" aria-label={`${bank.shortName} receipt checker`} className="bank-check">

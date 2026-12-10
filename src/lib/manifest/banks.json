@@ -843,12 +843,16 @@
     ],
     "seo": {
       "title": "Zemen Bank Receipt Check Online: Free Verifier",
-      "description": "Verify a Zemen Bank transfer receipt instantly. Paste the share link or scan the QR to confirm amount, sender and date against Zemen's own record. Free, no signup.",
+      "description": "Check a Zemen Bank receipt by share link, QR or Reference No against Zemen's own record. Spot a fake Zemen receipt and see the receipt format. Free, no signup.",
       "keywords": [
         "zemen receipt check",
         "Zemen Bank receipt verification",
         "verify Zemen transaction",
         "Zemen payment check",
+        "fake Zemen receipt",
+        "share.zemenbank.com",
+        "Zemen Bank receipt PDF",
+        "ዘመን ባንክ ደረሰኝ",
         "ethiopian bank receipt verify"
       ]
     },
@@ -1660,12 +1664,15 @@
       }
     ],
     "seo": {
-      "title": "Verify KAAFI Microfinance Receipts Online",
-      "description": "Verify KAAFI Microfinance receipts for free via eBirr. No signup, no API key.",
+      "title": "KAAFI Receipt Check: Verify Kaafi Ebirr Payments Free",
+      "description": "Check a KAAFI Microfinance (Kaafi Ebirr) receipt link against eBirr's own record: cheki shows the amount, date, both sides and status. Spot fakes. Free.",
       "keywords": [
-        "KAAFI receipt",
-        "verify KAAFI",
-        "Kaafi Ebirr",
+        "KAAFI receipt check",
+        "Kaafi Ebirr receipt",
+        "verify KAAFI Microfinance payment",
+        "KAAFI payment check",
+        "fake Kaafi Ebirr receipt",
+        "receipt.ebirr.com kaafimf",
         "KAAFI microfinance receipt"
       ]
     },
@@ -1754,13 +1761,16 @@
       }
     ],
     "seo": {
-      "title": "Verify Abay Bank Receipts Online",
-      "description": "Check an Abay Bank receipt link against Abay's own receipt page: cheki confirms the reference and shows the amount, date and both sides. Free, no signup.",
+      "title": "Abay Bank Receipt Check Online: Free Verifier",
+      "description": "Check an Abay Bank receipt link against Abay's own receipt page: cheki confirms the Reference No and shows the amount, date and both sides. Spot fakes. Free.",
       "keywords": [
-        "Abay Bank receipt",
-        "verify Abay Bank",
-        "abaymobile receipt",
-        "Abay Bank transaction"
+        "Abay Bank receipt check",
+        "Abay Bank receipt verification",
+        "verify Abay Bank transaction",
+        "Abay Bank payment check",
+        "fake Abay Bank receipt",
+        "abaymobile.com.et receipt",
+        "አባይ ባንክ ደረሰኝ"
       ]
     },
     "formats": [
@@ -1910,14 +1920,17 @@
       }
     ],
     "seo": {
-      "title": "Verify Amhara Bank Receipts Online",
-      "description": "Check an Amhara Bank receipt link, QR or FT reference against Amhara's own record: cheki shows the amount, date and both sides, with accounts masked. Free.",
+      "title": "Amhara Bank Receipt Check Online: Free Verifier",
+      "description": "Check an Amhara Bank receipt link, QR or FT reference against Amhara's own record: cheki shows the amount, date and both sides, accounts masked. Free.",
       "keywords": [
-        "Amhara Bank receipt",
-        "verify Amhara Bank",
         "Amhara Bank receipt check",
+        "Amhara Bank receipt verification",
+        "verify Amhara Bank transaction",
+        "Amhara Bank payment check",
+        "fake Amhara Bank receipt",
         "Amhara Bank FT reference",
-        "receipt.amharabank.com.et"
+        "receipt.amharabank.com.et",
+        "አማራ ባንክ ደረሰኝ"
       ]
     },
     "formats": [
@@ -2552,14 +2565,18 @@
       }
     ],
     "seo": {
-      "title": "Verify Hijra Bank Receipts Online",
-      "description": "Check a Hijra Bank receipt QR or link against Hijra's own receipt PDF: cheki shows the amount, date and both sides. Free, no signup.",
+      "title": "Hijra Bank Receipt Check Online: Free Verifier",
+      "description": "Check a Hijra Bank receipt QR or link against Hijra's own receipt PDF: cheki shows the amount, date and both sides. Spot a fake Hijra receipt. Free, no signup.",
       "keywords": [
-        "Hijra Bank receipt",
-        "verify Hijra Bank",
+        "Hijra Bank receipt check",
+        "Hijra Bank receipt verification",
+        "verify Hijra Bank transaction",
+        "Hijra Bank payment check",
+        "fake Hijra Bank receipt",
+        "receipt.hijradigital.com",
         "Hijra receipt QR",
-        "hijradigital receipt",
-        "Islamic bank Ethiopia receipt"
+        "Islamic bank Ethiopia receipt",
+        "ሂጅራ ባንክ ደረሰኝ"
       ]
     },
     "formats": [
@@ -2840,13 +2857,17 @@
       }
     ],
     "seo": {
-      "title": "Verify Rammis Bank Receipts Online",
-      "description": "Check a Rammis Bank receipt QR, link or TNX-REF against Rammis' own receipt PDF: cheki shows the amount, date and both sides. Free, no signup.",
+      "title": "Rammis Bank Receipt Check Online: Free Verifier",
+      "description": "Check a Rammis Bank receipt QR, link or TNX-REF against Rammis' own receipt PDF: cheki shows the amount, date and both sides. Spot fakes. Free, no signup.",
       "keywords": [
-        "Rammis Bank receipt",
-        "verify Rammis Bank",
-        "Rammis receipt QR",
-        "Rammis TNX-REF"
+        "Rammis Bank receipt check",
+        "Rammis Bank receipt verification",
+        "verify Rammis Bank transaction",
+        "Rammis Bank payment check",
+        "fake Rammis Bank receipt",
+        "invoice.rammisbank.et",
+        "Rammis TNX-REF",
+        "Islamic bank Ethiopia receipt"
       ]
     },
     "formats": [

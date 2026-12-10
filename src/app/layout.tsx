@@ -51,6 +51,12 @@ export const metadata: Metadata = {
     "cheki",
     "ethiopian payment verification API",
     "bank receipt checker ethiopia",
+    "verify Amhara Bank receipt",
+    "verify Zemen Bank receipt",
+    "verify Hijra Bank receipt",
+    "verify Abay Bank receipt",
+    "verify Rammis Bank receipt",
+    "Kaafi Ebirr receipt check",
   ],
   manifest: "/manifest.webmanifest",
   alternates: {
