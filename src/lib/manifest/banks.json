@@ -67,8 +67,8 @@
       }
     ],
     "seo": {
-      "title": "CBE Receipt Check: Verify a CBE Receipt Online Free",
-      "description": "Check a CBE receipt by Receipt ID, mbreciept link or older FT reference against CBE's own record. Spot a fake CBE receipt and see the receipt format. Free.",
+      "title": "CBE Receipt Check Online: Free, Verified With CBE's Record",
+      "description": "CBE receipt check online, free: paste the mbreciept.cbe.com.et link, Receipt ID or QR and cheki checks it with CBE's own record. Spot fakes. No signup.",
       "keywords": [
         "cbe receipt check",
         "CBE receipt verification",
@@ -248,10 +248,12 @@
       }
     ],
     "seo": {
-      "title": "Telebirr Receipt Check Online: Free, Instant",
-      "description": "Paste a Telebirr transaction number or scan the receipt QR, then check the amount, receiver and date on Ethio telecom's official receipt page. Free, no account needed.",
+      "title": "Telebirr Receipt Check: Free, on Ethio Telecom's Own Page",
+      "description": "Telebirr receipt check, free, no signup: enter the transaction number or scan the QR, then see the amount, receiver and date on Ethio Telecom's own page.",
       "keywords": [
+        "telebirr receipt",
         "telebirr receipt check",
+        "transactioninfo.ethiotelecom.et",
         "telebirr receipt verification",
         "verify telebirr transaction",
         "telebirr transaction ID",

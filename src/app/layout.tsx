@@ -7,7 +7,7 @@ import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { LOCALE_INIT_SCRIPT } from "@/lib/i18n/locale-store";
 import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { analyticsPaths } from "@/lib/analytics/paths";
-import { ORGANIZATION_ID, organizationJsonLd, sourceCodeJsonLd, websiteJsonLd } from "@/lib/site-schema";
+import { organizationJsonLd, sourceCodeJsonLd, webApplicationJsonLd, websiteJsonLd } from "@/lib/site-schema";
 
 const SITE_URL = "https://cheki.et";
 
@@ -28,13 +28,18 @@ const inter = localFont({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Check Ethiopian Bank Receipts Free: CBE, Telebirr & More | cheki",
+    // The brand first ("cheki": 1,412 impressions at position 3.4, Search
+    // Console 28 days to 2026-12-04), then the head term "verify an
+    // Ethiopian bank receipt free", then the two banks buyers name most.
+    // 60 characters, so search results show it whole.
+    default: "cheki: Verify an Ethiopian Bank Receipt Free (CBE, Telebirr)",
     template: "%s | cheki",
   },
   description:
-    // Four names and a derived count: the full direct list (14 names) ran
-    // past 240 characters, which search results cut off at about 160.
-    `Check CBE, BOA, Dashen, CBE Birr and ${DIRECT_BANK_COUNT - 4} more Ethiopian bank receipts against each bank's own record. ${linkOutBankList()} open on their official receipt pages. Free and open source.`,
+    // The head term first, then three names and a derived count: the full
+    // direct list ran past 240 characters, which search results cut off at
+    // about 160.
+    `Verify an Ethiopian bank receipt free: CBE, Dashen, CBE Birr and ${DIRECT_BANK_COUNT - 3} more against each bank's own record. ${linkOutBankList()} open on their official receipt pages.`,
   applicationName: "cheki",
   category: "finance",
   creator: "cheki open source",
@@ -63,7 +68,7 @@ export const metadata: Metadata = {
     canonical: "/",
   },
   openGraph: {
-    title: "Check Ethiopian Bank Receipts Free | cheki",
+    title: "cheki: Verify an Ethiopian Bank Receipt Free",
     description:
       `Check CBE, BOA and ${DIRECT_BANK_COUNT - 2} more Ethiopian bank and wallet receipts against the bank's own record. ${linkOutBankList()} open on their official receipt pages. Free, open source.`,
     type: "website",
@@ -73,7 +78,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Check Ethiopian Bank Receipts Free | cheki",
+    title: "cheki: Verify an Ethiopian Bank Receipt Free",
     description:
       `Check CBE, BOA and ${DIRECT_BANK_COUNT - 2} more Ethiopian bank and wallet receipts against the bank's own record. ${linkOutBankList()} open on their official receipt pages. Free, open source.`,
   },
@@ -99,31 +104,7 @@ export const metadata: Metadata = {
 // in <head>: the previous `metadata.other` entries were emitted as <meta>
 // tags, which Google does not read as structured data. The Organization,
 // WebSite and source-code nodes live in src/lib/site-schema.ts.
-const ldWebapp = {
-  "@context": "https://schema.org",
-  "@type": "WebApplication",
-  name: "cheki.et",
-  url: SITE_URL,
-  publisher: { "@id": ORGANIZATION_ID },
-  applicationCategory: "FinanceApplication",
-  operatingSystem: "Web",
-  offers: {
-    "@type": "Offer",
-    price: "0",
-    priceCurrency: "ETB",
-  },
-  description:
-    "Free, open-source Ethiopian bank receipt verification. Checks CBE, BOA, Dashen and more against each bank's own record; Telebirr and M-Pesa receipts open on their official pages. No signup, no API key required.",
-  featureList: [
-    "Real-time receipt verification",
-    "QR code scanning",
-    "Batch verification up to 20 receipts",
-    "REST API with no authentication",
-    "TypeScript, Python, Dart, PHP, and Go SDKs",
-    "Self-hosting with Docker",
-    "Bank receipt endpoint health monitoring",
-  ],
-};
+// The WebApplication node (webApplicationJsonLd) is in site-schema.ts too.
 
 export const viewport: Viewport = {
   themeColor: "#16a34a",
@@ -142,7 +123,7 @@ export default function RootLayout({
       <head>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }} />
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ldWebapp) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(webApplicationJsonLd) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(sourceCodeJsonLd) }} />
         <link rel="manifest" href="/manifest.webmanifest" />
         <style>{`

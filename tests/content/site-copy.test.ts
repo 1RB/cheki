@@ -21,6 +21,7 @@ import { IN_DEVELOPMENT_BANK_COUNT, LIVE_BANK_COUNT } from "@/lib/bank-counts";
 import { limiters } from "@/lib/rate-limit";
 import { RATE_LIMITS } from "@/lib/rate-limit-config";
 import {
+  CHECK_ET_RECHECKED,
   COMPETITORS_CHECKED,
   COMPETITOR_PRICING,
   HOSTED_RATE_LIMITS,
@@ -164,7 +165,9 @@ describe("site copy: competitor prices come from guides-facts and are dated", ()
 
   it("every SEO or FAQ text that quotes a competitor price says when it was listed", () => {
     const priced = seoTexts.filter((t) => /\bETB\s*\/\s*(mo|month|yr|year)\b|ETB per 90 days/i.test(t.text));
-    expect(priced.length).toBeGreaterThan(5);
+    // check.et lists no price since it went free (re-checked 7 December 2026),
+    // so fewer texts quote an ETB price than before.
+    expect(priced.length).toBeGreaterThan(2);
     for (const t of priced) expect(t.text, t.where).toContain(COMPETITORS_CHECKED);
   });
 
@@ -179,7 +182,9 @@ describe("site copy: competitor prices come from guides-facts and are dated", ()
 
   it("guides-facts covers every competitor with a dated sentence", () => {
     for (const c of Object.keys(COMPETITOR_PRICING) as Competitor[]) {
-      expect(COMPETITOR_PRICING[c].sentence.startsWith(c), c).toBe(true);
+      // check.et's sentence leads with its re-check date ("As of 7 December 2026, check.et is ...").
+      const lead = c === "check.et" ? `As of ${CHECK_ET_RECHECKED}, ${c}` : c;
+      expect(COMPETITOR_PRICING[c].sentence.startsWith(lead), c).toBe(true);
       expect(COMPETITOR_PRICING[c].sentence, c).not.toMatch(/unlimited/i);
     }
   });
@@ -255,5 +260,33 @@ describe("competitor facts re-checked on 15 October 2026", () => {
     for (const p of ["public/llms.txt", "README.md"]) {
       expect(read(p), p).not.toMatch(/12 October 2026/);
     }
+  });
+});
+
+describe("check.et's free plan is dated, never explained", () => {
+  // check.et was re-checked on its homepage on CHECK_ET_RECHECKED. When or why
+  // it dropped its paid plans is not known, so copy states the dated fact only.
+  const text = [...ALL_COPY.map(read), rendered].join("\n");
+
+  it("no copy dates the change loosely or credits cheki with it", () => {
+    expect(text).not.toMatch(/late 2026|dropped its paid plans in/i);
+    expect(text).not.toMatch(/(because of|thanks to|in response to|after) cheki/i);
+  });
+
+  it("/compare answers 'Is check.et free now?' with the re-check date", () => {
+    const faq = compareFaqs.find((f) => f.q === "Is check.et free now?");
+    expect(faq).toBeDefined();
+    expect(faq!.a).toContain(`As of ${CHECK_ET_RECHECKED}`);
+    expect(faq!.a).toMatch(/account/);
+    expect(faq!.a).toMatch(/closed source/);
+    expect(COMPETITOR_PRICING["check.et"].sentence).toBe(
+      `As of ${CHECK_ET_RECHECKED}, check.et is free for everyone with no paid plans; an account is required, API keys need a business account, and it is closed source.`,
+    );
+  });
+
+  it("the compare verdict no longer calls every other service paid", () => {
+    expect(translations.en.compare.verdict).not.toMatch(/Choose a paid service/);
+    expect(translations.en.compare.verdict).toContain(`As of ${CHECK_ET_RECHECKED}, check.et is free too`);
+    expect(translations.am.compare.verdict).not.toMatch(/የሚከፈልበትን አገልግሎት/);
   });
 });

@@ -22,6 +22,21 @@ export const COMPETITOR_BANKS_LISTED = {
 
 export type Competitor = keyof typeof COMPETITOR_BANKS_LISTED;
 
+/**
+ * check.et was re-checked on its own homepage on this date: it says it is
+ * free for everyone, with no paid plans and no usage caps on confirmations,
+ * employees or API access; signing up ("Create free account") is still
+ * required, API keys are scoped to a business workspace, and the footer reads
+ * "All rights reserved." with no public source (https://check.et/, fetched
+ * 7 December 2026). When it dropped its paid plans is not known, so copy dates
+ * the fact by this re-check and never says when or why it changed. Its old
+ * paid plans are no longer quoted anywhere on cheki.
+ */
+export const CHECK_ET_RECHECKED = "7 December 2026";
+
+/** The date the check.et facts are dated by in copy ("as of 7 December 2026"). */
+export const CHECK_ET_AS_OF = CHECK_ET_RECHECKED;
+
 /** Everything else said about the other services was last checked then. */
 export const COMPETITOR_FACTS_AS_OF = "June 2026";
 
@@ -45,13 +60,13 @@ export interface CompetitorPricing {
   sentence: string;
 }
 
-/** Prices each service listed on its own site on COMPETITORS_CHECKED, in table order. */
+/** Prices each service listed on its own site on COMPETITORS_CHECKED (check.et: CHECK_ET_RECHECKED), in table order. */
 export const COMPETITOR_PRICING: Record<Competitor, CompetitorPricing> = {
   "check.et": {
-    price: "499 ETB/mo or 4,990/yr",
-    freeTier: "200 (one-time)",
-    perVerification: "Flat fee (Pro is unlimited)",
-    sentence: "check.et charges 499 ETB/month or 4,990 ETB/year after 200 free verifications (one-time, not monthly).",
+    price: `Free (as of ${CHECK_ET_AS_OF})`,
+    freeTier: "No usage caps; account required",
+    perVerification: "0 ETB",
+    sentence: `As of ${CHECK_ET_AS_OF}, check.et is free for everyone with no paid plans; an account is required, API keys need a business account, and it is closed source.`,
   },
   "verify.et": {
     price: "500-3,000 ETB/mo (API); 699/mo or 4,000/yr (app)",
@@ -86,9 +101,12 @@ export const CHEKI_PRICING = {
   perVerification: "0 ETB",
 } as const;
 
-/** "check.et charges .... verify.et has .... Prices as listed on each service's site on 15 October 2026." */
+/** "As of 7 December 2026, check.et is .... verify.et has .... Prices as listed on each service's site on 15 October 2026, check.et's on 7 December 2026." */
 export function competitorPrices(services: Competitor[]): string {
-  return `${services.map((c) => COMPETITOR_PRICING[c].sentence).join(" ")} Prices as listed on each service's site on ${COMPETITORS_CHECKED}.`;
+  const sentences = services.map((c) => COMPETITOR_PRICING[c].sentence).join(" ");
+  if (services.length === 1 && services[0] === "check.et") return `${sentences} As read on check.et's own homepage.`;
+  const recheck = services.includes("check.et") ? `, check.et's on ${CHECK_ET_RECHECKED}` : "";
+  return `${sentences} Prices as listed on each service's site on ${COMPETITORS_CHECKED}${recheck}.`;
 }
 
 /** Services that list more banks than cheki has live, in table order. */

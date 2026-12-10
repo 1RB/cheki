@@ -10,6 +10,7 @@ import { banks } from "@/lib/banks";
 import { articles } from "@/lib/guides";
 import { homeFaqs } from "@/lib/home-faq";
 import { linkOutBankList, linkOutNote } from "@/lib/bank-counts";
+import { DEFINITION } from "@/lib/site-schema";
 import { Nav, Footer } from "@/components/Chrome";
 import { BankLogoByName } from "@/components/BankLogo";
 import { VerifyPanel } from "@/components/verify/VerifyPanel";
@@ -18,11 +19,14 @@ import { AgentPrompt } from "@/components/home/AgentPrompt";
 
 const FEATURED_GUIDES = [
   "payment-fraud-ethiopia",
+  "confirm-bank-transfer-before-releasing-goods",
+  "which-bank-is-this-receipt-from",
+  "islamic-bank-receipts-zamzam-hijra-rammis",
+  "ethiopian-mobile-money-ussd-codes",
   "boa-qr-code-receipts",
   "free-receipt-verification-no-api-key",
   "cbe-receipt-qr-code",
   "ethiopian-bank-receipt-formats",
-  "contribute-new-bank",
 ];
 
 /** Who checks receipts, and how cheki fits each (the "for business" section). */
@@ -72,8 +76,11 @@ export function HomePage() {
           <div className="hp-hero-grid">
             <div className="hp-hero-copy">
               <h1 className="hp-title">
-                <T k="hero.titleLead" /> <span className="hp-title-rest"><T k="hero.titleRest" /></span>
+                <T k="hero.titleLead" />
               </h1>
+              {/* The shared definition sentence (site-schema.ts), the same words
+                  as the Organization and WebApplication JSON-LD. Server-rendered. */}
+              <p className="hp-definition">{DEFINITION}</p>
               <div className="hp-hero-desktop-extra">
                 <AgentPrompt />
               </div>
@@ -97,6 +104,12 @@ export function HomePage() {
             reads it, and returns the same JSON for every bank, with the source link so you can open it yourself.
           </p>
           {linkOut > 0 && <p className="hp-p">{linkOutNote()}</p>}
+          {/* Descriptive links to the two most-searched bank pages (Search Console, December 2026). */}
+          <p className="hp-p">
+            The two most checked: <Link href="/banks/cbe" prefetch={false}>check a CBE receipt</Link> from its
+            mbreciept.cbe.com.et link, or <Link href="/banks/telebirr" prefetch={false}>check a Telebirr receipt</Link> on
+            Ethio Telecom&apos;s official receipt page, transactioninfo.ethiotelecom.et.
+          </p>
           <div className="hp-term">
             <div className="hp-term-bar" aria-hidden="true">
               <span /><span /><span />

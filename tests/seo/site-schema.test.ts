@@ -15,6 +15,7 @@ import {
   SAME_AS,
   organizationJsonLd,
   sourceCodeJsonLd,
+  webApplicationJsonLd,
   websiteJsonLd,
 } from "@/lib/site-schema";
 
@@ -28,9 +29,11 @@ function pngSize(path: string): { w: number; h: number } {
 }
 
 describe("Organization", () => {
-  it("is named cheki.et, with cheki as the alternate name", () => {
+  it("is named cheki.et, with cheki first among the alternate names", () => {
     expect(organizationJsonLd.name).toBe("cheki.et");
-    expect(organizationJsonLd.alternateName).toEqual(["cheki"]);
+    expect(organizationJsonLd.alternateName).toEqual(["cheki", "cheki.et", "checki", "Cheki Ethiopia"]);
+    expect(websiteJsonLd.alternateName).toEqual(organizationJsonLd.alternateName);
+    expect(webApplicationJsonLd.alternateName.slice(0, 4)).toEqual(organizationJsonLd.alternateName);
     expect(organizationJsonLd["@id"]).toBe(ORGANIZATION_ID);
     expect(websiteJsonLd.name).toBe("cheki.et");
   });
@@ -80,7 +83,7 @@ describe("maintainer byline", () => {
       expect(ld.publisher.logo.url).toBe(LOGO.url);
       expect(ld.dateModified, a.slug).toBe(a.updated);
     }
-    expect(guideArticleJsonLd(getArticle("payment-fraud-ethiopia")!).dateModified).toBe("2026-10-21");
+    expect(guideArticleJsonLd(getArticle("payment-fraud-ethiopia")!).dateModified).toBe("2026-12-07");
   });
 
   it("no JSON-LD in the app still credits a bare 'cheki' Organization", () => {

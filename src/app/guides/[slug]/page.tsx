@@ -25,19 +25,36 @@ export function generateMetadata({ params }: { params: Promise<{ slug: string }>
 /** Callouts carry colour only as an 8px dot, and only when they warn. */
 const calloutTone: Record<string, "warning" | "danger" | undefined> = { warning: "warning", danger: "danger" };
 
+/** "[check a Telebirr receipt](/banks/telebirr)": a same-site link with its anchor text. */
+const INTERNAL_LINK = /^\[([^\]]+)\]\((\/[^)\s]*)\)$/;
+
+/** Table cells stay plain text unless they hold an internal link. */
+function renderCell(cell: string): React.ReactNode {
+  return /\[[^\]]+\]\(\//.test(cell) ? renderRichText(cell) : cell;
+}
+
 /** Auto-link URLs and code references in text content */
 function renderRichText(text: string): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
   // Competitor domains where we don't want to pass link equity
   const competitorDomains = ["check.et", "verify.et", "qbirr.com", "tinaverify.com", "tally.com.et"];
   const isCompetitor = (url: string) => competitorDomains.some(d => url.includes(d));
-  // Split on URLs, inline code (backticks), and bold (**text**)
+  // Split on internal links ([anchor text](/path)), URLs, inline code
+  // (backticks), and bold (**text**). Internal links carry descriptive anchor
+  // text ("check a Telebirr receipt") instead of a bare URL.
   const parts = text.split(
-    /(\bhttps?:\/\/[^\s<]+|\b[a-z]+\.et\b|\b[a-z]+\.com\.et\b|`[^`]+`|\*\*[^*]+\*\*)/gi
+    /(\[[^\]]+\]\(\/[^)\s]*\)|\bhttps?:\/\/[^\s<]+|\b[a-z]+\.et\b|\b[a-z]+\.com\.et\b|`[^`]+`|\*\*[^*]+\*\*)/gi
   );
 
   parts.forEach((part, i) => {
-    if (/^https?:\/\//.test(part)) {
+    const internal = part.match(INTERNAL_LINK);
+    if (internal) {
+      nodes.push(
+        <Link key={i} href={internal[2]} prefetch={false}>
+          {internal[1]}
+        </Link>
+      );
+    } else if (/^https?:\/\//.test(part)) {
       // URL - truncate display if long
       const display = part.length > 50 ? part.slice(0, 47) + "..." : part;
       nodes.push(
@@ -144,7 +161,7 @@ async function renderBlock(block: ContentBlock, key: number): Promise<React.Reac
               {block.rows.map((row, i) => (
                 <tr key={i} style={{ borderBottom: "1px solid var(--border)", background: i % 2 === 0 ? "transparent" : "var(--surface-alt)" }}>
                   {row.map((cell, j) => (
-                    <td key={j} style={{ padding: "10px 14px", color: j === 0 ? "var(--ink)" : "var(--ink-2)", fontWeight: j === 0 ? 600 : 400, fontSize: "13px" }}>{cell}</td>
+                    <td key={j} style={{ padding: "10px 14px", color: j === 0 ? "var(--ink)" : "var(--ink-2)", fontWeight: j === 0 ? 600 : 400, fontSize: "13px" }}>{renderCell(cell)}</td>
                   ))}
                 </tr>
               ))}

@@ -1,6 +1,6 @@
 import { internalPageLink, type InternalPageLink } from "./internal-links";
 import { DIRECT_BANK_COUNT, IN_DEVELOPMENT_BANK_COUNT, LIVE_BANK_COUNT, TOTAL_BANK_COUNT, directBankList, inDevelopmentBankList, linkOutNote } from "./bank-counts";
-import { COMPETITORS_CHECKED, RATE_LIMIT_SENTENCE } from "./guides-facts";
+import { CHECK_ET_AS_OF, CHECK_ET_RECHECKED, COMPETITORS_CHECKED, COMPETITOR_PRICING, RATE_LIMIT_SENTENCE } from "./guides-facts";
 import { DEFAULT_TTL_MS } from "./receipt-cache";
 // Block-based content system for guides and blog posts
 // Supports rich formatting: text, lists, code, callouts, tables, quotes, steps
@@ -89,10 +89,10 @@ export const articles: Article[] = [
     excerpt:
       "CBE launched a new receipt sharing system at mbreciept.cbe.com.et. Here's what the QR codes contain, how the API works, and why it makes verification easier.",
     date: "2026-06-18",
-    updated: "2026-10-22",
+    updated: "2026-12-07",
     readTime: "5 min",
     content: [
-      { type: "text", text: "Commercial Bank of Ethiopia recently launched a new receipt sharing system. When you complete a transfer in the CBE mobile app, you can now share a short link like https://mbreciept.cbe.com.et/fHCxExampleRcpt01. The recipient opens this link and sees the full receipt in their browser, no app required." },
+      { type: "text", text: "Commercial Bank of Ethiopia recently launched a new receipt sharing system. When you complete a transfer in the CBE mobile app, you can now share a short link like https://mbreciept.cbe.com.et/fHCxExampleRcpt01. The recipient opens this link and sees the full receipt in their browser, no app required. To [check a CBE receipt](/banks/cbe) against CBE's own record, paste that link into cheki." },
       { type: "text", text: "This is a significant upgrade from the old system, which required the FT reference number and the last 8 digits of the receiving account to construct a receipt URL. The new system uses a single short ID and returns clean JSON data instead of a PDF." },
 
       { type: "heading", text: "What the QR code contains" },
@@ -170,16 +170,16 @@ export const articles: Article[] = [
     slug: "free-receipt-verification-no-api-key",
     title: "Free Ethiopian Receipt Verification Without API Keys or Signup",
     description:
-      "Stop paying check.et 499 ETB/month. Verify CBE, BOA and other bank receipts for free with no signup and no API key, under fair per-IP rate limits; Telebirr and M-Pesa open on their official receipt pages. Here's how.",
+      `Verify CBE, BOA and other Ethiopian bank receipts for free with no signup and no API key, under fair per-IP rate limits; Telebirr and M-Pesa open on their official receipt pages. How cheki compares with check.et, verify.et and the paid services, as of ${CHECK_ET_AS_OF}.`,
     category: "comparison",
     excerpt:
-      "check.et charges 499 ETB/month after 200 one-time free verifications, and verify.et's API plans start at 500 ETB/month. Both use the same public bank endpoints cheki uses for free. Here's the complete guide to free verification.",
+      `As of ${CHECK_ET_AS_OF}, check.et is free but needs an account and a business API key, and verify.et's API plans start at 500 ETB/month. All of them read the same public bank endpoints cheki reads with no signup and no key. Here's the complete guide to free verification.`,
     date: "2026-06-18",
-    updated: "2026-10-21",
+    updated: "2026-12-07",
     readTime: "5 min",
     content: [
-      { type: "text", text: "If you're an Ethiopian business owner, you've probably heard of check.et or verify.et. They verify bank receipts so you can confirm payments before releasing goods. They charge you for data that is already free." },
-      { type: "callout", variant: "warning", title: "The reality", text: "check.et and verify.et verify receipts by hitting the exact same public bank URLs that anyone can access for free. They add a pricing layer on top of public data. cheki removes that layer." },
+      { type: "text", text: `If you're an Ethiopian business owner, you've probably heard of check.et or verify.et. They verify bank receipts so you can confirm payments before releasing goods. As of ${CHECK_ET_AS_OF}, check.et is free with an account; most of the others charge for data that is already public, or put it behind an account and an API key.` },
+      { type: "callout", variant: "warning", title: "The reality", text: "check.et and verify.et verify receipts by hitting the exact same public bank URLs that anyone can access for free. They add accounts, keys or a pricing layer on top of public data. cheki removes that layer: no signup, no API key, and open source code (MIT) you can self-host." },
 
       { type: "heading", text: "What check.et, verify.et, qbirr, tinaverify, and tally actually do" },
       { type: "text", text: "Every Ethiopian bank publishes transaction receipts at public URLs. These URLs require no authentication. Here are the actual endpoints:" },
@@ -195,7 +195,7 @@ export const articles: Article[] = [
           ["M-Pesa (beta)", "m-pesabusiness.safaricom.et/api/receipt/getReceipt?trxNo={ref}", "PDF inside JSON", "Free"],
         ],
       },
-      { type: "text", text: "check.et, verify.et, qbirr, tinaverify, and tally all fetch these URLs, parse the response, and return structured data. That's exactly what cheki does, except cheki is free and open source." },
+      { type: "text", text: "check.et, verify.et, qbirr, tinaverify, and tally all fetch these URLs, parse the response, and return structured data. That's exactly what cheki does, except cheki needs no signup or API key and is open source, so you can run it yourself." },
 
       { type: "heading", text: "Pricing comparison" },
       {
@@ -203,15 +203,15 @@ export const articles: Article[] = [
         headers: ["Service", "Free tier", "Paid plan", "Per verification cost"],
         rows: [
           ["cheki", "No signup, no key; per-IP rate limits", "None (free)", "0 ETB"],
-          ["check.et", "200 (one-time, not monthly)", "499 ETB/month or 4,990 ETB/year", "Flat fee (Pro is unlimited)"],
+          ["check.et", "No usage caps; account required (its homepage, " + CHECK_ET_RECHECKED + ")", "None (free for everyone as of " + CHECK_ET_AS_OF + ")", "0 ETB"],
           ["verify.et", "200/month", "500-3,000 ETB/month (API), 699 ETB/month or 4,000 ETB/year (app)", "~0.10 ETB per API verification"],
           ["qbirr", "50/month", "500-8,000 ETB/month", "0.08-0.50 ETB per verification"],
           ["tinaverify", "None listed", "3,000-8,000 ETB per 90 days (credits)", "0.84-0.91 ETB per verification"],
           ["tally", "1-day trial", "500-12,000+ ETB/month", "Flat fee"],
         ],
       },
-      { type: "text", text: `Prices as listed on each service's public site on ${COMPETITORS_CHECKED}. Other details about these services are as of June 2026.` },
-      { type: "callout", variant: "info", title: "Important detail", text: `check.et's 200 free verifications are a one-time allowance, not monthly. Once you use them, you must upgrade. cheki has no allowance to use up: no signup and no key, just ${RATE_LIMIT_SENTENCE}` },
+      { type: "text", text: `Prices as listed on each service's public site on ${COMPETITORS_CHECKED}; check.et's re-checked on ${CHECK_ET_RECHECKED}. Other details about these services are as of June 2026, except check.et's signup, API keys and licence, re-checked on ${CHECK_ET_RECHECKED}.` },
+      { type: "callout", variant: "info", title: "Important detail", text: `${COMPETITOR_PRICING["check.et"].sentence} So price is no longer the difference between cheki and check.et. cheki needs no account at all: no signup and no key, just ${RATE_LIMIT_SENTENCE} Its code is open source under MIT, so you can also self-host it.` },
 
       { type: "heading", id: "free-receipt-verification", text: "Free receipt verification in Ethiopia, step by step" },
       {
@@ -252,7 +252,7 @@ export const articles: Article[] = [
     ],
     faq: [
       { q: "Is cheki really free forever?", a: "Yes. cheki is MIT licensed open source. The hosted version at cheki.et is free with no signup and no API key; it applies fair per-IP rate limits (verify 30 per minute, batch 5 per minute) so one client cannot starve everyone else. You can also self-host with Docker at zero cost and set your own limits. There is no premium tier, no credit system, and no plan to add one." },
-      { q: "How is cheki different from check.et?", a: "cheki uses the same public bank endpoints as check.et. The difference is that cheki is free, open source, requires no signup or API key, and allows you to self-host. check.et charges 499 ETB/month after 200 one-time free verifications." },
+      { q: "How is cheki different from check.et?", a: `Both are free as of ${CHECK_ET_AS_OF}, and both use the same public bank endpoints. The difference: cheki needs no signup and no API key, and it is open source (MIT), so you can read the code and self-host it. ${COMPETITOR_PRICING["check.et"].sentence}` },
       { q: "Can I use cheki for my business?", a: "Yes. cheki has no per-business or per-user restrictions. Use the web interface, the API, or self-host with Docker. The hosted API is rate limited per IP (verify 30 per minute, batch 5 per minute); self-host with Docker if you need more." },
       { q: "Which banks can I verify for free?", a: `${DIRECT_BANK_COUNT} banks and wallets are checked directly with the bank: ${directBankList()}. Each one is read from the receipt page or API the bank itself publishes. ${linkOutNote()}` },
       { q: "Is there an SDK for the free API?", a: "Yes. There are SDKs for TypeScript (npm install cheki-verify), Python (pip install cheki), Go, PHP and Dart, plus a command-line tool. None of them needs an API key." },
@@ -261,7 +261,7 @@ export const articles: Article[] = [
     relatedPages: ["/compare", "/developers"],
     seo: {
       title: "Free Receipt Verification in Ethiopia: No API Key, No Signup",
-      description: "Stop paying check.et 499 ETB/month. Verify CBE, BOA and other bank receipts for free with no signup and no API key; Telebirr and M-Pesa open on their official receipt pages.",
+      description: "Verify CBE, BOA and other Ethiopian bank receipts free, with no signup and no API key; Telebirr and M-Pesa open on their official pages. check.et and verify.et compared.",
       keywords: ["free receipt verification ethiopia", "free ethiopian receipt api", "ethiopian receipt verification api free", "check.et alternative free", "verify.et alternative", "free CBE verification", "no API key receipt verify", "free ethiopian bank verification"],
     },
   },
@@ -276,7 +276,7 @@ export const articles: Article[] = [
     excerpt:
       "Payment fraud costs Ethiopian businesses millions every year. Here are the specific tactics fraudsters use and exactly how to catch each one.",
     date: "2026-06-18",
-    updated: "2026-10-21",
+    updated: "2026-12-07",
     readTime: "10 min",
     content: [
       { type: "text", text: "**Short answer:** a receipt is real only if the bank has a record of it. Paste the receipt link, QR code or reference into cheki (or check it in the bank's own app), then match the amount, the receiver and the date with the payment you expected. A screenshot, a PDF or an SMS on its own proves nothing." },
@@ -287,7 +287,7 @@ export const articles: Article[] = [
         type: "steps",
         items: [
           { title: "Get the reference, not just the screenshot", text: "Ask for the receipt link, the QR code or the transaction reference. A screenshot on its own proves nothing." },
-          { title: "Check it with the bank", text: "Paste it into cheki. cheki asks the bank's own receipt record, and the result is verified only when the bank confirms it." },
+          { title: "Check it with the bank", text: "Paste it into cheki. cheki asks the bank's own receipt record, and the result is verified only when the bank confirms it. The two most common: [check a CBE receipt](/banks/cbe) or [check a Telebirr receipt](/banks/telebirr) on Ethio Telecom's official page." },
           { title: "Compare the details", text: "Match the amount, the receiver (your own name and account) and the date with the payment you expected." },
           { title: "Record the reference", text: "Keep every reference you accept, so the same receipt cannot be used twice." },
         ],
@@ -1155,11 +1155,11 @@ export const articles: Article[] = [
     excerpt:
       "The Telebirr receipt QR is base64 around an EMVCo-style TLV with a CRC-16/CCITT-FALSE checksum, and the only field cheki uses is the transaction number. The format, a decoder, and why a valid QR proves nothing on its own.",
     date: "2026-10-20",
-    updated: "2026-10-20",
+    updated: "2026-12-07",
     readTime: "7 min",
     content: [
       { type: "text", text: "Every receipt in the Telebirr app shows a small square labelled **Payment QR Code**. cheki reads it so a shop can scan the QR instead of typing a 10-character transaction number at a busy counter. There is no public specification for the format, so this guide documents how it was worked out from one real receipt, the readings that were tried and rejected, a decoder you can run, and why a decoded QR still proves nothing on its own." },
-      { type: "text", text: "Why it matters: much everyday commerce in Ethiopia runs on bank transfers and mobile money, and the buyer usually shows the seller a screenshot of the receipt. Screenshots are easy to edit and easy to reuse, so the only trustworthy check is to ask the bank. Telebirr publishes each receipt at `transactioninfo.ethiotelecom.et/receipt/{transaction number}`, its official ethiotelecom receipt page. Telebirr blocks cloud servers, so cheki.et does not check Telebirr itself: it opens that page for you, and you check the amount, the receiver's name and the date there. The slow part at a counter is copying the transaction number off the customer's phone without a typo, which is what the QR fixes." },
+      { type: "text", text: "Why it matters: much everyday commerce in Ethiopia runs on bank transfers and mobile money, and the buyer usually shows the seller a screenshot of the receipt. Screenshots are easy to edit and easy to reuse, so the only trustworthy check is to ask the bank. Telebirr publishes each receipt at `transactioninfo.ethiotelecom.et/receipt/{transaction number}`, its official ethiotelecom receipt page. Telebirr blocks cloud servers, so cheki.et does not check Telebirr itself: it opens that page for you, and you check the amount, the receiver's name and the date there. The slow part at a counter is copying the transaction number off the customer's phone without a typo, which is what the QR fixes. To [check a Telebirr receipt](/banks/telebirr) now, enter the number or scan the QR on its page." },
       { type: "callout", variant: "info", title: "Synthetic data only", text: "Every example uses the fake transaction number `ABC1D2E3F4`. The real receipt's payload is not published here or in the cheki repository." },
 
       { type: "heading", id: "base64", text: "Step 1: the QR text is base64" },
@@ -1359,7 +1359,7 @@ export const articles: Article[] = [
       { type: "text", text: "You do not need to be a developer to translate cheki. Translations live in a single JSON file per language. If you can edit text, you can translate it." },
 
       { type: "heading", text: "How translation works" },
-      { type: "text", text: "Every piece of user-facing text in cheki has a key. For example, the hero title is stored as 'hero.title'. The English file says 'Verify Ethiopian receipts for free'. The Amharic file says 'የኢትዮጵያ ደረሰኞችን በነፃ ያረጋግጡ'." },
+      { type: "text", text: "Every piece of user-facing text in cheki has a key. For example, the hero title is stored as 'hero.title'. The English file says 'Verify an Ethiopian bank receipt for free'. The Amharic file says 'የኢትዮጵያ የባንክ ደረሰኞችን በነፃ ያረጋግጡ'." },
       { type: "text", text: "To add a new language, you copy the English file, translate each value, and submit it. The site will automatically load the new language once the file is merged." },
 
       { type: "heading", text: "Two ways to contribute" },
@@ -1404,6 +1404,300 @@ export const articles: Article[] = [
       title: "Translate cheki into your language",
       description: "Help translate cheki into Amharic, Oromiffa, Tigrinya, Somali, or any Ethiopian language. No coding required. Open source community translation.",
       keywords: ["cheki translation", "translate cheki", "cheki amharic", "cheki oromiffa", "cheki tigrinya", "open source translation"],
+    },
+  },
+  {
+    slug: "confirm-bank-transfer-before-releasing-goods",
+    // Buyer question from the OpenAEO audit: "best way for a
+    // shop to confirm a bank transfer". The per-bank how-to stays on
+    // /banks/{code}; this page is the counter, delivery and online-order
+    // routine that works for every bank.
+    title: "How to Confirm a Bank Transfer Before You Hand Over the Goods",
+    description:
+      "How an Ethiopian shop, delivery rider or online seller confirms a CBE, Telebirr or other bank transfer before releasing goods: ask for the QR or link, check it with the bank, match three fields, log the reference.",
+    category: "business",
+    excerpt:
+      "A transfer is confirmed only when the bank's own record says so. The routine for the counter, the door and the online order: ask for the QR or link, check it with the bank, match amount, receiver and date, and log the reference.",
+    date: "2026-12-06",
+    updated: "2026-12-07",
+    readTime: "6 min",
+    content: [
+      { type: "text", text: "**Short answer:** ask the customer for the receipt's QR code or link, not a screenshot. Check it on cheki.et, a free and open-source receipt checker that asks the bank's own receipt record. Release the goods only when the result is green and the amount, the receiver (you) and the date match the sale. Then write the reference down so the same receipt cannot be used twice." },
+      { type: "text", text: "This works the same for every bank cheki checks. The step-by-step page for one bank, with the exact reference format it uses, is that bank's page: [check a CBE receipt](/banks/cbe), [check a Telebirr receipt](/banks/telebirr), or any other bank under https://cheki.et/banks." },
+
+      { type: "heading", id: "four-steps", text: "The four steps, for every sale" },
+      {
+        type: "steps",
+        items: [
+          { title: "Ask for the QR or the link", text: "The QR code on the receipt, or the receipt link from the bank's SMS or app, carries everything the bank needs to find the payment. A bare number often is not enough: BOA and older CBE receipts also need account digits, and CBE Birr the payer's phone." },
+          { title: "Check it with the bank", text: "Scan the QR with your phone on cheki.et, or paste the link. cheki fetches the receipt from the bank that issued it. You do not need an account or an API key." },
+          { title: "Match three things", text: "The amount (the full amount, not close to it), the receiver (your name and the last digits of your account or phone) and the date. A real receipt for someone else's account is not your money." },
+          { title: "Log the reference", text: "Keep a list of every reference you accept, with the order it paid for. A genuine receipt shown a second time passes every other check." },
+        ],
+      },
+
+      { type: "heading", id: "what-results-mean", text: "What each result means" },
+      {
+        type: "table",
+        headers: ["You see", "What it means", "What to do"],
+        rows: [
+          ["Green (verified)", "The bank's own record confirmed the receipt", "Match amount, receiver and date, then release the goods"],
+          ["Not found", "The bank has no record of that reference", "Do not release. Ask for the QR or link: a typo and a made-up reference look the same"],
+          ["Could not check", "The bank did not answer, or blocks cloud servers", "Not confirmed. Open the receipt link yourself and compare the details, or wait"],
+          ["Decoded or parsed only", "cheki read the QR or the pasted text, but the bank did not confirm it", "Not proof of payment. Ask for the receipt link"],
+        ],
+      },
+      { type: "text", text: "A failed check never means fake on its own. It means not confirmed. Telebirr and M-Pesa only answer Ethiopian networks, so for those cheki opens the official receipt page: open it on a phone on mobile data or local Wi-Fi, and compare the amount, the receiver and the date there. You can also check a Telebirr payment in the Telebirr app under Accounts, then Verify Payment." },
+
+      { type: "heading", id: "at-the-counter", text: "At the counter" },
+      { type: "list", items: [
+        "Put cheki.et on the shop phone's home screen. It installs as a web app; there is nothing to sign up for.",
+        "Ask every customer the same way: \"Please show me the QR on your receipt.\" The same question for everyone means no one feels singled out.",
+        "Check before you bag the goods, not after. Time pressure is how fake screenshots get through: a real payment can be checked in a few seconds.",
+        "Write the reference next to the sale in your book or POS, so a second cashier cannot accept it again.",
+      ]},
+
+      { type: "heading", id: "on-delivery", text: "On delivery" },
+      { type: "text", text: "Riders collecting a transfer at the door do the same four steps on their own phone. At the end of the day, check all of the day's receipts again in one batch: POST /api/verify/batch takes up to 20 receipts per call, and anything that does not come back verified: true is followed up the next morning." },
+
+      { type: "heading", id: "online-orders", text: "For online orders" },
+      { type: "text", text: "Have your backend call POST /api/verify with the bank and the receipt link before the order ships, then compare amount and receiverAccount with the order. Count it as paid only when the response has verified: true. The hosted API needs no key and has fair per-IP rate limits (verify 30 per minute, batch 5 per minute); self-host with Docker for more. SDKs exist for TypeScript, Python, Go, PHP and Dart." },
+      { type: "code", lang: "bash", code: 'curl -X POST https://cheki.et/api/verify \\\n  -H "Content-Type: application/json" \\\n  -d \'{"bank":"cbe","reference":"https://mbreciept.cbe.com.et/fHCxExampleRcpt01"}\'' },
+
+      { type: "heading", id: "if-the-bank-is-down", text: "If the bank's receipt page is down" },
+      { type: "text", text: "cheki's status page (https://cheki.et/status) checks every bank's receipt endpoint once a day and says which ones answer. If a bank is down, cheki says it could not check, never that the receipt is fake. Until it is back, open the receipt link from the customer's SMS yourself and compare the amount, the receiver and the date before you hand anything over." },
+
+      { type: "callout", variant: "warning", title: "What a check cannot do", text: "A bank-confirmed receipt proves the money moved to the account it names. It does not stop a customer paying and later disputing the transfer with their bank, and cheki does not keep your list of used references for you: log them yourself." },
+    ],
+    faq: [
+      { q: "Is a screenshot enough proof of payment?", a: "No. A screenshot, a PDF or an SMS is a picture of a payment and can be edited or reused. Only the bank's own record of the reference proves the money moved. Ask for the receipt QR or link and check it with the bank." },
+      { q: "What should I check on a confirmed receipt?", a: "Three things: the amount is the full amount of the sale, the receiver is you (your name and the last digits of your account or phone), and the date fits the sale. Then log the reference so it cannot be used twice." },
+      { q: "Can a customer reuse a real receipt?", a: "Yes. A genuine receipt from an earlier payment, even from the same morning, passes every other check. Keep a list of the references you accept and refuse one you have already seen." },
+      { q: "Do I need an account or an API key to confirm a transfer?", a: "No. cheki.et is free with no signup and no API key. The hosted API has fair per-IP rate limits (verify 30 per minute, batch 5 per minute); self-host with Docker if you need more." },
+      { q: "What if the check says it could not reach the bank?", a: "That means not confirmed, not fake. Open the receipt link from the customer's SMS yourself and compare the amount, the receiver and the date, or wait and check again. Telebirr and M-Pesa only answer Ethiopian networks, so cheki opens their official receipt page instead." },
+    ],
+    related: ["payment-fraud-ethiopia", "ethiopian-mobile-money-ussd-codes", "which-bank-is-this-receipt-from"],
+    relatedPages: ["/banks", "/banks/cbe"],
+    seo: {
+      title: "How to Confirm a Bank Transfer Before Releasing Goods (Ethiopia)",
+      description: "The routine for Ethiopian shops, riders and online sellers: ask for the receipt QR or link, check it with the bank, match amount, receiver and date, log the reference.",
+      keywords: ["confirm bank transfer ethiopia", "check bank transfer before delivery", "how to confirm payment ethiopia shop", "verify customer payment ethiopia", "cash on delivery transfer check", "proof of payment ethiopia", "is a screenshot proof of payment"],
+    },
+  },
+  {
+    slug: "which-bank-is-this-receipt-from",
+    // Buyer question from the audit: "which bank is this receipt from". Answers
+    // it from the receipt link's host and the reference's shape; the full
+    // per-format reference stays in ethiopian-bank-receipt-formats.
+    title: "Which Bank Is This Receipt From? How to Tell an Ethiopian Receipt's Bank",
+    description:
+      "Tell which Ethiopian bank or wallet a receipt came from by its link's host or its reference's shape, why some hosts don't look like the bank, and which references fit more than one bank.",
+    category: "business",
+    excerpt:
+      "A receipt link names its bank by its host, even when the host doesn't look like the bank. A bare reference often fits more than one bank. Here is how to tell, and when to ask the customer.",
+    date: "2026-12-06",
+    updated: "2026-12-07",
+    readTime: "5 min",
+    content: [
+      { type: "text", text: "**Short answer:** look at the receipt link, not the picture. Every Ethiopian bank and wallet publishes receipts on its own fixed host, so the host names the bank. cheki.et, a free and open-source receipt checker, reads the bank from a pasted link or a scanned QR on its own. A bare reference number is different: several banks use the same shape, so you choose the bank, or better, ask the customer for the QR or link." },
+
+      { type: "heading", id: "by-link", text: "By the receipt link's host" },
+      { type: "text", text: "These are the hosts cheki knows. A link on any other host is rejected and never fetched." },
+      {
+        type: "table",
+        headers: ["Receipt link starts with", "Bank or wallet"],
+        rows: [
+          ["mbreciept.cbe.com.et (spelled \"reciept\" by CBE)", "Commercial Bank of Ethiopia (CBE)"],
+          ["transactioninfo.ethiotelecom.et/receipt/", "Telebirr"],
+          ["cs.bankofabyssinia.com/slip/", "Bank of Abyssinia (BOA)"],
+          ["m-pesabusiness.safaricom.et", "M-Pesa Ethiopia"],
+          ["receipts.dashenbanksc.com", "Dashen Bank"],
+          ["awashpay.awashbank.com:8225", "Awash Bank"],
+          ["share.zemenbank.com", "Zemen Bank"],
+          ["cbepay1.cbe.com.et", "CBE Birr"],
+          ["receipts.siinqeebank.com:871", "Siinqee Bank"],
+          ["receipt.ebirr.com/{tenant}/", "eBirr: the tenant names the institution (kaafimf is KAAFI; also Nib, Wegagen, Ahadu, Coopbank)"],
+          ["transinfo.wegagenbanksc.com.et:8183", "Wegagen Bank"],
+          ["abaymobile.com.et/info/", "Abay Bank"],
+          ["receipt.amharabank.com.et or transaction.amharabank.com.et", "Amhara Bank"],
+          ["online.bunnabanksc.com", "Bunna Bank"],
+          ["receipt.zamzambank.com.et/receipt/", "ZamZam Bank"],
+          ["receipt.hijradigital.com/pdf", "Hijra Bank"],
+          ["invoice.rammisbank.et/pdf", "Rammis Bank"],
+        ],
+      },
+      { type: "callout", variant: "info", title: "Hosts that don't look like the bank", text: "Some genuine hosts don't carry the bank's own name: Hijra's receipts are on receipt.hijradigital.com, Abay's on abaymobile.com.et, and KAAFI's on eBirr's shared receipt.ebirr.com. An unfamiliar host is not a sign of a fake by itself. A lookalike of a known host is: check the address letter by letter, or paste it into cheki, which only fetches hosts on this list." },
+
+      { type: "heading", id: "by-reference", text: "By the reference number's shape" },
+      { type: "text", text: "When all you have is a number, its shape narrows the bank down, but does not always settle it:" },
+      {
+        type: "table",
+        headers: ["The reference looks like", "Usually", "Watch out"],
+        rows: [
+          ["10 letters and digits starting with DET, CHQ, DAB, DJA, DEL, ADQ... (e.g. DET0SAMPLE)", "Telebirr", "Telebirr only answers Ethiopian networks"],
+          ["FT plus 10 letters and digits (e.g. FT26SAMPLE01)", "An older CBE receipt", "An Amhara Bank FT reference has the same shape (e.g. FT26001SAMPL): choose Amhara Bank for one"],
+          ["16 characters (e.g. B22WDTI00SAMPLE1)", "Dashen FT Ref", "Not the longer Transaction Ref Dashen's app also shows"],
+          ["16 characters (e.g. 108IBET250000001)", "Zemen Reference No", "Needs the last 8 digits of the payer's account too"],
+          ["16 characters (e.g. 000FTRM250000001)", "Abay Reference No", "The Reference No alone returns not found: use the share link"],
+          ["10 or 11 letters and digits (e.g. CHK0000001)", "CBE Birr receipt number", "Needs the payer's phone number too"],
+          ["Digits only (e.g. 12345678)", "A ZamZam receipt id, or a Hijra or Rammis refNo", "Choose the bank: the number alone doesn't say which"],
+        ],
+      },
+      { type: "text", text: "That is why cheki lists every bank a typed reference fits and lets you pick. A QR or a link never needs a bank chosen." },
+
+      { type: "heading", id: "by-sms", text: "By the SMS or the app" },
+      { type: "text", text: "The bank's confirmation SMS usually carries the receipt link, which settles the bank. The sender name on an SMS proves nothing on its own: SMS sender names are not authenticated on most networks, so a fake can land in the same thread as real bank messages. Use the link inside it, then check that link with the bank." },
+
+      { type: "heading", id: "then-check", text: "Then check it with that bank" },
+      { type: "text", text: "Knowing the bank only tells you where to ask. Paste the link or scan the QR on cheki.et: it asks that bank's own record and shows the amount, sender, receiver and date. Green means the bank confirmed it; anything else means not yet confirmed. Each bank's page under https://cheki.et/banks lists exactly what that bank needs; the two most common are [CBE receipt check](/banks/cbe) and [Telebirr receipt check](/banks/telebirr)." },
+    ],
+    faq: [
+      { q: "How do I know which bank a receipt is from?", a: "Look at the receipt link's host: every Ethiopian bank and wallet publishes receipts on its own fixed host (mbreciept.cbe.com.et for CBE, transactioninfo.ethiotelecom.et for Telebirr, receipt.hijradigital.com for Hijra, and so on). Paste the link or scan the QR on cheki.et and it detects the bank for you." },
+      { q: "Do I have to pick the bank on cheki?", a: "Not for a link or a QR code: those name their own bank. A typed reference often fits more than one bank's pattern, so cheki lists the matching banks and you choose one." },
+      { q: "Is an FT reference always CBE?", a: "No. An older CBE FT reference and an Amhara Bank FT reference have the same 12-character shape. If the customer paid from Amhara Bank, choose Amhara Bank; a bare FT reference is never sent to Amhara unless you do." },
+      { q: "Is a receipt link on an unfamiliar website fake?", a: "Not necessarily. Hijra, Abay and KAAFI publish receipts on hosts that don't carry the bank's own name. What matters is that the host is exactly one the bank uses; cheki only fetches the hosts it knows and rejects any other link." },
+    ],
+    related: ["ethiopian-bank-receipt-formats", "islamic-bank-receipts-zamzam-hijra-rammis", "confirm-bank-transfer-before-releasing-goods"],
+    relatedPages: ["/banks", "/endpoints"],
+    seo: {
+      title: "Which Bank Is This Receipt From? Identify an Ethiopian Receipt",
+      description: "Tell which Ethiopian bank or wallet a receipt came from by its link's host or its reference's shape. CBE, Telebirr, Dashen, Amhara, Hijra and more.",
+      keywords: ["which bank is this receipt from", "identify ethiopian bank receipt", "ethiopian receipt link domains", "FT reference which bank", "cbe or amhara FT reference", "receipt link genuine ethiopia", "fake receipt link ethiopia"],
+    },
+  },
+  {
+    slug: "islamic-bank-receipts-zamzam-hijra-rammis",
+    // Buyer question from the audit: verifying receipts from Ethiopia's
+    // Islamic banks, which most verifiers do not cover. Facts come from the
+    // manifest entries for zamzam, hijra and rammis. Each bank's own checker
+    // stays on /banks/{code}; this page compares the three.
+    title: "Verifying ZamZam, Hijra and Rammis Bank Receipts: What Each One Needs",
+    description:
+      "How to check a receipt from ZamZam Bank and Hijra Bank, Ethiopia's Islamic banks, and from Rammis Bank: which link or number each needs, what the bank's record shows, and what to do when its receipt page is down.",
+    category: "business",
+    excerpt:
+      "ZamZam and Hijra are Islamic banks; Rammis shares Hijra's receipt template. Each publishes receipts differently, and none of the three needs an account number. What to ask for, and what comes back.",
+    date: "2026-12-06",
+    updated: "2026-12-06",
+    readTime: "5 min",
+    content: [
+      { type: "text", text: "**Short answer:** ask for the receipt's QR code or link. ZamZam's link ends in a numeric receipt id; Hijra's and Rammis' QR codes link to a receipt PDF on the bank's own host. Paste it into cheki.et, a free and open-source receipt checker, and it asks that bank's record and shows the amount, the date and the parties. None of the three needs an account number. Support for all three is in beta." },
+      { type: "text", text: "ZamZam Bank and Hijra Bank are Islamic banks, both established in 2021. Rammis Bank, established in 2022, is one of Ethiopia's newest banks and uses the same receipt template as Hijra." },
+
+      { type: "heading", id: "at-a-glance", text: "The three banks at a glance" },
+      {
+        type: "table",
+        headers: ["", "ZamZam Bank", "Hijra Bank", "Rammis Bank"],
+        rows: [
+          ["Ask for", "The receipt link, or the number at its end", "The link in the receipt QR, or its refNo", "The link in the receipt QR, or its TNX-REF"],
+          ["Receipt link", "receipt.zamzambank.com.et/receipt/{id}", "receipt.hijradigital.com/pdf?refNo={number}", "invoice.rammisbank.et/pdf?refNo={number}"],
+          ["What the bank returns", "JSON", "PDF", "PDF"],
+          ["Account number needed", "No", "No", "No"],
+          ["What cheki shows", "Amount, date (no time) and the ZamZam account holder", "Amount, date, both names and both accounts", "Amount, date and both sides"],
+          ["Accounts", "Masked by cheki to the first digit and last 4", "Masked by Hijra", "Full on newer receipts; cheki masks them"],
+          ["Watch out", "The printed transaction reference does not work; only the number from the link", "The receipt does not print the refNo; it is in the QR link", "Older receipts (June 2025) print no TNX-REF; use the QR link"],
+        ],
+      },
+
+      { type: "heading", id: "zamzam", text: "ZamZam Bank" },
+      { type: "text", text: "A ZamZam receipt link (receipt.zamzambank.com.et/receipt/...) opens a web app whose data comes from ZamZam's own JSON service. cheki looks the receipt id up there and confirms that ZamZam has the record, with its amount, its date and the ZamZam account holder. The record does not say directly whether the holder paid or received: cheki infers it from the record's debit/credit flag, one reason ZamZam support is in beta. The receipt id is the number at the end of the link (8 digits on the receipts seen so far), not the transaction reference printed on the receipt." },
+      { type: "text", text: "Check one: https://cheki.et/banks/zamzam" },
+
+      { type: "heading", id: "hijra", text: "Hijra Bank" },
+      { type: "text", text: "The QR on a Hijra receipt links to a public receipt PDF on receipt.hijradigital.com. cheki reads it and shows the amount, the date, both names and both accounts, masked by Hijra. The receipt does not print the number in the link, so scan the QR or paste the link rather than typing what the receipt shows. An unknown number answers not found." },
+      { type: "text", text: "Check one: https://cheki.et/banks/hijra" },
+
+      { type: "heading", id: "rammis", text: "Rammis Bank" },
+      { type: "text", text: "Rammis receipts are PDFs on invoice.rammisbank.et, on the same template as Hijra's. The QR on the receipt is that link. Newer receipts (from December 2025) also print the number as TNX-REF, and cheki checks that the two match. Newer receipts print full account numbers; cheki masks them before showing, returning or caching anything." },
+      { type: "text", text: "Check one: https://cheki.et/banks/rammis" },
+
+      { type: "heading", id: "when-down", text: "When the receipt page is down" },
+      { type: "text", text: "Hijra's and Rammis' receipt hosts were serving an expired TLS certificate when checked on 2 December 2026; cheki reaches them through a temporary key pin until 1 January 2027. cheki's status page (https://cheki.et/status) checks each bank's receipt endpoint daily. When a bank does not answer, cheki says it could not check, never that the receipt is fake. Until it is back, open the link from the receipt QR yourself and compare the amount, the receiver and the date before you hand anything over." },
+
+      { type: "heading", id: "then-match", text: "Then match the details" },
+      { type: "text", text: "A receipt the bank confirms only proves a payment happened. Before you release goods, match the amount, the receiver (you) and the date with the sale, and keep the reference so the same receipt cannot be used twice." },
+    ],
+    faq: [
+      { q: "How do I verify a receipt from an Islamic bank in Ethiopia?", a: "Ask for the receipt's QR code or link and paste it into cheki.et. For ZamZam Bank that is the receipt.zamzambank.com.et link (or the number at its end); for Hijra Bank the receipt.hijradigital.com link in the receipt QR. cheki asks the bank's own record and shows the amount, the date and the parties. No account number is needed." },
+      { q: "Can I verify a ZamZam receipt with the reference printed on it?", a: "No. ZamZam's receipt service is looked up by the numeric id at the end of the receipt link, not by the transaction reference printed on the receipt. Ask for the link." },
+      { q: "Where is the number on a Hijra receipt?", a: "It isn't printed. It is in the link the receipt's QR code holds (receipt.hijradigital.com/pdf?refNo=...). Scan the QR or paste the link." },
+      { q: "Are Hijra and Rammis receipts the same?", a: "They use the same receipt template, as PDFs on each bank's own host. Newer Rammis receipts also print the number as TNX-REF and show full account numbers, which cheki masks." },
+    ],
+    related: ["confirm-bank-transfer-before-releasing-goods", "which-bank-is-this-receipt-from", "payment-fraud-ethiopia"],
+    relatedPages: ["/banks/zamzam", "/banks/hijra"],
+    seo: {
+      title: "Islamic Bank Receipts in Ethiopia: ZamZam, Hijra and Rammis",
+      description: "Check ZamZam, Hijra and Rammis Bank receipts against each bank's own record: which link or number each needs, what comes back, and what to do when it is down. Free.",
+      keywords: ["islamic bank receipt ethiopia", "interest-free bank receipt verification", "zamzam hijra rammis receipt", "ethiopian islamic bank transfer check", "hijra bank receipt qr", "zamzam receipt id", "rammis TNX-REF"],
+    },
+  },
+  {
+    slug: "ethiopian-mobile-money-ussd-codes",
+    // Buyer question from the audit: "ebirr code", "cbe birr code", "telebirr
+    // code", "ebirr ussd" (~3,500 GSC impressions, few clicks). Only codes
+    // confirmed on each provider's own site are listed, with that source.
+    // Not a checker page: checking a receipt stays on /banks/{code}, which
+    // every row links to.
+    title: "Ethiopian Mobile Money USSD Codes (Telebirr, CBE Birr, M-Pesa, eBirr)",
+    description:
+      "The USSD codes for Telebirr, CBE Birr, M-Pesa Ethiopia and the eBirr wallets (Kaafi, COOPay, Nib), each from the provider's own site, and why dialing one is not proof that someone paid you.",
+    category: "business",
+    excerpt:
+      "Telebirr is *127#, CBE Birr *847#, M-Pesa *733#; Kaafi Ebirr, COOPay-Ebirr and Nib E-Birr each have their own code. A code opens your own wallet. It is not proof of payment: check the receipt with the bank instead.",
+    date: "2026-12-07",
+    updated: "2026-12-07",
+    readTime: "4 min",
+    content: [
+      { type: "text", text: "**Short answer:** Telebirr is *127# (balance *127*5#), CBE Birr is *847#, M-Pesa Ethiopia is *733#, Kaafi Ebirr is *602#, COOPay-Ebirr is *841# and Nib E-Birr is *617#. Each code is taken from the provider's own website, linked below. A USSD code opens your own wallet menu on your own phone. It does not show whether a customer paid you: for that, check the customer's receipt with the bank on cheki.et, a free and open-source receipt checker." },
+
+      { type: "heading", id: "codes", text: "USSD codes by wallet" },
+      {
+        type: "table",
+        headers: ["Wallet", "Run by", "Dial", "Official source", "Check a receipt"],
+        rows: [
+          ["Telebirr", "Ethio telecom", "*127# (balance: *127*5#)", "https://ethiotelecom.et/getting-started", "[Check a Telebirr receipt](/banks/telebirr)"],
+          ["CBE Birr", "Commercial Bank of Ethiopia", "*847#", "https://combanketh.et/cbe-birr", "[Check a CBE Birr receipt](/banks/cbebirr)"],
+          ["M-Pesa Ethiopia", "Safaricom Ethiopia", "*733#", "https://m-pesa.safaricom.et/faqs", "[Check an M-Pesa receipt](/banks/mpesa)"],
+          ["Kaafi Ebirr", "KAAFI Microfinance", "*602#", "https://ebirr.com", "[Check a Kaafi Ebirr receipt](/banks/kaafi)"],
+          ["COOPay-Ebirr", "Cooperative Bank of Oromia", "*841#", "https://coopbankoromia.com.et", "[Check a COOPay-Ebirr receipt](/banks/ebirr)"],
+          ["Nib E-Birr", "Nib International Bank", "*617#", "https://nibbanksc.com", "[Check a Nib E-Birr receipt](/banks/ebirr)"],
+        ],
+      },
+      { type: "callout", variant: "info", title: "eBirr is a platform, not one wallet", text: "Kaafi Ebirr, COOPay-Ebirr and Nib E-Birr all run on the eBirr platform, but each institution has its own code. There is no single \"eBirr code\": dial the one for the institution that holds your wallet. Codes for other eBirr partners are not listed here because we could not confirm them on the institution's own site." },
+      { type: "text", text: "Whether a USSD session costs anything is set by the wallet and your mobile operator, not by cheki. The provider's page above is the place to check." },
+
+      { type: "heading", id: "not-proof", text: "A USSD code is not proof of payment" },
+      { type: "text", text: "A USSD menu shows your own wallet: your balance, your transfers, your settings. It cannot show what is in someone else's wallet, and a customer showing you their phone screen is no better than a screenshot. Screens and SMS messages can be faked, and SMS sender names are not authenticated on most networks." },
+      { type: "text", text: "The only thing that confirms a payment is the bank's or wallet's own record of the receipt. If you received the money, your own wallet history shows it too; if you can't see your history at the moment of the sale, check the customer's receipt with the bank." },
+      { type: "callout", variant: "warning", title: "Only dial codes from the provider", text: "Dial codes you got from the provider's own website, app or SIM pack. A code a stranger sends you over SMS, Telegram or a phone call can open a payment or transfer menu in your own wallet." },
+
+      { type: "heading", id: "check-receipt", text: "How to check a receipt from each wallet" },
+      {
+        type: "list",
+        items: [
+          "Telebirr: ask for the transaction number or the Payment QR on the receipt. Telebirr blocks cloud servers, so cheki.et opens the official receipt page for you to check the amount and receiver yourself. Direct checks return once a local relay is live. [Check a Telebirr receipt](/banks/telebirr) on Ethio Telecom's official receipt page.",
+          "CBE mobile banking (not CBE Birr): ask for the receipt link (mbreciept.cbe.com.et/...) or its QR. [Check a CBE receipt](/banks/cbe) against CBE's own record.",
+          "CBE Birr: ask for the receipt number and the payer's phone number, or the QR on the receipt. cheki asks CBE Birr's own server for the receipt. [Check a CBE Birr receipt](/banks/cbebirr).",
+          "M-Pesa Ethiopia: ask for the transaction number. M-Pesa blocks cloud servers, so cheki.et gives you the official receipt link to check the amount and receiver yourself. Direct checks return once a local relay is live. [Check an M-Pesa receipt](/banks/mpesa).",
+          "Kaafi Ebirr: ask for the shared receipt link (receipt.ebirr.com/kaafimf/...). [Check a Kaafi Ebirr receipt](/banks/kaafi).",
+          "COOPay-Ebirr and Nib E-Birr: ask for the shared eBirr receipt link (receipt.ebirr.com/coopay/... or receipt.ebirr.com/nib/...) and paste it on the [eBirr receipt check](/banks/ebirr) page.",
+        ],
+      },
+      { type: "text", text: "A green result on cheki means the bank or wallet confirmed the receipt. Anything else means not confirmed yet, which is not the same as fake: the bank may be down or the details may not match. Before you hand anything over, match the amount, the receiver (you) and the date with the sale." },
+    ],
+    faq: [
+      { q: "What is the Telebirr USSD code?", a: "*127#, according to Ethio telecom's getting-started page (ethiotelecom.et/getting-started). The balance check is *127*5#." },
+      { q: "What is the CBE Birr USSD code?", a: "*847#, according to the Commercial Bank of Ethiopia's CBE Birr page (combanketh.et/cbe-birr)." },
+      { q: "What is the eBirr USSD code?", a: "Each eBirr institution has its own code: Kaafi Ebirr is *602# (ebirr.com), COOPay-Ebirr from Cooperative Bank of Oromia is *841# (coopbankoromia.com.et) and Nib E-Birr is *617# (nibbanksc.com)." },
+      { q: "What is the M-Pesa Ethiopia USSD code?", a: "*733#, according to Safaricom Ethiopia's M-Pesa FAQ (m-pesa.safaricom.et/faqs)." },
+      { q: "Does dialing a USSD code prove someone paid me?", a: "No. A USSD code opens your own wallet menu; it says nothing about a customer's receipt. Check your own wallet history, or check the customer's receipt with the bank on cheki.et, and match the amount, receiver and date." },
+    ],
+    related: ["confirm-bank-transfer-before-releasing-goods", "payment-fraud-ethiopia", "which-bank-is-this-receipt-from"],
+    relatedPages: ["/banks/telebirr", "/banks/cbebirr"],
+    seo: {
+      title: "Ethiopian Mobile Money USSD Codes: Telebirr, CBE Birr, M-Pesa, eBirr",
+      description: "Telebirr *127#, CBE Birr *847#, M-Pesa *733#, Kaafi Ebirr *602#, COOPay-Ebirr *841#, Nib E-Birr *617#, each from the provider's site. Why a code is not proof of payment.",
+      keywords: ["telebirr code", "telebirr ussd code", "cbe birr code", "cbe birr ussd", "ebirr code", "ebirr ussd", "kaafi ebirr code", "coopay ebirr code", "nib ebirr code", "m-pesa ethiopia ussd code"],
     },
   },
 ];

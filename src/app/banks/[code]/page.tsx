@@ -9,7 +9,7 @@ import { ContributeBox } from "@/components/ContributeBox";
 import { getEndpointDoc } from "@/lib/manifest/endpoints";
 import { formatNeeds, primaryFormat, secondaryFormats } from "@/lib/manifest/formats";
 import { contributeLeadMode } from "@/lib/contribute";
-import { apiExampleBody, bankPageContent, bankPageJsonLd, bankPageUpdated, hasGeoSection, leadAnswer, linkOutLine, receiptTypeLabel, requiredInfoIntro } from "@/lib/bank-page-content";
+import { apiExampleBody, bankPageContent, bankPageJsonLd, bankPageUpdated, hasGeoSection, leadAnswer, officialHost, linkOutLine, receiptTypeLabel, requiredInfoIntro } from "@/lib/bank-page-content";
 import { formatGuideDate } from "@/lib/guides-index";
 import { jsonLdScript } from "@/lib/guides-seo";
 import { articles } from "@/lib/guides";
@@ -81,6 +81,7 @@ export default async function BankPage({ params }: { params: Promise<{ code: str
   const jsonLd = bankPageJsonLd(bank, allFaq);
   const updated = bankPageUpdated(bank);
   const lead = leadAnswer(bank);
+  const host = officialHost(bank);
 
   const otherBanks = banks.filter((b) => b.code !== bank.code && b.status === "live");
 
@@ -111,6 +112,12 @@ export default async function BankPage({ params }: { params: Promise<{ code: str
         {/* The direct answer to "{bank} receipt check", server-rendered above the checker. */}
         {lead && (
           <p style={{ color: "var(--ink-2)", fontSize: "16px", lineHeight: 1.6, maxWidth: "680px", marginBottom: "8px" }}>{lead}</p>
+        )}
+        {/* The official receipt host, high on the page: CBE's and Telebirr's hostnames are top queries. */}
+        {host && (
+          <p style={{ color: "var(--ink-2)", fontSize: "15px", lineHeight: 1.6, maxWidth: "680px", marginBottom: "8px" }}>
+            {host.text} <Link href={`#${host.anchor.id}`}>{host.anchor.text}</Link>
+          </p>
         )}
         <p style={{ color: "var(--ink-3)", fontSize: "13px", marginBottom: "24px" }}>
           Updated <time dateTime={updated}>{formatGuideDate(updated)}</time>

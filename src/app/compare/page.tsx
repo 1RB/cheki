@@ -4,6 +4,8 @@ import Link from "next/link";
 import { Nav, Footer } from "@/components/Chrome";
 import { DIRECT_BANK_COUNT, IN_DEVELOPMENT_BANK_COUNT, LINK_OUT_BANK_COUNT, LIVE_BANK_COUNT } from "@/lib/bank-counts";
 import {
+  CHECK_ET_AS_OF,
+  CHECK_ET_RECHECKED,
   CHEKI_PRICING,
   COMPETITORS_CHECKED,
   COMPETITOR_BANKS_LISTED,
@@ -153,8 +155,8 @@ export default function ComparePage() {
       url: "https://check.et",
       banks: banksListed("check.et"),
       pricing: COMPETITOR_PRICING["check.et"].sentence,
-      strengths: ["Bilingual (EN + Amharic)", "Polished UI, good SEO content", "Employee management, roles", "Webhooks on Pro plan", "Affiliate program (250 ETB/referral)"],
-      limitations: ["Charges for public data", "200 free verifications are one-time", "API requires business account", "No self-hosting, no open source", "Receipt source URLs hidden"],
+      strengths: ["Bilingual (EN + Amharic)", "Polished UI, good SEO content", "Employee management, roles", "Webhooks", "Affiliate program (250 ETB/referral)"],
+      limitations: [`As of ${CHECK_ET_AS_OF}, check.et is free for everyone with no paid plans, but an account is required`, "API keys need a business account", "Closed source, no self-hosting", "Receipt source URLs hidden"],
       stack: "Next.js, Vercel, Cloudflare",
     },
     {
@@ -263,13 +265,13 @@ export default function ComparePage() {
             </tbody>
           </table>
         </div>
-        <p style={noteStyle}>{chekiShortfalls()}</p>
+        <p style={noteStyle}>{chekiShortfalls()} The check.et row is as listed on its homepage on {CHECK_ET_RECHECKED}.</p>
 
         {/* Pricing */}
         <h2 style={{ fontSize: "20px", fontWeight: 800, marginBottom: "16px" }}>{t("compare.pricing")}</h2>
         <Table rows={pricingData} noted />
         <p style={noteStyle}>
-          Prices as listed on each service&apos;s public site on {COMPETITORS_CHECKED}. The signup and API key rows are as of {COMPETITOR_FACTS_AS_OF}.
+          Prices as listed on each service&apos;s public site on {COMPETITORS_CHECKED}, except check.et&apos;s, re-checked on its homepage on {CHECK_ET_RECHECKED}. The signup and API key rows are as of {COMPETITOR_FACTS_AS_OF}, except check.et&apos;s, re-checked on {CHECK_ET_RECHECKED}.
         </p>
 
         {/* Platform */}
@@ -283,7 +285,7 @@ export default function ComparePage() {
         <h2 style={{ fontSize: "20px", fontWeight: 800, marginBottom: "16px" }}>{t("compare.transparency")}</h2>
         <Table rows={openData} noted />
         <p style={noteStyle}>
-          As of {COMPETITOR_FACTS_AS_OF}, except qbirr&apos;s and verify.et&apos;s SDKs and every service&apos;s robots.txt (AI crawler access), re-checked on {COMPETITORS_CHECKED}.
+          As of {COMPETITOR_FACTS_AS_OF}, except qbirr&apos;s and verify.et&apos;s SDKs and every service&apos;s robots.txt (AI crawler access), re-checked on {COMPETITORS_CHECKED}, and check.et&apos;s open source and self-hosting rows, re-checked on {CHECK_ET_RECHECKED}.
         </p>
 
         {/* The story */}
@@ -305,7 +307,7 @@ export default function ComparePage() {
         {/* Competitor profiles */}
         <h2 id="profiles" style={{ fontSize: "22px", fontWeight: 800, marginBottom: "8px" }}>cheki vs the competition, service by service</h2>
         <p style={{ fontSize: "13px", color: "var(--ink-3)", lineHeight: 1.5, marginBottom: "20px", maxWidth: "720px" }}>
-          Prices and bank counts as listed on {COMPETITORS_CHECKED}. Strengths, limitations and stacks are as of {COMPETITOR_FACTS_AS_OF}, except mobile apps, SDKs, AI crawler access and tally&apos;s site, re-checked on {COMPETITORS_CHECKED}.
+          Prices and bank counts as listed on {COMPETITORS_CHECKED}. Strengths, limitations and stacks are as of {COMPETITOR_FACTS_AS_OF}, except mobile apps, SDKs, AI crawler access and tally&apos;s site, re-checked on {COMPETITORS_CHECKED}. check.et&apos;s price, signup, API key and licence were re-checked on its homepage on {CHECK_ET_RECHECKED}.
         </p>
         <div className="grid-2" style={{ gap: "16px", marginBottom: "40px" }}>
           {competitors.map((c) => (
