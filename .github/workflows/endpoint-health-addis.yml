@@ -1,0 +1,55 @@
+name: Endpoint health (Addis vantage)
+
+# Optional Ethiopian vantage for geo-restricted banks (Telebirr, M-Pesa).
+# Skipped unless the repository variable CHEKI_ADDIS_RUNNER is "true"; see
+# docs/status.md for the setup and its security trade-offs.
+#
+# This is its own workflow on purpose. A self-hosted runner that is offline
+# leaves its job queued (GitHub keeps a queued job up to 24 hours, and
+# timeout-minutes does not bound the queue wait), and any job that `needs`
+# it, or shares its workflow's concurrency group, would wait with it. Here it
+# only uploads a `geo-probes` artifact; the hourly run in endpoint-health.yml
+# never waits for it and uses the newest artifact only when it is fresh
+# (at most 2 hours old), so an offline runner can never stop status updates.
+#
+# It runs repo code on a self-hosted machine, so it gets a read-only token
+# that is not persisted to disk, and no secrets.
+
+on:
+  schedule:
+    - cron: "5 * * * *" # every hour at :05, ahead of the main run at :17
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One pending run at most: a newer one replaces a run still queued for an
+  # offline runner.
+  group: endpoint-health-addis
+  cancel-in-progress: true
+
+jobs:
+  probe-addis:
+    if: vars.CHEKI_ADDIS_RUNNER == 'true'
+    runs-on: [self-hosted, addis]
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci --ignore-scripts
+      - name: Probe geo-restricted banks from Addis
+        env:
+          CHEKI_RUNNER: ${{ vars.CHEKI_ADDIS_RUNNER_NAME || 'self-hosted runner (Addis Ababa, ET)' }}
+        run: npx tsx scripts/health-check.ts --only-geo --emit-probes "$RUNNER_TEMP/geo-probes.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: geo-probes
+          path: ${{ runner.temp }}/geo-probes.json
+          retention-days: 1

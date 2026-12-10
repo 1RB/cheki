@@ -61,7 +61,18 @@ export function isNotFoundCode(code: ChekiErrorCode | undefined): boolean {
 export type ChekiError =
   | { kind: "BANK_NOT_SUPPORTED"; bank: string; suggestion?: string; message?: string }
   | { kind: "REF_ERROR"; bank: string; message: string }
-  | { kind: "ENDPOINT_ERROR"; bank: string; message: string; fallbackUrl?: string }
+  | {
+      kind: "ENDPOINT_ERROR";
+      bank: string;
+      message: string;
+      fallbackUrl?: string;
+      /**
+       * Internal: what went wrong at the endpoint (no answer in time, no
+       * connection, an HTTP error). Feeds the per-bank traffic counters
+       * (src/lib/status/traffic.ts); never sent in a response.
+       */
+      cause?: "timeout" | "network" | "http";
+    }
   | {
       kind: "EXTRACTION_ERROR";
       bank: string;
@@ -75,6 +86,13 @@ export type ChekiError =
        * the receipt, so anyone can open it and see the bank's answer.
        */
       checkedUrl?: string;
+      /**
+       * Internal: cheki failed this before asking the bank (a BOA QR it could
+       * not decrypt or that lacks a checkable reference or account), so it
+       * says nothing about the bank's endpoint. Keeps it out of the traffic
+       * counters (src/lib/status/traffic.ts); never sent in a response.
+       */
+      local?: true;
     }
   | { kind: "MISSING_INPUT"; field: string; message: string }
   | { kind: "INTERNAL_ERROR"; message: string };

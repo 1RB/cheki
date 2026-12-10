@@ -38,7 +38,7 @@ export const docsFaqs: ApiFaq[] = [
   },
   {
     q: "How often is the health check updated?",
-    a: "Results are cached for 5 minutes, on the server and at the CDN, so polling more often than that returns the same snapshot. Concurrent calls share one probe of the bank endpoints.",
+    a: "Results are cached for 5 minutes, on the server and at the CDN, so polling more often than that returns the same snapshot. Concurrent calls share one probe of the bank endpoints. Separately, CI probes every bank hourly for the status page, which keeps 7 days of history; each bank's state there also comes back in /api/health.",
   },
 ];
 

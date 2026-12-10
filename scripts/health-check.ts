@@ -1,130 +1,140 @@
 /**
- * Daily endpoint health check.
+ * Hourly endpoint health check (.github/workflows/endpoint-health.yml).
  *
- *   npm run health-check                 # writes public/status.json
- *   npm run health-check -- --dry-run    # prints, writes nothing
- *   npm run health-check -- --strict     # exit 1 if a live bank is degraded
+ *   npm run health-check                          # reads and writes public/status.json (+ status-history.json next to it)
+ *   npm run health-check -- --dry-run             # prints, writes nothing
+ *   npm run health-check -- --strict              # exit 1 if a live bank is down
+ *   npm run health-check -- --previous p.json --history h.json --out-dir dir
+ *   npm run health-check -- --only-geo --emit-probes geo.json   # Addis vantage: probe geo-restricted banks only
+ *   npm run health-check -- --extra-probes geo.json             # use another vantage's results for those banks
+ *   npm run health-check -- --extra-max-age-minutes 120         # ...only when that file is at most this old
+ *   npm run health-check -- --require-previous                  # fail instead of starting over when the
+ *                                                                 previous status or history does not validate
  *
  * Each bank gets a known-fake reference; the expected error shape lives in
- * src/lib/manifest/endpoints.ts. Geo-restricted endpoints (Telebirr, M-Pesa)
- * are marked "not-checked" unless CHEKI_CHECK_GEO=1 (set it only on a runner
- * with an Ethiopian IP).
+ * src/lib/manifest/endpoints.ts. Every probe makes up to 3 attempts (0 s,
+ * 3 s, 10 s apart) and records the error code of a failure. The previous
+ * status file and the 7-day history turn this run into the status model:
+ * one failed run is "degraded", two in a row "down" (src/lib/status/model.ts).
+ *
+ * Geo-restricted endpoints (Telebirr, M-Pesa) are "not-checked" unless
+ * CHEKI_CHECK_GEO=1 (only on a runner with an Ethiopian IP, see
+ * docs/status.md) or another vantage's results are passed in.
  */
-import { writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import https from "node:https";
-import { buildProbeTargets, evaluate, isoNow, type ObservedResponse, type StatusFile } from "../src/lib/health";
-import { assertAllowedUrl } from "../src/lib/security/hosts";
+import { buildProbeTargets, isoNow } from "../src/lib/health";
+import { CI_PROBE, probeAll, type ProbeResult } from "../src/lib/status/probe";
+import { nextStatus, emptyHistory, type StatusHistory } from "../src/lib/status/model";
+import { isStatusFile, isStatusHistory } from "../src/lib/status/source";
+import { readExtraProbes } from "../src/lib/status/extra-probes";
 
-const TIMEOUT_MS = 20000;
-const MAX_BODY = 64 * 1024;
-const UA = "Mozilla/5.0 (compatible; cheki-health-check; +https://cheki.et/status)";
-
-function request(url: string, headers: Record<string, string> = {}): Promise<ObservedResponse> {
-  return new Promise((resolvePromise, reject) => {
-    // Same allowlist as the verifier: only manifest receipt hosts.
-    assertAllowedUrl(url);
-    const u = new URL(url);
-    const req = https.request(
-      {
-        hostname: u.hostname,
-        port: u.port || 443,
-        path: u.pathname + u.search,
-        method: "GET",
-        headers: { "User-Agent": UA, Accept: "*/*", ...headers },
-        // TLS is verified, as it is for real checks (/api/verify, /api/health).
-        // A certificate error here means real checks fail too, so it should
-        // show up as degraded.
-      },
-      (res) => {
-        const chunks: Buffer[] = [];
-        let size = 0;
-        let settled = false;
-        const finish = () => {
-          if (settled) return;
-          settled = true;
-          resolvePromise({
-            status: res.statusCode ?? 0,
-            contentType: String(res.headers["content-type"] ?? ""),
-            body: Buffer.concat(chunks).subarray(0, MAX_BODY).toString("utf8"),
-          });
-        };
-        res.on("data", (c: Buffer) => {
-          chunks.push(c);
-          size += c.length;
-          // Only the first MAX_BODY bytes matter; stop downloading the rest.
-          if (size >= MAX_BODY) {
-            finish();
-            res.destroy();
-          }
-        });
-        res.on("end", finish);
-        res.on("error", (e) => {
-          if (!settled) {
-            settled = true;
-            reject(e);
-          }
-        });
-      },
-    );
-    req.on("error", reject);
-    req.setTimeout(TIMEOUT_MS, () => req.destroy(new Error(`timeout after ${TIMEOUT_MS / 1000}s`)));
-    req.end();
-  });
+function arg(args: string[], name: string): string | undefined {
+  const i = args.indexOf(name);
+  return i === -1 ? undefined : args[i + 1];
 }
 
-async function probe(url: string, headers?: Record<string, string>): Promise<{ response?: ObservedResponse; error?: string }> {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      return { response: await request(url, headers) };
-    } catch (e) {
-      if (attempt === 1) return { error: e instanceof Error ? e.message : String(e) };
-      await new Promise((r) => setTimeout(r, 2000));
-    }
+function readJson(path: string | undefined): unknown {
+  if (!path || !existsSync(path)) return undefined;
+  try {
+    return JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return undefined;
   }
-  return { error: "unreachable" };
 }
 
 async function main() {
   const args = process.argv.slice(2);
   const dryRun = args.includes("--dry-run");
   const strict = args.includes("--strict");
+  const onlyGeo = args.includes("--only-geo");
   const checkGeo = process.env.CHEKI_CHECK_GEO === "1";
   const runner = process.env.CHEKI_RUNNER || (process.env.GITHUB_ACTIONS ? "GitHub Actions (ubuntu-latest)" : "local");
+  const publicDir = resolve(__dirname, "../public");
+  const outDir = arg(args, "--out-dir") ?? publicDir;
+  const prevPath = arg(args, "--previous") ?? resolve(publicDir, "status.json");
+  const historyPath = arg(args, "--history") ?? resolve(outDir, "status-history.json");
 
-  const targets = buildProbeTargets({ checkGeoRestricted: checkGeo });
-  // One request per distinct URL: a parser alias (cbe-new) and its bank's
-  // current format (cbe) probe the same endpoint, so they share one answer.
-  const seen = new Map<string, Promise<{ response?: ObservedResponse; error?: string }>>();
-  const results = await Promise.all(
-    targets.map(async (t) => {
-      if (!t.url) return evaluate(t, {}, isoNow());
-      if (!seen.has(t.url)) seen.set(t.url, probe(t.url, t.headers));
-      return evaluate(t, await seen.get(t.url)!, isoNow());
-    }),
-  );
+  // The previous run carries the 7-day history and every failure streak. When
+  // it exists (--require-previous) but does not validate, stop before probing: starting over
+  // would publish a one-run history over the real one.
+  const requirePrevious = args.includes("--require-previous");
+  const prev = readJson(prevPath);
+  const hist = readJson(historyPath);
+  if (requirePrevious && !isStatusFile(prev)) throw new Error(`--require-previous: ${prevPath} is missing or not a valid status file`);
+  if (requirePrevious && !isStatusHistory(hist)) throw new Error(`--require-previous: ${historyPath} is missing or not a valid status history`);
 
-  const file: StatusFile = {
-    generatedAt: isoNow(),
-    runner,
-    checkedGeoRestricted: checkGeo,
-    banks: results,
-  };
+  let targets = buildProbeTargets({ checkGeoRestricted: checkGeo || onlyGeo });
+  if (onlyGeo) targets = targets.filter((t) => t.bank.geoBlocked && !t.formatStatus);
+  const results: ProbeResult[] = await probeAll(targets, CI_PROBE);
 
   for (const r of results) {
-    console.log(`${r.status.padEnd(15)} ${r.id.padEnd(10)} ${r.observed ?? ""}  ${r.status === "degraded" ? r.detail : ""}`);
+    const tries = r.attempts.length > 1 ? ` (${r.attempts.length} attempts: ${r.attempts.map((a) => a.code ?? "ok").join(", ")})` : "";
+    console.log(`${r.outcome.padEnd(8)} ${r.row.id.padEnd(16)} ${r.errorCode ?? ""}${tries}  ${r.row.observed ?? ""}`);
+  }
+
+  if (onlyGeo) {
+    const out = arg(args, "--emit-probes");
+    if (!out) throw new Error("--only-geo needs --emit-probes <file>");
+    writeFileSync(out, JSON.stringify({ generatedAt: isoNow(), runner, results }, null, 2) + "\n");
+    console.log(`\nWrote ${out}`);
+    return;
+  }
+
+  // Another vantage's results (the optional Addis runner) replace this run's
+  // skipped rows for the same ids, so geo-restricted banks get a real reading.
+  // A missing, stale or malformed file is ignored (those banks stay skipped).
+  const maxAge = Number(arg(args, "--extra-max-age-minutes") ?? 120);
+  const geoIds = new Set(targets.filter((t) => t.bank.geoBlocked && !t.formatStatus).map((t) => t.id));
+  const extra = readExtraProbes(readJson(arg(args, "--extra-probes")), {
+    now: Date.now(),
+    maxAgeMs: (Number.isFinite(maxAge) && maxAge > 0 ? maxAge : 120) * 60 * 1000,
+    allowIds: geoIds,
+  });
+  if (extra.reason) console.log(`Extra probes not used: ${extra.reason}`);
+  let usedExtra = false;
+  if (extra.results.length > 0) {
+    const byId = new Map(extra.results.map((r) => [r.row.id, r]));
+    for (let i = 0; i < results.length; i++) {
+      const e = byId.get(results[i].row.id);
+      if (e && results[i].outcome === "skipped" && e.outcome !== "skipped") {
+        results[i] = e;
+        usedExtra = true;
+      }
+    }
+  }
+
+  const { status, history } = nextStatus({
+    previous: isStatusFile(prev) ? prev : undefined,
+    history: isStatusHistory(hist) ? (hist as StatusHistory) : emptyHistory(),
+    results,
+    at: isoNow(),
+    runner: usedExtra && extra.runner ? `${runner} + ${extra.runner}` : runner,
+    checkedGeoRestricted: checkGeo || usedExtra,
+  });
+
+  console.log("");
+  for (const b of status.banks) {
+    console.log(`${b.status.padEnd(15)} ${b.id.padEnd(16)} ${b.uptime7d !== undefined ? `${b.uptime7d}% of ${b.runs7d} runs` : ""}`);
   }
 
   if (!dryRun) {
-    const out = resolve(__dirname, "../public/status.json");
-    writeFileSync(out, JSON.stringify(file, null, 2) + "\n");
-    console.log(`\nWrote ${out}`);
+    mkdirSync(outDir, { recursive: true });
+    const sOut = resolve(outDir, "status.json");
+    const hOut = resolve(outDir, "status-history.json");
+    writeFileSync(sOut, JSON.stringify(status, null, 2) + "\n");
+    // Compact: one line per run keeps the file small and diffs readable.
+    writeFileSync(
+      hOut,
+      `{"schemaVersion":1,"windowDays":${history.windowDays},"runs":[\n${history.runs.map((r) => JSON.stringify(r)).join(",\n")}\n]}\n`,
+    );
+    console.log(`\nWrote ${sOut} and ${hOut}`);
   }
 
   // A legacy format's host going away is expected over time; only current formats fail --strict.
-  const degradedLive = results.filter((r) => r.status === "degraded" && r.manifestStatus === "live" && !r.formatStatus);
-  if (degradedLive.length > 0) {
-    console.log(`\n::warning::Degraded live endpoints: ${degradedLive.map((r) => r.id).join(", ")}`);
+  const downLive = status.banks.filter((r) => r.status === "down" && r.manifestStatus === "live" && !r.formatStatus);
+  if (downLive.length > 0) {
+    console.log(`\n::warning::Live endpoints down (2+ failed runs): ${downLive.map((r) => `${r.id} (${r.errorCode})`).join(", ")}`);
     if (strict) process.exit(1);
   }
 }
@@ -133,3 +143,4 @@ main().catch((e) => {
   console.error(e);
   process.exit(1);
 });
+
