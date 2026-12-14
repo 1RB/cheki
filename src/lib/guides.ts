@@ -589,6 +589,7 @@ export const articles: Article[] = [
         ],
       },
       { type: "text", text: "The Reference No on its own returns not found: Zemen puts the payer account's last 8 digits in front of it. The receipt masks that account (103****1234), so a merchant should ask for the share link or QR." },
+      { type: "text", text: "[Check a Zemen Bank receipt](/banks/zemen)" },
 
       { type: "heading", text: "CBE Birr" },
       {
@@ -681,6 +682,7 @@ export const articles: Article[] = [
         ],
       },
       { type: "text", text: "The share id is 24 letters and digits: the 16-character Reference No printed on the receipt, then the first 4 digits of the account the record is filed under, the debit/credit flag and the transaction code, so the printed Reference No on its own never answers. The record names both sides with account numbers that Wegagen does not always mask and that cheki masks itself, the amount, the date (Addis Ababa time) and Wegagen's own reference. The receipt page's QR carries the same share link inside its prose, so cheki reads the id out of it and checks it exactly like a pasted link. The service answers intermittently, so cheki retries once, which is why support is in beta." },
+      { type: "text", text: "[Check a Wegagen Bank receipt](/banks/wegagen)" },
 
       { type: "heading", text: "KAAFI Microfinance (beta)" },
       {
@@ -696,6 +698,7 @@ export const articles: Article[] = [
         ],
       },
       { type: "text", text: "KAAFI's receipts are eBirr pages in a bilingual layout (Amharic and English labels, each value in the row under its label). The page prints a 12-digit receipt number but never the token in the link, so the match rests on eBirr answering that token under KAAFI's tenant, and cheki also requires KAAFI's name on the page. The sender's and receiver's wallet numbers are masked by cheki. Two real receipts have been checked, which is why KAAFI support is in beta." },
+      { type: "text", text: "[Check a KAAFI Microfinance receipt](/banks/kaafi)" },
 
       { type: "heading", text: "Abay Bank (beta)" },
       {
@@ -711,6 +714,7 @@ export const articles: Article[] = [
         ],
       },
       { type: "text", text: "The Reference No printed on the receipt does not work on its own: Abay's token adds 11 digits, which end with the digits the receipt shows for the payer account, so they are probably the end of that account. cheki checks that the page's Reference No equals the token's first 16 characters and shows the amount, the date, both sides (accounts masked by Abay) and the fee. Two real receipts have been checked, which is why Abay support is in beta." },
+      { type: "text", text: "[Check an Abay Bank receipt](/banks/abay)" },
 
       { type: "heading", text: "Hijra Bank and Rammis Bank (beta)" },
       {
@@ -727,6 +731,7 @@ export const articles: Article[] = [
         ],
       },
       { type: "text", text: "Both banks use the same receipt template from the same vendor: the QR printed on the receipt links to a public PDF. Hijra's receipt does not print the refNo, so the match rests on Hijra answering that refNo; newer Rammis receipts print it as TNX-REF, and cheki requires it to match. Rammis' newer layout prints full account numbers, which cheki masks. refNos look sequential, so cheki checks one at a time and never a range. Since November 2026 both receipt hosts have served expired (otherwise valid) TLS certificates (Hijra's since 2026-11-10, Rammis' since 2026-11-22); cheki verifies them via a temporary key pin while the bank's certificate is expired (pin expires 2027-01-01): only those two hosts, only the bank's own key, and the chain and hostname are still checked." },
+      { type: "text", text: "[Check a Hijra Bank receipt](/banks/hijra) or [check a Rammis Bank receipt](/banks/rammis)." },
 
       { type: "heading", text: "Amhara Bank (beta)" },
       {
@@ -1601,15 +1606,15 @@ export const articles: Article[] = [
 
       { type: "heading", id: "zamzam", text: "ZamZam Bank" },
       { type: "text", text: "A ZamZam receipt link (receipt.zamzambank.com.et/receipt/...) opens a web app whose data comes from ZamZam's own JSON service. cheki looks the receipt id up there and confirms that ZamZam has the record, with its amount, its date and the ZamZam account holder. The record does not say directly whether the holder paid or received: cheki infers it from the record's debit/credit flag, one reason ZamZam support is in beta. The receipt id is the number at the end of the link (8 digits on the receipts seen so far), not the transaction reference printed on the receipt." },
-      { type: "text", text: "Check one: https://cheki.et/banks/zamzam" },
+      { type: "text", text: "[Check a ZamZam Bank receipt](/banks/zamzam)" },
 
       { type: "heading", id: "hijra", text: "Hijra Bank" },
       { type: "text", text: "The QR on a Hijra receipt links to a public receipt PDF on receipt.hijradigital.com. cheki reads it and shows the amount, the date, both names and both accounts, masked by Hijra. The receipt does not print the number in the link, so scan the QR or paste the link rather than typing what the receipt shows. An unknown number answers not found." },
-      { type: "text", text: "Check one: https://cheki.et/banks/hijra" },
+      { type: "text", text: "[Check a Hijra Bank receipt](/banks/hijra)" },
 
       { type: "heading", id: "rammis", text: "Rammis Bank" },
       { type: "text", text: "Rammis receipts are PDFs on invoice.rammisbank.et, on the same template as Hijra's. The QR on the receipt is that link. Newer receipts (from December 2025) also print the number as TNX-REF, and cheki checks that the two match. Newer receipts print full account numbers; cheki masks them before showing, returning or caching anything." },
-      { type: "text", text: "Check one: https://cheki.et/banks/rammis" },
+      { type: "text", text: "[Check a Rammis Bank receipt](/banks/rammis)" },
 
       { type: "heading", id: "when-down", text: "When the receipt page is down" },
       { type: "text", text: "Hijra's and Rammis' receipt hosts were serving an expired TLS certificate when checked on 2 December 2026; cheki reaches them through a temporary key pin until 1 January 2027. cheki's status page (https://cheki.et/status) checks each bank's receipt endpoint daily. When a bank does not answer, cheki says it could not check, never that the receipt is fake. Until it is back, open the link from the receipt QR yourself and compare the amount, the receiver and the date before you hand anything over." },
@@ -1686,10 +1691,10 @@ export const articles: Article[] = [
       { type: "text", text: "A green result on cheki means the bank or wallet confirmed the receipt. Anything else means not confirmed yet, which is not the same as fake: the bank may be down or the details may not match. Before you hand anything over, match the amount, the receiver (you) and the date with the sale." },
     ],
     faq: [
-      { q: "What is the Telebirr USSD code?", a: "*127#, according to Ethio telecom's getting-started page (ethiotelecom.et/getting-started). The balance check is *127*5#." },
-      { q: "What is the CBE Birr USSD code?", a: "*847#, according to the Commercial Bank of Ethiopia's CBE Birr page (combanketh.et/cbe-birr)." },
+      { q: "What is the Telebirr USSD code?", a: "*127#, according to Ethio telecom's getting-started page (https://ethiotelecom.et/getting-started). The balance check is *127*5#." },
+      { q: "What is the CBE Birr USSD code?", a: "*847#, according to the Commercial Bank of Ethiopia's CBE Birr page (https://combanketh.et/cbe-birr)." },
       { q: "What is the eBirr USSD code?", a: "Each eBirr institution has its own code: Kaafi Ebirr is *602# (ebirr.com), COOPay-Ebirr from Cooperative Bank of Oromia is *841# (coopbankoromia.com.et) and Nib E-Birr is *617# (nibbanksc.com)." },
-      { q: "What is the M-Pesa Ethiopia USSD code?", a: "*733#, according to Safaricom Ethiopia's M-Pesa FAQ (m-pesa.safaricom.et/faqs)." },
+      { q: "What is the M-Pesa Ethiopia USSD code?", a: "*733#, according to Safaricom Ethiopia's M-Pesa FAQ (https://m-pesa.safaricom.et/faqs)." },
       { q: "Does dialing a USSD code prove someone paid me?", a: "No. A USSD code opens your own wallet menu; it says nothing about a customer's receipt. Check your own wallet history, or check the customer's receipt with the bank on cheki.et, and match the amount, receiver and date." },
     ],
     related: ["confirm-bank-transfer-before-releasing-goods", "payment-fraud-ethiopia", "which-bank-is-this-receipt-from"],
