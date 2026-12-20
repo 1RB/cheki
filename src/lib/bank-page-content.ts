@@ -232,7 +232,12 @@ function accountAnswer(b: Bank): string {
     return `Yes. ${b.shortName}'s receipt record is looked up by the ${refNoun(b)} plus the last ${digits} digits of the account on the receipt. Without the account digits, ${b.shortName} returns no receipt.`;
   }
   if (needsPhone) return `No account number, but ${b.shortName} needs the payer's phone number (09XXXXXXXX or 2519XXXXXXXX) with the ${refNoun(b)}, unless you send the receipt QR code or link, which carries both.`;
-  if (primary?.inputs[0]?.name === "link") return `No. The ${refNoun(b)} carries everything ${b.shortName} needs, so paste the whole link or scan the receipt QR. cheki reads the receipt from ${b.shortName}'s own record and shows ${whatItShows(b)}.`;
+  if (primary?.inputs[0]?.name === "link") {
+    const after = b.geoBlocked
+      ? "cheki.et gives you the official receipt link back, since the bank blocks cloud servers."
+      : `cheki reads the receipt from ${b.shortName}'s own record and shows ${whatItShows(b)}.`;
+    return `No. The ${refNoun(b)} carries everything ${b.shortName} needs, so paste the whole link or scan the receipt QR. ${after}`;
+  }
   return `No. ${b.shortName} only needs the ${refNoun(b)}. The receipt comes back as ${withArticle(receiptTypeLabel(b))} and cheki shows ${whatItShows(b)}.`;
 }
 
@@ -241,7 +246,9 @@ function generatedVerify(b: Bank): { sections: BankSection[]; faq: BankFaq[] } {
     faq: [
       {
         q: `How do I verify ${withArticle(b.shortName)} receipt?`,
-        a: `${howToSubmit(b)}, and click Verify. cheki fetches the receipt from ${b.shortName}'s public endpoint and shows you what ${b.shortName}'s record says.`,
+        a: b.geoBlocked
+          ? `${howToSubmit(b)}, and click Verify. ${b.shortName}'s receipt host blocks cloud servers, so cheki.et gives you the official receipt link to open on a phone on an Ethiopian network and compare the amount, the receiver and the date.`
+          : `${howToSubmit(b)}, and click Verify. cheki fetches the receipt from ${b.shortName}'s public endpoint and shows you what ${b.shortName}'s record says.`,
       },
       {
         q: `Do I need an account number to verify ${b.shortName}?`,
@@ -998,6 +1005,17 @@ function receiptHosts(b: Bank): string[] {
   return [...new Set(hosts)];
 }
 
+/**
+ * How a geo-blocked bank's receipt link reads: Telebirr's is host/receipt/
+ * plus the transaction number; others follow their format's link template
+ * (Berhan: host/ereceipt/{id}.pdf).
+ */
+function geoLinkShape(b: Bank, host: string): string {
+  const link = primaryFormat(b)?.link;
+  if (b.code === "telebirr" || !link) return `${host}/receipt/ followed by the transaction number`;
+  return link.replace(/^https:\/\//, "").replace("{ref}", "{id}");
+}
+
 const orList = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}`);
 
 /**
@@ -1021,7 +1039,7 @@ function everyBankFaq(b: Bank): BankFaq[] {
     out.push({
       q: `Is ${hosts[0]} ${s}'s real receipt site?`,
       a: b.geoBlocked
-        ? `Yes. ${hosts[0]} is the official receipt page for ${s}: ${hosts[0]}/receipt/ followed by the transaction number, the link in the ${s} SMS. cheki only recognises ${s} receipt links on that exact host, and opens that official page for you. A link on any other address, however close the spelling, is not ${withArticle(s)} receipt link cheki recognises: treat it as suspect.`
+        ? `Yes. ${hosts[0]} is the official receipt page for ${s}: ${geoLinkShape(b, hosts[0])}, the link in the ${s} SMS. cheki only recognises ${s} receipt links on that exact host, and opens that official page for you. A link on any other address, however close the spelling, is not ${withArticle(s)} receipt link cheki recognises: treat it as suspect.`
         : `Yes. ${orList(hosts)} ${hosts.length > 1 ? "are the addresses" : "is the address"} ${s}'s receipt links use. cheki only recognises ${s} receipt links on ${hosts.length > 1 ? "those exact hosts" : "that exact host"}: paste the whole link into cheki to check it against ${s}'s record. A link on any other address, however close the spelling, is not ${withArticle(s)} receipt link cheki recognises: treat it as suspect.`,
     });
   }

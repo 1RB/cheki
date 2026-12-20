@@ -6,7 +6,7 @@
 
 **Check an Ethiopian bank or mobile money receipt with the bank that issued it. Free, open source, no signup, no API key.**
 
-Checks CBE, Bank of Abyssinia (BOA), Dashen, Awash, CBE Birr, Siinqee, eBirr, Wegagen, KAAFI, Abay, Bunna, ZamZam, Hijra, Rammis, Amhara and Zemen receipts directly with the bank, and opens the official receipt page for Telebirr and M-Pesa.
+Checks CBE, Bank of Abyssinia (BOA), Dashen, Awash, CBE Birr, Siinqee, eBirr, Wegagen, KAAFI, Abay, Bunna, ZamZam, Hijra, Rammis, Amhara and Zemen receipts directly with the bank, and opens the official receipt page for Telebirr, M-Pesa and Berhan.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/1RB/cheki/ci.yml?branch=main&style=flat&label=CI&logo=github)](https://github.com/1RB/cheki/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/cheki-verify?style=flat&label=npm&logo=npm&color=CB383D)](https://www.npmjs.com/package/cheki-verify)
@@ -58,13 +58,13 @@ The receipt in these screenshots is made up. The verify call was answered with a
    - a BOA QR code the bank could not confirm (`verified: false, decodedOnly: true`)
    - receipt text you pasted, or a page sent by the bookmarklet (`parsed: true, source: "client-supplied"`): cheki can read it, but the bank did not confirm it
 
-Telebirr and M-Pesa block cloud servers, and the hosted API does not run in Ethiopia, so cheki.et does not check them itself: the API answers 502 with `fallbackUrl` (the official receipt page), and the site opens that page for you to check the amount and receiver yourself. You can paste the page back or send it with the bookmarklet; that result is read, never verified. Direct checks return once a local relay is live. A copy self-hosted on an Ethiopian network checks them directly today.
+Telebirr, M-Pesa and Berhan block cloud servers, and the hosted API does not run in Ethiopia, so cheki.et does not check them itself: the API answers 502 with `fallbackUrl` (the official receipt page), and the site opens that page for you to check the amount and receiver yourself. You can paste the page back or send it with the bookmarklet; that result is read, never verified. Direct checks return once a local relay is live. A copy self-hosted on an Ethiopian network checks them directly today.
 
 Confirmed results are cached in memory for 6 hours, so checking the same receipt again returns `cached: true` without another bank request. Failures are never cached.
 
 ## Supported banks
 
-**18 live banks** (12 in beta) and 13 in research. From cheki.et, 16 are checked directly with the bank; Telebirr and M-Pesa go through their official receipt pages until a local relay exists. The source of truth is [`src/lib/manifest/banks.json`](src/lib/manifest/banks.json); `GET /api/banks` returns it, including each bank's receipt formats, current first.
+**19 live banks** (13 in beta) and 12 in research. From cheki.et, 16 are checked directly with the bank; Telebirr, M-Pesa and Berhan go through their official receipt pages until a local relay exists. The source of truth is [`src/lib/manifest/banks.json`](src/lib/manifest/banks.json); `GET /api/banks` returns it, including each bank's receipt formats, current first.
 
 | Bank | `id` | What to send | Notes |
 |------|------|--------------|-------|
@@ -86,15 +86,16 @@ Confirmed results are cached in memory for 6 hours, so checking the same receipt
 | Hijra Bank | `hijra` | Receipt QR link (`receipt.hijradigital.com/pdf?refNo=…`) or the refNo | Beta. The receipt does not print the refNo. Hijra's receipt host serves an expired certificate: verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-01-01 |
 | Rammis Bank | `rammis` | Receipt QR link (`invoice.rammisbank.et/pdf?refNo=…`) or the refNo (TNX-REF on newer receipts) | Beta. Rammis' receipt host serves an expired certificate: verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-01-01 |
 | Amhara Bank | `amhara` | Receipt link (`receipt.amharabank.com.et/?trx=…`), the receipt QR, or the 12-character FT reference | Beta. A typed FT reference needs `amhara` named: it has the shape of an older CBE FT reference. Full account numbers are masked by cheki |
+| Berhan Bank | `berhan` | Receipt link (`transactioninfo.berhanonline.et/ereceipt/….pdf`) or the receipt id in it | Beta. Blocks cloud servers: cheki.et gives the receipt link back. The Reference no printed on the receipt is not the id in the link |
 
 References are not case-sensitive for CBE FT references, BOA, Telebirr, M-Pesa, Dashen, CBE Birr and Amhara, whose receipts print them in capitals: `det0sample` is checked as `DET0SAMPLE`, and spaces or dashes typed inside are dropped. CBE Receipt IDs, Awash and eBirr links and Siinqee references are used exactly as given; ZamZam ids and Hijra / Rammis refNos only lose spaces (a dash is kept, so `1-9` is rejected) (Abay tokens are uppercased); Bunna tokens keep their case (only their URL encoding is normalised).
 
 Beta means the bank is live but not yet confirmed with enough real receipts. [cheki.et/endpoints](https://cheki.et/endpoints) shows every format with a dated changelog, and [cheki.et/status](https://cheki.et/status) shows the hourly endpoint health check, with 7-day uptime and the last error per bank ([how it works](docs/status.md)).
 
 <details>
-<summary>In research (13)</summary>
+<summary>In research (12)</summary>
 
-These need a receipt and an endpoint: Nib, Ahadu, Addis International, Berhan, Enat, Global Bank Ethiopia, Lion International, Oromia International, Hibret, Shabelle, Goh Betoch, Tsedey, Gadaa.
+These need a receipt and an endpoint: Nib, Ahadu, Addis International, Enat, Global Bank Ethiopia, Lion International, Oromia International, Hibret, Shabelle, Goh Betoch, Tsedey, Gadaa.
 
 </details>
 
@@ -197,7 +198,7 @@ The TypeScript SDK is also on GitHub Packages as [`@1rb/cheki-verify`](https://g
 
 - **`verified` is the only success signal.** Each SDK has a helper: `isVerified()`, `is_verified`, `IsVerified()`.
 - **QR codes go in `qrData`:** a BOA inter-bank receipt QR (bank `boa`), the Payment QR code on a Telebirr receipt (bank `telebirr`), the QR on a CBE Birr receipt (bank `cbebirr`: a receipt link carrying the receipt number and payer phone, so no phone number is needed), a Bunna receipt link QR (bank `bunna`) a Wegagen receipt QR (bank `wegagen`: the share link inside it is read for its `?id=`) and an Amhara receipt QR (bank `amhara`: the QR's JSON text sent as a string, not an object, e.g. `{"bank":"amhara","qrData":"{\"transactionId\":\"FT26001SAMPL\"}"}`; only `transactionId` is read). The server reads the reference out of the QR and checks it with the bank; a QR on its own never verifies.
-- **Banks are identified by `id`** (`code` is kept as a deprecated alias). `beta` is true for M-Pesa, CBE Birr, Siinqee, Wegagen, KAAFI, Abay, Bunna, ZamZam, Hijra, Rammis, Amhara and Zemen today. Results carry `orderId` when the receipt has one (CBE Birr).
+- **Banks are identified by `id`** (`code` is kept as a deprecated alias). `beta` is true for M-Pesa, CBE Birr, Siinqee, Wegagen, KAAFI, Abay, Bunna, ZamZam, Hijra, Rammis, Amhara, Zemen and Berhan today. Results carry `orderId` when the receipt has one (CBE Birr).
 - **Batch: at most 20 receipts**, checked before sending. Send long lists in chunks of 15 or fewer (`RECOMMENDED_BATCH_CHUNK`): every receipt also counts toward the verify limit, the whole batch has 60 s on the server, and a batch is never retried.
 - **Typed errors** for 429 (with the `Retry-After` seconds) and 413, and the server's `error` text and `fallbackUrl` (geo-blocked banks) on every API error.
 - **Timeouts and retries:** each attempt waits up to 65 s. At most one retry, and only where it is safe: `GET` requests on a network error or 5xx; verify on a network error or a 429/503 with a `Retry-After` of 60 s or less; a batch only on a 429/503 with a short `Retry-After`. The server makes at most 2 attempts per bank fetch, so one SDK call reaches a bank at most 4 times.
@@ -311,7 +312,7 @@ Base URL `https://cheki.et`. No authentication. Full reference: [cheki.et/docs](
 
 ## Self-hosting and development
 
-Run your own copy with Docker (on an Ethiopian IP this also reaches Telebirr and M-Pesa):
+Run your own copy with Docker (on an Ethiopian IP this also reaches Telebirr, M-Pesa and Berhan):
 
 ```bash
 git clone https://github.com/1RB/cheki.git

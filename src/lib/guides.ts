@@ -170,7 +170,7 @@ export const articles: Article[] = [
     slug: "free-receipt-verification-no-api-key",
     title: "Free Ethiopian Receipt Verification Without API Keys or Signup",
     description:
-      `Verify CBE, BOA and other Ethiopian bank receipts for free with no signup and no API key, under fair per-IP rate limits; Telebirr and M-Pesa open on their official receipt pages. How cheki compares with check.et, verify.et and the paid services, as of ${CHECK_ET_AS_OF}.`,
+      `Verify CBE, BOA and other Ethiopian bank receipts for free with no signup and no API key, under fair per-IP rate limits; Telebirr, M-Pesa and Berhan open on their official receipt pages. How cheki compares with check.et, verify.et and the paid services, as of ${CHECK_ET_AS_OF}.`,
     category: "comparison",
     excerpt:
       `As of ${CHECK_ET_AS_OF}, check.et is free but needs an account and a business API key, and verify.et's API plans start at 500 ETB/month. All of them read the same public bank endpoints cheki reads with no signup and no key. Here's the complete guide to free verification.`,
@@ -219,7 +219,7 @@ export const articles: Article[] = [
         items: [
           { title: "Go to cheki.et", text: "No signup, no login, no account creation. Just open the page and start verifying." },
           { title: "Paste your receipt reference or URL", text: "Paste the CBE receipt link (or its Receipt ID), a transaction ID for Telebirr, or any full receipt URL. cheki auto-detects the bank. An older CBE receipt with only an FT reference also needs the last 8 digits of the receiving account." },
-          { title: "Click Verify", text: "cheki fetches the receipt from the bank's public endpoint and shows you the result in 1-3 seconds. For Telebirr and M-Pesa, which block cloud servers, it opens the official receipt page instead." },
+          { title: "Click Verify", text: "cheki fetches the receipt from the bank's public endpoint and shows you the result in 1-3 seconds. For Telebirr, M-Pesa and Berhan, which block cloud servers, it opens the official receipt page instead." },
           { title: "Review the data", text: "You'll see the sender name, receiver name, amount, date, and source URL. Copy the JSON if you need it for your records." },
         ],
       },
@@ -292,7 +292,7 @@ export const articles: Article[] = [
           { title: "Record the reference", text: "Keep every reference you accept, so the same receipt cannot be used twice." },
         ],
       },
-      { type: "text", text: "If the bank has no record of the reference, the payment is not confirmed: do not accept the receipt. Telebirr and M-Pesa block cloud servers, so for those cheki opens the official receipt page instead: open it on a phone on an Ethiopian network and check the amount, the receiver and the date there rather than accepting the screenshot." },
+      { type: "text", text: "If the bank has no record of the reference, the payment is not confirmed: do not accept the receipt. Telebirr, M-Pesa and Berhan block cloud servers, so for those cheki opens the official receipt page instead: open it on a phone on an Ethiopian network and check the amount, the receiver and the date there rather than accepting the screenshot." },
 
       { type: "heading", text: "The 6 most common fraud tactics in Ethiopia" },
 
@@ -385,7 +385,7 @@ export const articles: Article[] = [
     slug: "ethiopian-bank-receipt-formats",
     title: "Ethiopian Bank Receipt Formats: A Complete Reference",
     description:
-      "Ethiopian bank receipt reference formats, endpoint URLs and response types in one place: CBE, Telebirr, BOA, M-Pesa, Dashen, Awash, CBE Birr, Siinqee, eBirr, ZamZam, Bunna, Wegagen, KAAFI, Abay, Hijra, Rammis, Amhara and Zemen.",
+      "Ethiopian bank receipt reference formats, endpoint URLs and response types in one place: CBE, Telebirr, BOA, M-Pesa, Dashen, Awash, CBE Birr, Siinqee, eBirr, ZamZam, Bunna, Wegagen, KAAFI, Abay, Hijra, Rammis, Amhara, Zemen and Berhan.",
     category: "technical",
     excerpt:
       `A reference for Ethiopian bank receipt formats. Reference patterns, endpoint URLs, required fields, and response types for the ${LIVE_BANK_COUNT} live banks and wallets (${DIRECT_BANK_COUNT} checked directly from cheki.et), plus the ones still in research.`,
@@ -420,6 +420,7 @@ export const articles: Article[] = [
           ["Hijra (beta)", "PDF", "The link in the receipt QR (receipt.hijradigital.com/pdf?refNo=...) or the refNo"],
           ["Rammis (beta)", "PDF", "The link in the receipt QR (invoice.rammisbank.et/pdf?refNo=...) or the refNo (TNX-REF on newer receipts)"],
           ["Amhara (beta)", "JSON", "The receipt link (receipt.amharabank.com.et/?trx=...), the receipt QR code, or the FT reference with Amhara Bank chosen"],
+          ["Berhan (beta)", "PDF", "The receipt link (transactioninfo.berhanonline.et/ereceipt/...pdf); Ethiopian networks only, so cheki.et gives the link back"],
         ],
       },
       { type: "text", text: "The sections below give each bank's endpoint, reference pattern and the fields its receipt carries." },
@@ -744,6 +745,21 @@ export const articles: Article[] = [
       },
       { type: "text", text: "Amhara's receipt page reads its data from a public JSON service keyed by the FT reference printed on the receipt. That reference has the same shape as an older CBE FT reference, so cheki never guesses Amhara from a typed reference: choose Amhara Bank, or paste the receipt link or scan the QR, which name the bank themselves. The receipt QR is a small JSON object; cheki reads only the transaction id from it. cheki requires the record's reference to equal the one asked for, shows the amount, the date and both sides (for transfers to and from other banks the counterparty comes from Amhara's sender and receiver fields, not its settlement account) and masks every account number, which Amhara returns in full. Two real receipts have been checked, which is why Amhara support is in beta." },
 
+      { type: "heading", text: "Berhan Bank (beta)" },
+      {
+        type: "table",
+        headers: ["Field", "Value"],
+        rows: [
+          ["URL format", "https://transactioninfo.berhanonline.et/ereceipt/{RECEIPT_ID}.pdf"],
+          ["Receipt id", "Letters and digits (17 digits on the link seen). Not the Reference no printed on the receipt"],
+          ["Response format", "PDF (a one-page Customer Advice with Amharic/English labels)"],
+          ["Input needed", "The receipt link from the Berhan SMS or online banking"],
+          ["Account number required", "No"],
+          ["Geo-blocked", "Yes: the host refuses cloud servers, so cheki.et gives the receipt link back"],
+        ],
+      },
+      { type: "text", text: "Berhan's receipt link points at a PDF on berhanonline.et, not on the bank's main domain. The id in the link is a different number from the Reference no printed on the receipt, so only the link works. The host only answers Ethiopian networks: cheki.et hands you the link to open on a phone, and a copy of cheki on an Ethiopian network reads the PDF (payer, receiver, amount, date, status). The layout comes from one real receipt, so Berhan is in beta." },
+
       { type: "heading", text: "Other Ethiopian banks (researching)" },
       { type: "text", text: `These are in development: cheki does not yet have a confirmed public receipt endpoint for them, or has not seen a real receipt that its parser reads. ${inDevelopmentBankList()}.` },
       { type: "callout", variant: "tip", title: "Help us add more banks", text: "If you have a receipt from one of these banks with a QR code or receipt link, use the private Help us add box on that bank's page at https://cheki.et/banks. It goes to the maintainers and is not published. In public, open a bank request issue with only the host and a redacted pattern (every reference, token and account replaced with X), never a full link or reference." },
@@ -780,7 +796,7 @@ export const articles: Article[] = [
     relatedPages: ["/endpoints", "/banks"],
     seo: {
       title: "Ethiopian Bank Receipt Formats: Complete Reference",
-      description: "Ethiopian bank receipt reference formats, endpoint URLs and response types: CBE, Telebirr, BOA, M-Pesa, Dashen, Awash, CBE Birr, Siinqee, eBirr, ZamZam, Bunna, Wegagen, KAAFI, Abay, Hijra, Rammis, Amhara and Zemen.",
+      description: "Ethiopian bank receipt reference formats, endpoint URLs and response types: CBE, Telebirr, BOA, M-Pesa, Dashen, Awash, CBE Birr, Siinqee, eBirr, ZamZam, Bunna, Wegagen, KAAFI, Abay, Hijra, Rammis, Amhara, Zemen and Berhan.",
       keywords: ["ethiopian bank receipt format", "ethiopian bank receipt formats", "cbe receipt format", "telebirr receipt format", "boa receipt json", "CBE FT reference", "telebirr transaction ID format", "BOA receipt endpoint", "ethiopian bank API", "receipt verification reference pattern"],
     },
   },
@@ -1447,7 +1463,7 @@ export const articles: Article[] = [
           ["Decoded or parsed only", "cheki read the QR or the pasted text, but the bank did not confirm it", "Not proof of payment. Ask for the receipt link"],
         ],
       },
-      { type: "text", text: "A failed check never means fake on its own. It means not confirmed. Telebirr and M-Pesa only answer Ethiopian networks, so for those cheki opens the official receipt page: open it on a phone on mobile data or local Wi-Fi, and compare the amount, the receiver and the date there. You can also check a Telebirr payment in the Telebirr app under Accounts, then Verify Payment." },
+      { type: "text", text: "A failed check never means fake on its own. It means not confirmed. Telebirr, M-Pesa and Berhan only answer Ethiopian networks, so for those cheki opens the official receipt page: open it on a phone on mobile data or local Wi-Fi, and compare the amount, the receiver and the date there. You can also check a Telebirr payment in the Telebirr app under Accounts, then Verify Payment." },
 
       { type: "heading", id: "at-the-counter", text: "At the counter" },
       { type: "list", items: [
@@ -1524,6 +1540,7 @@ export const articles: Article[] = [
           ["receipt.zamzambank.com.et/receipt/", "ZamZam Bank"],
           ["receipt.hijradigital.com/pdf", "Hijra Bank"],
           ["invoice.rammisbank.et/pdf", "Rammis Bank"],
+          ["transactioninfo.berhanonline.et/ereceipt/", "Berhan Bank"],
         ],
       },
       { type: "callout", variant: "info", title: "Hosts that don't look like the bank", text: "Some genuine hosts don't carry the bank's own name: Hijra's receipts are on receipt.hijradigital.com, Abay's on abaymobile.com.et, and KAAFI's on eBirr's shared receipt.ebirr.com. An unfamiliar host is not a sign of a fake by itself. A lookalike of a known host is: check the address letter by letter, or paste it into cheki, which only fetches hosts on this list." },

@@ -4,6 +4,13 @@ Every cheki SDK ships the same version: npm `cheki-verify` (and `@1rb/cheki-veri
 
 ## Unreleased
 
+**Berhan Bank (beta, geo-blocked); Oromia and Ahadu endpoint notes**
+- Berhan Bank (`berhan`): receipt links `transactioninfo.berhanonline.et/ereceipt/{id}.pdf` are recognised, and the one-page "Customer Advice" PDF is read by the English half of its Amharic/English labels (payer, receiver, amount, date, Reference no, status, service charge, VAT, total). The id in the link is not the printed Reference no, so the gate treats it as opaque. The payer account comes masked by Berhan; a full account is masked (first digit and last 4).
+- Berhan's receipt host refused the connection from cheki's cloud egress (2026-12-21), like Telebirr's, so it is `geoBlocked`: cheki.et answers with the receipt link as `fallbackUrl`, and a copy on an Ethiopian network checks it directly. The layout comes from one real receipt seen as indexed text, not fetched by cheki, so the format's confidence is `observed` and the bank is beta. Fixtures are synthetic.
+- Oromia Bank stays in development: the reported link shape (`obinfo.oromiabank.com/invoice/pdf/{REFERENCE}`) is recorded, but cheki has not seen a receipt and the host refuses cheki's cloud egress.
+- Ahadu Bank stays in development: `receipt.ahadubank.com` answers cheki's server, and an unknown es token is a 302 to "404 notFound.html". No working token has been seen, so the PDF layout is unknown.
+- 19 live banks (13 in beta), 16 checked directly, 12 in research.
+
 **Endpoint status v2: hourly, with retries, hysteresis and history**
 - The endpoint check runs hourly instead of daily. Each bank gets up to 3 attempts (0 s, 3 s, 10 s apart), and every failure is recorded with a machine code: `ECONNRESET`, `ECONNREFUSED`, `ETIMEDOUT`, a TLS code, `HTTP_<status>` or `SHAPE_CHANGED`, never a message body.
 - Hysteresis: one failed run shows a bank as degraded, two in a row as down, one good run brings it back. A bank our checker gets no answer from shows as "unreachable from our checker", not "down", since it may be the network path rather than the bank.
