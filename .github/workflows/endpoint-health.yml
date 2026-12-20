@@ -10,9 +10,11 @@ name: Endpoint health
 # Where the results go: the `status-data` branch, never main. Every commit
 # to main redeploys production, and the history changes every hour, so the
 # commit job force-pushes status.json and status-history.json as one orphan
-# commit to `status-data` (no growing history, no notifications; Vercel only
-# builds main, see vercel.json). /status, /status.json and /api/health read
-# the branch at runtime (src/lib/status/source.ts) and revalidate every
+# commit to `status-data` (no growing history, no notifications). The orphan
+# commit carries its own vercel.json turning Git deployments off: Vercel reads
+# vercel.json from the pushed commit, so main's "only main" rule does not reach
+# this branch, and without it every push became a failed preview deployment.
+# /status, /status.json and /api/health read the branch at runtime (src/lib/status/source.ts) and revalidate every
 # 5 minutes. public/status.json on main is only the bundled fallback.
 #
 # GitHub runners are outside Ethiopia, so geo-restricted endpoints (Telebirr,
@@ -191,6 +193,9 @@ jobs:
           cp "$s" "$h" .
           printf '%s\n' "Written hourly by .github/workflows/endpoint-health.yml and force-pushed as a single commit." \
             "Read by cheki.et/status, cheki.et/status.json and /api/health. Do not edit by hand." > README.md
-          git add status.json status-history.json README.md
+          # Vercel takes its settings from this commit, not from main: without
+          # this file it tries to build the branch and the deployment fails.
+          printf '%s\n' '{ "git": { "deploymentEnabled": false } }' > vercel.json
+          git add status.json status-history.json README.md vercel.json
           git commit -qm "chore(status): endpoint health $(date -u +%Y-%m-%dT%H:%MZ)"
           git push --force origin HEAD:refs/heads/status-data
