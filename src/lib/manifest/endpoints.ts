@@ -622,14 +622,16 @@ export const endpointDocs: EndpointDoc[] = [
     ],
     redactedExample: "https://receipt.ahadubank.com/digitalReceiptIPS?es=XXXXXXXXXXXXXXXXXXXXXXXXXX",
     fieldsParsed: [],
-    unknownRef: "Unknown. No working es token has been found, so neither a receipt nor a miss has been observed.",
+    unknownRef: "HTTP 302 to \"404 notFound.html\" with an empty body (cheki, 2026-12-21, a made-up 26-character token). No working es token has been found, so a receipt has not been observed.",
     gotchas: [
-      "cheki has never seen a working es token, so the PDF layout and the unknown-reference shape are unknown. Another verifier lists receipt.ahadubank.com (PDF).",
+      "cheki has never seen a working es token, so the PDF layout is unknown. Another verifier lists receipt.ahadubank.com (PDF) and describes the token as 26 capitals and digits.",
+      "receipt.ahadubank.com answers cheki's cloud egress (it is not geo-blocked): an unknown token is a 302 to \"404 notFound.html\", the site root a 302 to ahadubank.com.",
       "The health probe does not fetch receipt.ahadubank.com: no cheki parser can build that URL yet, so the probe follows the eBirr tenant route (receipt.ebirr.com/ahadu/...) that cheki would use today instead. The two hosts are different services, and a healthy probe says nothing about the PDF endpoint above.",
       "An eBirr receipt link (receipt.ebirr.com/ahadu/{token}) is the Ahadu format cheki can actually check, through the shared eBirr parser. Its receipt layout is not confirmed with a real receipt either.",
     ],
     changelog: [
       { date: "2026-11-11", note: "Receipt endpoint recorded as receipt.ahadubank.com/digitalReceiptIPS?es={TOKEN}. Still in development: no working token has been found to verify it with." },
+      { date: "2026-12-21", note: "Unknown-token answer observed from cheki's server (302 to 404 notFound.html). Still in development: no real receipt seen." },
     ],
     probe: {
       parser: "ebirr",
@@ -751,7 +753,38 @@ export const endpointDocs: EndpointDoc[] = [
       observed: "cheki, 2026-12-04",
     },
   },
-  unknownBank("berhan"),
+  {
+    id: "berhan",
+    label: "Berhan",
+    inputNeeded: "Receipt link (transactioninfo.berhanonline.et/ereceipt/{RECEIPT_ID}.pdf)",
+    preferLink: true,
+    responseTypeLabel: "PDF",
+    placeholders: [
+      {
+        name: "{RECEIPT_ID}",
+        what: "The receipt id in the Berhan receipt link, before .pdf.",
+        whereToFind: "The receipt link in the Berhan SMS or Berhan online banking.",
+        format: "Letters and digits (17 digits on the one real link seen; another verifier's placeholder has 18 characters). cheki accepts 10 to 32.",
+        traps: "It is not the Reference no printed on the receipt (12 digits on the receipt seen). Paste the whole link.",
+        confirmed: false,
+      },
+    ],
+    redactedExample: "https://transactioninfo.berhanonline.et/ereceipt/XXXXXXXXXXXXXXXXX.pdf",
+    fieldsParsed: ["senderName", "senderAccount", "receiverName", "receiverAccount", "amount", "currency", "date", "reference", "reason", "transactionStatus", "serviceFee", "serviceFeeVat", "totalPaid"],
+    unknownRef: "Not checked from CI. The host refuses connections from outside Ethiopia, so neither a receipt nor a miss has been fetched by cheki.",
+    gotchas: [
+      "Geo-blocked: the receipt host refused the connection from cheki's cloud egress (2026-12-21), the same way Telebirr's does. cheki.et returns the receipt link instead.",
+      "The receipt is a one-page \"Customer Advice\" PDF with Amharic/English labels (\"Payer name\", \"Transaction Amount\", ...). The parser reads the English part of each label by position; the layout comes from one real receipt seen as indexed text, not from the PDF itself, so it is beta.",
+      "Looked up by the receipt id in the link, which the receipt does not print, so the gate's reference check is skipped and the match rests on Berhan answering that id.",
+      "The payer account is printed masked by Berhan (digits with X in the middle); a full account is masked to its first digit and last 4.",
+    ],
+    changelog: [
+      { date: "2026-12-21", note: "Live (beta), geo-blocked from cheki.et: receipt link recognised, parser added for the Customer Advice PDF." },
+    ],
+    parserSource: "src/lib/parsers/berhan.ts",
+    fixture: "tests/parsers/berhan.test.ts",
+    probe: { ref: "0000000000CHEKI00", expect: {}, observed: "not observed (geo-blocked)" },
+  },
   {
     id: "bunna",
     label: "Bunna",
@@ -791,7 +824,35 @@ export const endpointDocs: EndpointDoc[] = [
   unknownBank("enat"),
   unknownBank("global"),
   unknownBank("lion"),
-  unknownBank("oromia"),
+  {
+    id: "oromia",
+    label: "Oromia Bank",
+    inputNeeded: "Receipt link (reported: obinfo.oromiabank.com/invoice/pdf/{REFERENCE})",
+    preferLink: true,
+    responseTypeLabel: "PDF (reported, unconfirmed)",
+    placeholders: [
+      {
+        name: "{REFERENCE}",
+        what: "The reference at the end of the Oromia receipt link.",
+        whereToFind: "The receipt link in the Oromia Bank SMS or the transaction detail in the app.",
+        format: "Unknown. Another verifier's placeholders have 16 characters in the link and 14 for a bare reference.",
+        confirmed: false,
+      },
+    ],
+    redactedExample: "https://obinfo.oromiabank.com/invoice/pdf/XXXXXXXXXXXXXXXX",
+    fieldsParsed: [],
+    unknownRef: "Unknown. The host refuses connections from cheki's cloud egress, so neither a receipt nor a miss has been observed.",
+    gotchas: [
+      "Reported by another verifier, not seen by cheki: receipts are PDFs on obinfo.oromiabank.com, with Afaan Oromoo or English labels depending on how they are requested.",
+      "The host refused the connection from cheki's cloud egress (2026-12-21), the same way Telebirr's does. Like Berhan, it would be geo-blocked on cheki.et.",
+      "No parser yet: a real receipt link is needed to confirm the link shape and the PDF layout.",
+    ],
+    changelog: [
+      { date: "2026-12-21", note: "Reported link shape recorded (obinfo.oromiabank.com/invoice/pdf/{REFERENCE}). Still in development: no real receipt seen, host not reachable from cheki's servers." },
+    ],
+    // No parser builds this URL yet, so the health check reports it as having no endpoint.
+    probe: { ref: "0000000000CHEKI0", expect: {}, observed: "not observed (host refuses cheki's egress)" },
+  },
   unknownBank("hibret"),
   {
     id: "zamzam",

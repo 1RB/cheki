@@ -30,7 +30,7 @@ import { metadata as banksMetadata } from "@/app/banks/layout";
 import manifest from "@/app/manifest";
 
 const read = (p: string) => readFileSync(join(__dirname, "..", "..", p), "utf8");
-const LINK_OUT = ["telebirr", "mpesa"];
+const LINK_OUT = ["telebirr", "mpesa", "berhan"];
 
 describe("link-out banks: counts", () => {
   it("splits the live providers by geoBlocked", () => {
@@ -38,9 +38,9 @@ describe("link-out banks: counts", () => {
     expect(linkOutProviders.map((b) => b.id).sort()).toEqual(live.filter((b) => b.geoBlocked).map((b) => b.id).sort());
     expect(linkOutProviders.map((b) => b.id).sort()).toEqual([...LINK_OUT].sort());
     expect(DIRECT_BANK_COUNT + LINK_OUT_BANK_COUNT).toBe(LIVE_BANK_COUNT);
-    expect(linkOutBankList()).toBe("Telebirr and M-Pesa");
+    expect(linkOutBankList()).toBe("Telebirr, M-Pesa, and Berhan");
     expect(directBankList()).not.toMatch(/Telebirr|M-Pesa/);
-    expect(coverageSentence()).toBe(`${DIRECT_BANK_COUNT} banks and wallets checked directly, plus Telebirr and M-Pesa through their official receipt pages`);
+    expect(coverageSentence()).toBe(`${DIRECT_BANK_COUNT} banks and wallets checked directly, plus Telebirr, M-Pesa, and Berhan through their official receipt pages`);
     expect(linkOutNote()).toMatch(/block cloud servers/);
     expect(linkOutNote()).toMatch(/local relay/);
   });
@@ -98,9 +98,9 @@ describe("link-out banks: no copy says cheki.et checks them", () => {
     const desc = String(rootMetadata.description);
     const checked = desc.split("against each bank's own record")[0];
     expect(checked).toContain("CBE Birr");
-    expect(checked).not.toMatch(/Telebirr|M-Pesa/);
-    expect(desc).toMatch(/Telebirr and M-Pesa open on their official receipt pages/);
-    expect(String(banksMetadata.description)).toMatch(/Telebirr and M-Pesa open on their official receipt pages/);
+    expect(checked).not.toMatch(/Telebirr|M-Pesa|Berhan/);
+    expect(desc).toContain(`${linkOutBankList()} open on their official receipt pages`);
+    expect(String(banksMetadata.description)).toContain(`${linkOutBankList()} open on their official receipt pages`);
     expect(String(manifest().description)).not.toMatch(/Verify CBE, Telebirr/);
   });
 
