@@ -4,9 +4,9 @@
  * The hourly check (.github/workflows/endpoint-health.yml) does not commit to
  * main: every commit to main redeploys production, and the history changes
  * every hour. It force-pushes status.json and status-history.json as a single
- * commit to the `status-data` branch instead (Vercel builds main only, see
- * vercel.json), and /status, /status.json and /api/health read them from
- * there, revalidating every 5 minutes.
+ * commit to the `status-data` branch instead (with its own vercel.json that
+ * turns Vercel's Git deployments off for it), and /status, /status.json and
+ * /api/health read them from there, revalidating every 5 minutes.
  *
  * public/status.json, bundled with the build, is the fallback when the
  * branch can't be read (offline build, GitHub down, a self-host that opted
