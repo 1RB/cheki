@@ -41,9 +41,11 @@ function renderRichText(text: string): React.ReactNode[] {
   const isCompetitor = (url: string) => competitorDomains.some(d => url.includes(d));
   // Split on internal links ([anchor text](/path)), URLs, inline code
   // (backticks), and bold (**text**). Internal links carry descriptive anchor
-  // text ("check a Telebirr receipt") instead of a bare URL.
+  // text ("check a Telebirr receipt") instead of a bare URL. A URL never ends
+  // in punctuation or a closing bracket: "(https://cheki.et/status)." links
+  // https://cheki.et/status, not a 404 at ".../status)".
   const parts = text.split(
-    /(\[[^\]]+\]\(\/[^)\s]*\)|\bhttps?:\/\/[^\s<]+|\b[a-z]+\.et\b|\b[a-z]+\.com\.et\b|`[^`]+`|\*\*[^*]+\*\*)/gi
+    /(\[[^\]]+\]\(\/[^)\s]*\)|\bhttps?:\/\/[^\s<]*[^\s<.,;:!?)\]]|\b[a-z]+\.et\b|\b[a-z]+\.com\.et\b|`[^`]+`|\*\*[^*]+\*\*)/gi
   );
 
   parts.forEach((part, i) => {
