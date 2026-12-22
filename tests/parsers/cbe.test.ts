@@ -139,7 +139,7 @@ describe("CBE receipt links: no such receipt is not the same as CBE being down",
     ["v2-ExampleRcpt01abc", "Security Alert: Invalid V2 token!"],
   ])("%s: CBE's 500 for an unknown id is not found", async (id, detail) => {
     const r = await answer(500, problem(detail, id), id);
-    expect(r).toMatchObject({ ok: false, error: { kind: "EXTRACTION_ERROR", code: "notFound" } });
+    expect(r).toMatchObject({ ok: false, error: { kind: "EXTRACTION_ERROR", code: "notFound", checkedUrl: `https://mbreciept.cbe.com.et/${id}` } });
   });
 
   it.each([
@@ -150,5 +150,6 @@ describe("CBE receipt links: no such receipt is not the same as CBE being down",
   ])("%s stays an outage", async (_name, status, body) => {
     const r = await answer(status, body);
     expect(r).toMatchObject({ ok: false, error: { kind: "ENDPOINT_ERROR" } });
+    expect(r).not.toHaveProperty("error.checkedUrl");
   });
 });
