@@ -157,7 +157,7 @@ export const endpointDocs: EndpointDoc[] = [
     ],
     redactedExample: "https://mbreciept.cbe.com.et/fHCxXXXXXXXXXXXXXX",
     fieldsParsed: ["senderName", "senderAccount", "receiverName", "receiverAccount", "amount", "currency", "date", "reference", "reason"],
-    unknownRef: 'HTTP 500 application/problem+json, detail "Security Alert: Invalid or tampered legacy token!".',
+    unknownRef: 'HTTP 500 application/problem+json, detail "Security Alert: Invalid or tampered legacy token!" ("Invalid V2 token!" for a v2- id).',
     gotchas: [
       "The JSON API needs the CBE web app's X-App-ID and X-App-Version headers (and cheki also sends its Origin and Referer). Without them it answers HTTP 400 \"Missing Headers\".",
       "Account numbers come back masked (1****1234).",
@@ -218,7 +218,7 @@ export const endpointDocs: EndpointDoc[] = [
     ],
     redactedExample: "https://mbreciept.cbe.com.et/XXXXXXXXXXXX",
     fieldsParsed: ["senderName", "senderAccount", "receiverName", "receiverAccount", "amount", "currency", "date", "reference", "reason"],
-    unknownRef: 'HTTP 500 application/problem+json, detail "Security Alert: Invalid or tampered legacy token!".',
+    unknownRef: 'HTTP 500 application/problem+json, detail "Security Alert: Invalid or tampered legacy token!" ("Invalid V2 token!" for a v2- id).',
     gotchas: ["Same endpoint as CBE's current format. Documented on the CBE card."],
     changelog: [],
     parserSource: "src/lib/parsers/cbe.ts",

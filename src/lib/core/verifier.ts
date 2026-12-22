@@ -362,19 +362,20 @@ export class Verifier {
       });
     }
 
-    const fetchResult = await parser.fetchReceipt(ref, account, phone, { fallbackUrl });
-    if (!fetchResult.ok) return fetchResult;
-
-    const { data, contentType } = fetchResult.value;
     // The page that shows what the bank answered: the format's receipt page
     // when it has one people can open, otherwise the URL cheki fetched. A
     // "not found" carries it, so the user can see the bank's own answer.
     const checkedUrl = format?.link ? fillTemplate(format.link, { ref, account, phone }) : fallbackUrl;
+    /** The bank answered but did not confirm: say where. A bank that did not answer has nothing to show. */
+    const withCheckedUrl = (e: ChekiError): ChekiError =>
+      e.kind === "EXTRACTION_ERROR" && /^https:\/\//i.test(checkedUrl) ? { ...e, checkedUrl } : e;
+
+    const fetchResult = await parser.fetchReceipt(ref, account, phone, { fallbackUrl });
+    if (!fetchResult.ok) return err(withCheckedUrl(fetchResult.error));
+
+    const { data, contentType } = fetchResult.value;
     const parsedResult = await this.parseResponse(manifestEntry, parser, data, contentType, ref, fallbackUrl);
-    if (!parsedResult.ok) {
-      const e = parsedResult.error;
-      return e.kind === "EXTRACTION_ERROR" && /^https:\/\//i.test(checkedUrl) ? err({ ...e, checkedUrl }) : parsedResult;
-    }
+    if (!parsedResult.ok) return err(withCheckedUrl(parsedResult.error));
     const parsed = parsedResult.value;
 
     // The gate's reference check is skipped only when the parser says this
