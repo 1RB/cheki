@@ -45,6 +45,7 @@ import { HijraParser } from "../parsers/hijra";
 import { RammisParser } from "../parsers/rammis";
 import { AbayParser } from "../parsers/abay";
 import { AmharaParser, AMHARA_NOT_FOUND } from "../parsers/amhara";
+import { BerhanParser } from "../parsers/berhan";
 import { verificationGate, gateFailureMessage, gateErrorCode } from "./gate";
 import { checkAccountSuffix, checkPhone, checkReference } from "../security/reference";
 import { selectFormat, fillTemplate, extraFieldNeeds, accountDigitsFor, DEFAULT_ACCOUNT_DIGITS } from "../manifest/formats";
@@ -443,6 +444,10 @@ export class Verifier {
       // receipt with a different reference is reported as gate:reference.
       hijra: { extract: HijraParser.extractPdfText, parse: (t, requested) => HijraParser.readPdfText(t, requested), hint: "Check the number after refNo= in the receipt QR link." },
       rammis: { extract: RammisParser.extractPdfText, parse: (t, requested) => RammisParser.readPdfText(t, requested), hint: "Check the number after refNo= in the receipt QR link." },
+      // Berhan: looked up by the receipt id in the link, which the receipt
+      // never prints (the gate treats it as opaque). A non-PDF answer is not
+      // confirmed: what Berhan sends for an unknown id has not been seen.
+      berhan: { extract: BerhanParser.extractPdfText, parse: (t) => ({ parsed: BerhanParser.parsePdfText(t) }), hint: "Check that the whole receipt link was copied." },
     };
     const pdf = Object.hasOwn(pdfParsers, id) ? pdfParsers[id] : undefined;
 

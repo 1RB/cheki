@@ -1623,7 +1623,7 @@
         ],
         "responseType": "pdf",
         "confidence": "inferred",
-        "evidence": "Another verifier lists receipt.ahadubank.com (PDF). cheki found the same host and its digitalReceiptIPS?es= parameter on 2026-10-16, but no working es token has been found: a printed reference answered 302 then 404, so the PDF layout is not confirmed."
+        "evidence": "Another verifier lists receipt.ahadubank.com (PDF) and a 26-character es token of capitals and digits. cheki found the same host and its digitalReceiptIPS?es= parameter on 2026-10-16. cheki, 2026-12-21: the host answers cheki's cloud egress; an unknown token gets HTTP 302 to \"404 notFound.html\" with an empty body. No working es token has been found, so the PDF layout is not confirmed."
       }
     ]
   },
@@ -2005,54 +2005,86 @@
       "registry": "not-checked"
     },
     "type": "bank",
-    "status": "in-development",
+    "status": "live",
+    "beta": true,
+    "betaNote": "Beta: cheki reads Berhan Bank's \"Customer Advice\" receipt PDF and shows the amount, the date, the payer (account masked by Berhan), the receiver and the status. The layout comes from one real receipt seen as text; no receipt has been fetched from cheki's server yet, because Berhan's receipt host does not answer cloud servers. On cheki.et you get the receipt link to open yourself; a server on an Ethiopian network checks it directly.",
     "parser": "berhan",
-    "responseType": "json",
+    "responseType": "pdf",
     "requiresAccount": false,
-    "endpoint": "Unknown",
-    "endpointFormat": "Researching public receipt endpoint",
+    "endpoint": "https://transactioninfo.berhanonline.et/ereceipt/{ref}.pdf",
+    "endpointFormat": "https://transactioninfo.berhanonline.et/ereceipt/{RECEIPT_ID}.pdf",
+    "geoBlocked": true,
     "color": "#a16207",
     "initials": "Berhan",
-    "description": "Berhan International Bank was established in 2009. No public receipt verification endpoint has been identified yet.",
-    "referenceFormat": "Unknown, researching",
-    "referenceExample": "",
+    "description": "Berhan International Bank was established in 2009. Berhan shares receipts as a link to a PDF on transactioninfo.berhanonline.et/ereceipt/. That host only answers Ethiopian networks, so cheki.et gives you the receipt link to open; a self-hosted cheki on an Ethiopian network reads the PDF and shows the amount, the date, both sides and the status. Berhan support is in beta.",
+    "referenceFormat": "The receipt id in the Berhan receipt link (transactioninfo.berhanonline.et/ereceipt/{RECEIPT_ID}.pdf): letters and digits, 17 digits on the link seen. It is not the Reference no printed on the receipt, which does not open a receipt on its own.",
+    "referenceExample": "12345678901234567",
     "howToVerify": [
-      "Researching receipt verification options for Berhan International Bank"
+      "Get the receipt link from the Berhan SMS or Berhan online banking (transactioninfo.berhanonline.et/ereceipt/...pdf)",
+      "Paste the whole link into cheki",
+      "cheki.et cannot reach Berhan's receipt host from the cloud, so it gives you the link back: open it on a phone on an Ethiopian network",
+      "Compare the amount, date, names and status with the payment you expected"
     ],
     "useCases": [
-      "Future support for Berhan International Bank receipt verification"
+      "Merchants checking a Berhan Bank transfer before releasing goods",
+      "Businesses reconciling Berhan Bank receipt links sent by customers",
+      "Self-hosted cheki servers in Ethiopia checking Berhan receipts via the API"
     ],
     "faq": [
       {
-        "q": "Can I verify Berhan International Bank receipts with cheki?",
-        "a": "Not yet. We are researching Berhan Bank's receipt system."
+        "q": "Why doesn't the Reference no on the receipt work?",
+        "a": "Berhan's link carries a receipt id that is a different number from the Reference no printed on the receipt. Paste the whole link instead."
       }
     ],
     "seo": {
-      "title": "Verify Berhan International Bank Receipts Online",
-      "description": "Berhan International Bank receipt verification is coming to cheki.",
+      "title": "Berhan Bank Receipt Check Online: Free Verifier",
+      "description": "Check a Berhan Bank receipt link: cheki recognises the transactioninfo.berhanonline.et receipt PDF and gives you the official link to open. Beta. Free, no signup.",
       "keywords": [
-        "Berhan International Bank receipt",
-        "verify Berhan Bank"
+        "Berhan Bank receipt check",
+        "Berhan Bank receipt verification",
+        "verify Berhan Bank transaction",
+        "berhanonline.et receipt",
+        "Berhan Bank customer advice",
+        "ብርሃን ባንክ ደረሰኝ"
       ]
     },
     "formats": [
       {
-        "id": "berhan-reported",
+        "id": "berhan-ereceipt-pdf",
         "status": "current",
         "label": "Receipt link",
+        "parser": "berhan",
+        "endpoint": "https://transactioninfo.berhanonline.et/ereceipt/{ref}.pdf",
+        "link": "https://transactioninfo.berhanonline.et/ereceipt/{ref}.pdf",
         "linkHosts": [
           "transactioninfo.berhanonline.et"
         ],
         "inputs": [
           {
             "name": "link",
-            "label": "Receipt link"
+            "label": "Receipt link",
+            "example": "https://transactioninfo.berhanonline.et/ereceipt/12345678901234567.pdf"
           }
         ],
+        "refPattern": {
+          "source": "^[A-Za-z0-9]{10,32}$",
+          "flags": ""
+        },
         "responseType": "pdf",
-        "confidence": "inferred",
-        "evidence": "Another verifier lists transactioninfo.berhanonline.et (PDF). Not tested by cheki and not supported yet."
+        "receiptPage": "redirect",
+        "confidence": "observed",
+        "evidence": "cheki, 2026-12-21: one real Berhan receipt link (transactioninfo.berhanonline.et/ereceipt/{17 digits}.pdf) was found publicly indexed, and its text read through a search index: a one-page \"Customer Advice\" from Berhan Bank S.C. with Amharic/English labels (Payer name, Payer Account Number masked by Berhan, Receiver Name, Receiver Account, Date and Time, Reference no, Transaction Status, Reason, Service Charge, VAT on Commission, Transaction Amount, Total Transaction Amount). The printed Reference no is a different number from the id in the link. Another verifier lists the same host and path (PDF). cheki's server could not fetch it: the host refused the connection from cheki's cloud egress, as Telebirr's does. Test fixtures are synthetic.",
+        "notes": "Lookup is by the receipt id in the link, not the printed Reference no, so the gate's reference check is skipped. The PDF layout is read by English label; the positions are inferred from the indexed text, not from the PDF itself."
+      }
+    ],
+    "requiresPhone": false,
+    "notes": "Beta, geo-blocked. Receipt links are transactioninfo.berhanonline.et/ereceipt/{id}.pdf. The host refuses connections from cheki's cloud egress (2026-12-21), so cheki.et returns the link. What the host answers for an unknown id has not been seen.",
+    "endpointHistory": [
+      {
+        "date": "2026-12-21",
+        "formatId": "berhan-ereceipt-pdf",
+        "change": "Berhan Bank receipt links (transactioninfo.berhanonline.et/ereceipt/...pdf) are recognised and read on an Ethiopian network. Live (beta), geo-blocked from cheki.et.",
+        "source": "cheki (one real receipt seen as indexed text; host confirmed by another verifier)"
       }
     ]
   },
@@ -2315,12 +2347,12 @@
     "parser": "oromia",
     "responseType": "json",
     "requiresAccount": false,
-    "endpoint": "Unknown",
-    "endpointFormat": "Researching public receipt endpoint",
+    "endpoint": "https://obinfo.oromiabank.com/invoice/pdf/{ref}",
+    "endpointFormat": "https://obinfo.oromiabank.com/invoice/pdf/{REFERENCE}",
     "color": "#16a34a",
     "initials": "Oromia Bank",
-    "description": "Oromia International Bank was established in 2008. No public receipt verification endpoint has been identified yet.",
-    "referenceFormat": "Unknown, researching",
+    "description": "Oromia International Bank was established in 2008. Another verifier reads Oromia receipts as a PDF from obinfo.oromiabank.com/invoice/pdf/{REFERENCE}. cheki has not seen an Oromia receipt, and that host does not answer cheki's cloud servers, so Oromia support stays in development.",
+    "referenceFormat": "Reported: the reference at the end of the Oromia receipt link (obinfo.oromiabank.com/invoice/pdf/{REFERENCE}). Not confirmed: cheki has not seen a real receipt link.",
     "referenceExample": "",
     "howToVerify": [
       "Researching receipt verification options for Oromia International Bank"
@@ -2331,7 +2363,7 @@
     "faq": [
       {
         "q": "Can I verify Oromia International Bank receipts with cheki?",
-        "a": "Not yet. We are researching Oromia Bank's receipt system."
+        "a": "Not yet. Another verifier reads Oromia receipts from obinfo.oromiabank.com/invoice/pdf/..., but cheki has not seen a real receipt and that host does not answer cloud servers. A shared receipt link helps us finish it."
       }
     ],
     "seo": {
@@ -2346,7 +2378,7 @@
       {
         "id": "oromia-reported",
         "status": "current",
-        "label": "Receipt link",
+        "label": "Receipt link (reported)",
         "linkHosts": [
           "obinfo.oromiabank.com"
         ],
@@ -2358,7 +2390,7 @@
         ],
         "responseType": "pdf",
         "confidence": "inferred",
-        "evidence": "Another verifier lists obinfo.oromiabank.com (PDF). Not tested by cheki and not supported yet."
+        "evidence": "Another verifier lists obinfo.oromiabank.com (PDF) with links shaped obinfo.oromiabank.com/invoice/pdf/{REFERENCE}, and says the receipt comes with Afaan Oromoo or English labels. cheki, 2026-12-21: the host refused the connection from cheki's cloud egress, as Telebirr's does, so neither a receipt nor a miss could be observed. Not supported yet."
       }
     ]
   },

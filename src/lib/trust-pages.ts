@@ -76,7 +76,7 @@ export const ABOUT: TrustPage = {
           " says which bank pages answer today.",
         ],
         [
-          "A green result means one thing only: the bank confirmed the receipt. A QR code, a screenshot or pasted receipt text is never enough on its own, because anyone can make one. Telebirr and M-Pesa block cloud servers, so for those cheki says it could not check and gives you the official receipt page instead of a guess. Direct checks return once a local relay is live.",
+          "A green result means one thing only: the bank confirmed the receipt. A QR code, a screenshot or pasted receipt text is never enough on its own, because anyone can make one. Telebirr, M-Pesa and Berhan block cloud servers, so for those cheki says it could not check and gives you the official receipt page instead of a guess. Direct checks return once a local relay is live.",
         ],
       ],
     },

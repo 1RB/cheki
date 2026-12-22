@@ -24,6 +24,8 @@
  *   - invoice.rammisbank.et/pdf?refNo={digits}    → Rammis (the receipt QR)
  *   - abaymobile.com.et/info/{token} (or /download-pdf/, /download-png/,
  *     /vat/) → Abay (27-character token: reference + 11 digits)
+ *   - transactioninfo.berhanonline.et/ereceipt/{id}.pdf → Berhan (the receipt
+ *     id in the link; not the printed Reference no)
  *   - receipt.amharabank.com.et/?trx={FT ref} (or the same link on
  *     transaction.amharabank.com.et) → Amhara (the 12-character FT reference)
  *   - transactioninfo.ebirr.com/{tenant}-Ebirr/receipt/{digits} → eBirr (or
@@ -376,6 +378,16 @@ export function detectBankFromUrl(input: string): DetectedReceipt | null {
       if (parts.length === 2 && /^(?:info|download-pdf|download-png|vat)$/i.test(parts[0]) && /^[A-Za-z0-9]{27}$/.test(parts[1])) {
         return { bank: "abay", reference: parts[1].toUpperCase() };
       }
+    }
+
+    // Berhan: https://transactioninfo.berhanonline.et/ereceipt/{ID}.pdf
+    // Exactly that host and path; only the id is taken (letters and digits),
+    // and the parser rebuilds the URL on its fixed host. The printed
+    // "Reference no" is a different number and is not a lookup key.
+    if (host === "transactioninfo.berhanonline.et") {
+      const parts = url.pathname.split("/").filter(Boolean);
+      const m = parts.length === 2 && parts[0].toLowerCase() === "ereceipt" ? /^([A-Za-z0-9]{10,32})\.pdf$/i.exec(parts[1]) : null;
+      if (m) return { bank: "berhan", reference: m[1] };
     }
 
     // Amhara: https://receipt.amharabank.com.et/?trx={FT ref} (the receipt

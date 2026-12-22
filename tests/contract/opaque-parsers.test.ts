@@ -19,6 +19,7 @@ import { verificationGate } from "@/lib/core/gate";
 import { CBEParser, CBENewParser } from "@/lib/parsers/cbe";
 import { TelebirrParser } from "@/lib/parsers/telebirr";
 import { MpesaParser } from "@/lib/parsers/mpesa";
+import { BerhanParser } from "@/lib/parsers/berhan";
 
 const read = (p: string) => readFileSync(join(__dirname, "..", "..", p), "utf8");
 
@@ -78,17 +79,18 @@ describe("gate.opaqueLookupParsers", () => {
 });
 
 describe("geoBlocked is declared in the manifest and read by the parser", () => {
-  it("the manifest declares exactly Telebirr and M-Pesa", () => {
+  it("the manifest declares exactly Telebirr, M-Pesa and Berhan", () => {
     const declared = getAllBanks()
       .filter((b) => b.geoBlocked === true)
       .map((b) => b.id)
       .sort();
-    expect(declared).toEqual(["mpesa", "telebirr"]);
+    expect(declared).toEqual(["berhan", "mpesa", "telebirr"]);
   });
 
-  it("the two banks that answer only in Ethiopia report it, the others do not", () => {
+  it("the banks that answer only in Ethiopia report it, the others do not", () => {
     expect(new TelebirrParser().geoBlocked).toBe(true);
     expect(new MpesaParser().geoBlocked).toBe(true);
+    expect(new BerhanParser().geoBlocked).toBe(true);
     expect(new CBEParser().geoBlocked).toBe(false);
     expect(new CBENewParser().geoBlocked).toBe(false);
   });

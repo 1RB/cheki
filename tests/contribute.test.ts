@@ -127,10 +127,10 @@ describe("formatTelegramMessage", () => {
 
 describe("contributeLeadMode", () => {
   const screenshotFirst = [
-    "addis", "berhan", "enat", "global", "lion", "oromia",
+    "addis", "enat", "global", "lion",
     "hibret", "shabelle", "goh", "tsedey", "gadaa",
   ];
-  const linkFirst = ["nib", "ahadu"];
+  const linkFirst = ["nib", "ahadu", "oromia"];
 
   it("leads with a screenshot for banks with no known endpoint", () => {
     for (const id of screenshotFirst) expect(contributeLeadMode(id), id).toBe("screenshot");
