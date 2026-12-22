@@ -390,7 +390,7 @@ export const articles: Article[] = [
     excerpt:
       `A reference for Ethiopian bank receipt formats. Reference patterns, endpoint URLs, required fields, and response types for the ${LIVE_BANK_COUNT} live banks and wallets (${DIRECT_BANK_COUNT} checked directly from cheki.et), plus the ones still in research.`,
     date: "2026-06-18",
-    updated: "2026-12-04",
+    updated: "2026-12-22",
     readTime: "6 min",
     content: [
       { type: "text", text: `This is a technical reference for the Ethiopian bank and mobile wallet receipt systems cheki supports, plus the ones still in research. If you're building a verification system, integrating payments, or just want to understand how Ethiopian bank receipts work, start here. It covers what we have checked so far: ${IN_DEVELOPMENT_BANK_COUNT} more are in development.` },
@@ -1578,7 +1578,7 @@ export const articles: Article[] = [
     excerpt:
       "ZamZam and Hijra are Islamic banks; Rammis shares Hijra's receipt template. Each publishes receipts differently, and none of the three needs an account number. What to ask for, and what comes back.",
     date: "2026-12-06",
-    updated: "2026-12-06",
+    updated: "2026-12-22",
     readTime: "5 min",
     content: [
       { type: "text", text: "**Short answer:** ask for the receipt's QR code or link. ZamZam's link ends in a numeric receipt id; Hijra's and Rammis' QR codes link to a receipt PDF on the bank's own host. Paste it into cheki.et, a free and open-source receipt checker, and it asks that bank's record and shows the amount, the date and the parties. None of the three needs an account number. Support for all three is in beta." },

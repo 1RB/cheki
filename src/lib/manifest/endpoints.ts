@@ -858,7 +858,8 @@ export const endpointDocs: EndpointDoc[] = [
     changelog: [
       { date: "2026-12-01", note: "Live (beta): three real receipt QR links answered with the receipt PDF; parser added." },
       { date: "2026-12-02", note: "The host's TLS certificate has expired, so a normal fetch fails until the bank renews it." },
-      { date: "2026-12-02", note: "Verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-01-01, extended on 2026-12-22 to 2027-03-01." },
+      { date: "2026-12-02", note: "Verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-01-01." },
+      { date: "2026-12-22", note: "The host still serves the same expired certificate, so the pin is extended to 2027-03-01." },
     ],
     parserSource: "src/lib/parsers/hijra.ts",
     fixture: "tests/parsers/hijra-rammis.test.ts",
@@ -899,7 +900,8 @@ export const endpointDocs: EndpointDoc[] = [
     changelog: [
       { date: "2026-12-01", note: "Live (beta): two real receipt QR links (two layouts) answered with the receipt PDF; parser added." },
       { date: "2026-12-02", note: "The host's TLS certificate has expired, so a normal fetch fails until the bank renews it." },
-      { date: "2026-12-02", note: "Verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-01-01, extended on 2026-12-22 to 2027-03-01." },
+      { date: "2026-12-02", note: "Verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-01-01." },
+      { date: "2026-12-22", note: "The host still serves the same expired certificate, so the pin is extended to 2027-03-01." },
     ],
     parserSource: "src/lib/parsers/rammis.ts",
     fixture: "tests/parsers/hijra-rammis.test.ts",
