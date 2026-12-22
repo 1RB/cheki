@@ -32,12 +32,12 @@ function expired(hostname: string, over: Partial<PinInput> = {}): PinInput {
 }
 
 describe("temporary key pin for expired bank certificates", () => {
-  it("pins exactly the two hosts, with the keys seen on 2026-12-02, until 2027-01-01", () => {
+  it("pins exactly the two hosts, with the keys seen on 2026-12-02, until 2027-03-01", () => {
     expect(Object.keys(EXPIRED_CERT_PINS).sort()).toEqual([RAMMIS, HIJRA].sort());
     const hex = (b: string) => Buffer.from(b, "base64").toString("hex");
     expect(hex(EXPIRED_CERT_PINS[HIJRA])).toBe("41fa50587f0fe8d38ccccf96d38b44779a3dd41da44585097cae7288ec340a9d");
     expect(hex(EXPIRED_CERT_PINS[RAMMIS])).toBe("1132656aefb7113c7daa83bfd79df3f9a687cc741db22ffc8ab605ae7b5deafd");
-    expect(PIN_END.toISOString()).toBe("2027-01-01T00:00:00.000Z");
+    expect(PIN_END.toISOString()).toBe("2027-03-01T00:00:00.000Z");
     expect(isPinnedHost("hijradigital.com")).toBe(false);
     expect(isPinnedHost("x.receipt.hijradigital.com")).toBe(false);
     expect(isPinnedHost("toString")).toBe(false);

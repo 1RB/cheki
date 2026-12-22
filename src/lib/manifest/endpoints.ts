@@ -853,12 +853,13 @@ export const endpointDocs: EndpointDoc[] = [
     gotchas: [
       "Same Transaction Receipt template and vendor (iText pdfHTML) as Rammis Bank. Labels and values are two columns, so the PDF text is read by position (src/lib/parsers/hijra.ts).",
       "The receipt does not print the refNo, so there is nothing for the gate to compare: the match rests on Hijra answering that refNo at all (an unknown one is a 404).",
-      "The TLS certificate on receipt.hijradigital.com had expired when this was checked (2026-12-02). Verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-01-01. Only this exact host, only an expired leaf whose chain, signatures and hostname still verify, and only the key seen on 2026-12-02 (src/lib/http/cert-pin.ts); any other certificate problem still fails. The hourly health check uses the same pin (src/lib/status/probe.ts), so the host shows as working while the pin holds.",
+      "The TLS certificate on receipt.hijradigital.com had expired when this was checked (2026-12-02). Verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-03-01. Only this exact host, only an expired leaf whose chain, signatures and hostname still verify, and only the key seen on 2026-12-02 (src/lib/http/cert-pin.ts); any other certificate problem still fails. The hourly health check uses the same pin (src/lib/status/probe.ts), so the host shows as working while the pin holds.",
     ],
     changelog: [
       { date: "2026-12-01", note: "Live (beta): three real receipt QR links answered with the receipt PDF; parser added." },
       { date: "2026-12-02", note: "The host's TLS certificate has expired, so a normal fetch fails until the bank renews it." },
       { date: "2026-12-02", note: "Verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-01-01." },
+      { date: "2026-12-22", note: "The host still serves the same expired certificate, so the pin is extended to 2027-03-01." },
     ],
     parserSource: "src/lib/parsers/hijra.ts",
     fixture: "tests/parsers/hijra-rammis.test.ts",
@@ -894,12 +895,13 @@ export const endpointDocs: EndpointDoc[] = [
     gotchas: [
       "Same Transaction Receipt template and vendor (iText pdfHTML) as Hijra Bank. Labels and values are two columns, so the PDF text is read by position (src/lib/parsers/hijra.ts).",
       "Two layouts. The newer one (Dec 2025) prints TNX-REF, which must equal the refNo, and full account numbers, which cheki masks (first digit and last 4). The older one (Jun 2025) prints neither, so for it the match rests on Rammis answering that refNo.",
-      "The TLS certificate on invoice.rammisbank.et had expired when this was checked (2026-12-02). Verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-01-01. Only this exact host, only an expired leaf whose chain, signatures and hostname still verify, and only the key seen on 2026-12-02 (src/lib/http/cert-pin.ts); any other certificate problem still fails. The hourly health check uses the same pin (src/lib/status/probe.ts), so the host shows as working while the pin holds.",
+      "The TLS certificate on invoice.rammisbank.et had expired when this was checked (2026-12-02). Verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-03-01. Only this exact host, only an expired leaf whose chain, signatures and hostname still verify, and only the key seen on 2026-12-02 (src/lib/http/cert-pin.ts); any other certificate problem still fails. The hourly health check uses the same pin (src/lib/status/probe.ts), so the host shows as working while the pin holds.",
     ],
     changelog: [
       { date: "2026-12-01", note: "Live (beta): two real receipt QR links (two layouts) answered with the receipt PDF; parser added." },
       { date: "2026-12-02", note: "The host's TLS certificate has expired, so a normal fetch fails until the bank renews it." },
       { date: "2026-12-02", note: "Verified via a temporary key pin while the bank's certificate is expired; pin expires 2027-01-01." },
+      { date: "2026-12-22", note: "The host still serves the same expired certificate, so the pin is extended to 2027-03-01." },
     ],
     parserSource: "src/lib/parsers/rammis.ts",
     fixture: "tests/parsers/hijra-rammis.test.ts",

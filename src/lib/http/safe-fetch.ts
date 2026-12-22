@@ -8,7 +8,7 @@
  *   - Error messages are fixed strings, so a network error can't be used as a
  *     port-scan oracle.
  *   - TLS is verified normally. The only exception is cert-pin.ts: for two
- *     exact bank hostnames, until 2027-01-01, an expired leaf whose public key
+ *     exact bank hostnames, until 2027-03-01, an expired leaf whose public key
  *     matches a pin (chain, signatures and hostname still checked).
  */
 import { assertAllowedUrl, HostNotAllowedError } from "../security/hosts";
@@ -128,7 +128,7 @@ export function withoutCredentials(headers: Record<string, string>): Record<stri
  * TLS certificate failures Node reports (on `error.cause.code`). These only
  * pick a clearer fixed message. Seen on 2026-12-02: Hijra's and Rammis'
  * receipt hosts served expired certificates; those two are verified through a
- * temporary key pin until 2027-01-01 (cert-pin.ts), and any expired or
+ * temporary key pin until 2027-03-01 (cert-pin.ts), and any expired or
  * unverifiable certificate the pin does not accept still fails with these.
  */
 const CERT_EXPIRED_CODES = new Set(["CERT_HAS_EXPIRED"]);

@@ -32,8 +32,12 @@ import { X509Certificate, createHash } from "node:crypto";
 import * as tls from "node:tls";
 import { Agent, buildConnector } from "undici";
 
-/** Hard end of every pin below (UTC). Remove this file after it passes. */
-export const PIN_END = new Date("2027-01-01T00:00:00Z");
+/**
+ * Hard end of every pin below (UTC). Remove this file after it passes.
+ * Moved from 2027-01-01 on 2026-12-22: both hosts still served the same
+ * expired certificates, with the same keys.
+ */
+export const PIN_END = new Date("2027-03-01T00:00:00Z");
 
 /** Exact hostname -> base64 SHA-256 of the leaf's DER SubjectPublicKeyInfo. */
 export const EXPIRED_CERT_PINS: Readonly<Record<string, string>> = Object.freeze({

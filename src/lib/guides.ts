@@ -390,7 +390,7 @@ export const articles: Article[] = [
     excerpt:
       `A reference for Ethiopian bank receipt formats. Reference patterns, endpoint URLs, required fields, and response types for the ${LIVE_BANK_COUNT} live banks and wallets (${DIRECT_BANK_COUNT} checked directly from cheki.et), plus the ones still in research.`,
     date: "2026-06-18",
-    updated: "2026-12-04",
+    updated: "2026-12-22",
     readTime: "6 min",
     content: [
       { type: "text", text: `This is a technical reference for the Ethiopian bank and mobile wallet receipt systems cheki supports, plus the ones still in research. If you're building a verification system, integrating payments, or just want to understand how Ethiopian bank receipts work, start here. It covers what we have checked so far: ${IN_DEVELOPMENT_BANK_COUNT} more are in development.` },
@@ -726,7 +726,7 @@ export const articles: Article[] = [
           ["Geo-blocked", "No"],
         ],
       },
-      { type: "text", text: "Both banks use the same receipt template from the same vendor: the QR printed on the receipt links to a public PDF. Hijra's receipt does not print the refNo, so the match rests on Hijra answering that refNo; newer Rammis receipts print it as TNX-REF, and cheki requires it to match. Rammis' newer layout prints full account numbers, which cheki masks. refNos look sequential, so cheki checks one at a time and never a range. Since November 2026 both receipt hosts have served expired (otherwise valid) TLS certificates (Hijra's since 2026-11-10, Rammis' since 2026-11-22); cheki verifies them via a temporary key pin while the bank's certificate is expired (pin expires 2027-01-01): only those two hosts, only the bank's own key, and the chain and hostname are still checked." },
+      { type: "text", text: "Both banks use the same receipt template from the same vendor: the QR printed on the receipt links to a public PDF. Hijra's receipt does not print the refNo, so the match rests on Hijra answering that refNo; newer Rammis receipts print it as TNX-REF, and cheki requires it to match. Rammis' newer layout prints full account numbers, which cheki masks. refNos look sequential, so cheki checks one at a time and never a range. Since November 2026 both receipt hosts have served expired (otherwise valid) TLS certificates (Hijra's since 2026-11-10, Rammis' since 2026-11-22); cheki verifies them via a temporary key pin while the bank's certificate is expired (pin expires 2027-03-01): only those two hosts, only the bank's own key, and the chain and hostname are still checked." },
 
       { type: "heading", text: "Amhara Bank (beta)" },
       {
@@ -1578,7 +1578,7 @@ export const articles: Article[] = [
     excerpt:
       "ZamZam and Hijra are Islamic banks; Rammis shares Hijra's receipt template. Each publishes receipts differently, and none of the three needs an account number. What to ask for, and what comes back.",
     date: "2026-12-06",
-    updated: "2026-12-06",
+    updated: "2026-12-22",
     readTime: "5 min",
     content: [
       { type: "text", text: "**Short answer:** ask for the receipt's QR code or link. ZamZam's link ends in a numeric receipt id; Hijra's and Rammis' QR codes link to a receipt PDF on the bank's own host. Paste it into cheki.et, a free and open-source receipt checker, and it asks that bank's record and shows the amount, the date and the parties. None of the three needs an account number. Support for all three is in beta." },
@@ -1612,7 +1612,7 @@ export const articles: Article[] = [
       { type: "text", text: "Check one: https://cheki.et/banks/rammis" },
 
       { type: "heading", id: "when-down", text: "When the receipt page is down" },
-      { type: "text", text: "Hijra's and Rammis' receipt hosts were serving an expired TLS certificate when checked on 2 December 2026; cheki reaches them through a temporary key pin until 1 January 2027. cheki's status page (https://cheki.et/status) checks each bank's receipt endpoint daily. When a bank does not answer, cheki says it could not check, never that the receipt is fake. Until it is back, open the link from the receipt QR yourself and compare the amount, the receiver and the date before you hand anything over." },
+      { type: "text", text: "Hijra's and Rammis' receipt hosts were serving an expired TLS certificate when checked on 2 December 2026; cheki reaches them through a temporary key pin until 1 March 2027. cheki's status page (https://cheki.et/status) checks each bank's receipt endpoint daily. When a bank does not answer, cheki says it could not check, never that the receipt is fake. Until it is back, open the link from the receipt QR yourself and compare the amount, the receiver and the date before you hand anything over." },
 
       { type: "heading", id: "then-match", text: "Then match the details" },
       { type: "text", text: "A receipt the bank confirms only proves a payment happened. Before you release goods, match the amount, the receiver (you) and the date with the sale, and keep the reference so the same receipt cannot be used twice." },
