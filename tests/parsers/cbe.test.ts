@@ -1,7 +1,8 @@
 /**
  * Tests for CBE PDF text parser and CBE new API JSON parser.
  */
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { Verifier } from "@/lib";
 import { CBEParser, CBENewParser } from "@/lib/parsers/cbe";
 
 describe("CBEParser", () => {
@@ -113,5 +114,41 @@ describe("CBENewParser", () => {
   it("returns verified=false for missing id", () => {
     const result = parser.parse(JSON.stringify({ foo: "bar" }), "application/json");
     expect(result.verified).toBe(false);
+  });
+});
+
+describe("CBE receipt links: no such receipt is not the same as CBE being down", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const problem = (detail: string, id = "fHCxExampleRcpt01") =>
+    JSON.stringify({
+      type: "/problem-with-message",
+      title: "Internal Server Error",
+      status: 500,
+      detail,
+      instance: `/api/v1/transactions/public/transaction-detail/${id}`,
+      message: "error.http.500",
+    });
+  const answer = async (status: number, body: string, id = "fHCxExampleRcpt01") => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(body, { status, headers: { "content-type": "application/problem+json" } })));
+    return new Verifier().verify({ bank: "cbe", reference: `https://mbreciept.cbe.com.et/${id}` });
+  };
+
+  it.each([
+    ["fHCxExampleRcpt01", "Security Alert: Invalid or tampered legacy token!"],
+    ["v2-ExampleRcpt01abc", "Security Alert: Invalid V2 token!"],
+  ])("%s: CBE's 500 for an unknown id is not found", async (id, detail) => {
+    const r = await answer(500, problem(detail, id), id);
+    expect(r).toMatchObject({ ok: false, error: { kind: "EXTRACTION_ERROR", code: "notFound" } });
+  });
+
+  it.each([
+    ["another 500", 500, problem("Could not open JDBC connection")],
+    ["an HTML 500", 500, "<html>Internal Server Error</html>"],
+    ["a gateway error", 503, problem("Security Alert: Invalid V2 token!")],
+    ["the words only in the echoed id", 500, problem("Internal error", "Invalid-token")],
+  ])("%s stays an outage", async (_name, status, body) => {
+    const r = await answer(status, body);
+    expect(r).toMatchObject({ ok: false, error: { kind: "ENDPOINT_ERROR" } });
   });
 });

@@ -4,6 +4,9 @@ Every cheki SDK ships the same version: npm `cheki-verify` (and `@1rb/cheki-veri
 
 ## Unreleased
 
+**CBE: a fake receipt link is "not found", not "try again"** (22 December 2026)
+- CBE's receipt API answers HTTP 500 for a Receipt ID it never issued ("Invalid or tampered legacy token!", or "Invalid V2 token!" for a `v2-` id). cheki reported that as CBE being unavailable (HTTP 502). It is now "not found" (HTTP 422, `code: "notFound"`). Any other CBE error is still an outage. The Python package already read it this way.
+
 **Endpoint status v2: hourly, with retries, hysteresis and history**
 - The endpoint check runs hourly instead of daily. Each bank gets up to 3 attempts (0 s, 3 s, 10 s apart), and every failure is recorded with a machine code: `ECONNRESET`, `ECONNREFUSED`, `ETIMEDOUT`, a TLS code, `HTTP_<status>` or `SHAPE_CHANGED`, never a message body.
 - Hysteresis: one failed run shows a bank as degraded, two in a row as down, one good run brings it back. A bank our checker gets no answer from shows as "unreachable from our checker", not "down", since it may be the network path rather than the bank.

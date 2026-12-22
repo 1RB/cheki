@@ -182,6 +182,25 @@ export class CBEParser extends BaseParser {
   }
 }
 
+/**
+ * True for the body CBE's receipt API sends with HTTP 500 when no receipt has
+ * this Receipt ID: a problem document whose `detail` is "Security Alert:
+ * Invalid or tampered legacy token!", or "Security Alert: Invalid V2 token!"
+ * for a v2- id (both seen 2026-12-22). Only `detail` is read: `instance` and
+ * `path` repeat the id that was asked for, so a sender could put these words
+ * in a link. Any other 5xx is CBE failing, and says nothing about the receipt.
+ */
+export function cbeSaysUnknownId(body: Buffer | string): boolean {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(body.toString());
+  } catch {
+    return false;
+  }
+  const detail = doc && typeof doc === "object" ? (doc as { detail?: unknown }).detail : undefined;
+  return typeof detail === "string" && /\binvalid\b.*\btoken\b/i.test(detail.slice(0, 200));
+}
+
 export class CBENewParser extends BaseParser {
   readonly bankId = "cbe-new";
   readonly bankName = "Commercial Bank of Ethiopia";
@@ -255,7 +274,7 @@ export class CBENewParser extends BaseParser {
         timeoutMs: 10000,
         maxBytes: MAX_TEXT_BYTES,
       });
-      if (resp.status === 404) {
+      if (resp.status === 404 || (resp.status === 500 && cbeSaysUnknownId(resp.body))) {
         return err({
           kind: "EXTRACTION_ERROR" as const,
           bank: this.bankName,
