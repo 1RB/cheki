@@ -19,11 +19,11 @@
     "requiresAccount": false,
     "accountLabel": "Receiving account number (older FT receipts only)",
     "accountDigits": 8,
-    "endpoint": "https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{ref}",
+    "endpoint": "https://mbreciept.cbe.com.et/api/receipt/{ref}",
     "endpointFormat": "https://mbreciept.cbe.com.et/{RECEIPT_ID}",
     "color": "#502878",
     "initials": "CBE",
-    "notes": "Current: Receipt ID / mbreciept.cbe.com.et link, read through the mb.cbe.com.et JSON API. Legacy: FT reference + last 8 digits of the receiving account on apps.cbe.com.et:100 (PDF), still tried but often unreachable.",
+    "notes": "Current: Receipt ID / mbreciept.cbe.com.et link, read from mbreciept.cbe.com.et/api/receipt/{ref}, the JSON address CBE's own receipt page calls (since 2026-12-24; the mb.cbe.com.et API it replaced answers 403). Legacy: FT reference + last 8 digits of the receiving account on apps.cbe.com.et:100 (PDF), still tried but often unreachable.",
     "refPattern": {
       "source": "^(FT|fHCx|v\\d{1,2}-)",
       "flags": "i"
@@ -89,7 +89,7 @@
         "status": "current",
         "label": "Receipt ID or mbreciept.cbe.com.et link",
         "parser": "cbe-new",
-        "endpoint": "https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{ref}",
+        "endpoint": "https://mbreciept.cbe.com.et/api/receipt/{ref}",
         "link": "https://mbreciept.cbe.com.et/{ref}",
         "linkHosts": [
           "mbreciept.cbe.com.et",
@@ -108,16 +108,14 @@
         },
         "responseType": "json",
         "headers": {
-          "X-App-ID": "d1292e42-7400-49de-a2d3-9731caa4c819",
-          "X-App-Version": "0a01980b-9859-1369-8198-59f403820000",
-          "Origin": "https://mbreciept.cbe.com.et",
+          "Accept": "application/json",
           "Referer": "https://mbreciept.cbe.com.et/"
         },
         "receiptPage": "redirect",
         "since": "2026-06",
-        "confidence": "verified",
-        "evidence": "mb.cbe.com.et answered an unknown token with HTTP 500 application/problem+json 'Invalid or tampered legacy token' (cheki, 2026-10-11). verify.et calls this the Receipt ID and says it replaces the FT reference on new CBE receipts; another verifier routes plain mbreciept tokens to the same JSON API.",
-        "notes": "Shared from the CBE app as a link or QR code. Tokens look like fHCx... (v1) or v2-... (v2). No account number is needed. The API needs the CBE web app's X-App-ID/X-App-Version headers."
+        "confidence": "observed",
+        "evidence": "On 2026-12-24 mb.cbe.com.et/api/v1/transactions/public/transaction-detail began answering HTTP 403 'APP_IS_SUSPENDED' (cheki probe). CBE's receipt page script now reads mbreciept.cbe.com.et/api/receipt/{id}; that address answered made-up ids with HTTP 502 JSON 'Could not retrieve the transaction. Please try again later.' (cheki, 2026-12-24). Field names are from CBE's page script; no real receipt has been read through it by cheki yet. Another verifier reports it serves only recent receipts (about the last day).",
+        "notes": "Shared from the CBE app as a link or QR code. Tokens look like fHCx... (v1) or v2-... (v2). No account number is needed. A link on the old mb.cbe.com.et API host carries the same token and is read the same way."
       },
       {
         "id": "cbe-ft-pdf",
@@ -178,6 +176,12 @@
         "formatId": "cbe-ft-pdf",
         "change": "cheki leads with the Receipt ID; FT reference + account is kept as a legacy format. cheki's egress could not connect to apps.cbe.com.et:100.",
         "source": "cheki probe"
+      },
+      {
+        "date": "2026-12-24",
+        "formatId": "cbe-receipt-id",
+        "change": "CBE's JSON API at mb.cbe.com.et answers HTTP 403 'Application Suspended'. cheki reads Receipt IDs from mbreciept.cbe.com.et/api/receipt/{id}, the address CBE's receipt page now calls. An id it returns nothing for answers HTTP 502 'Could not retrieve the transaction'.",
+        "source": "cheki probe and CBE's receipt page script"
       }
     ]
   },
@@ -2931,11 +2935,9 @@
     "responseType": "json",
     "requiresAccount": false,
     "requiresPhone": false,
-    "endpoint": "https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{ref}",
+    "endpoint": "https://mbreciept.cbe.com.et/api/receipt/{ref}",
     "headers": {
-      "X-App-ID": "d1292e42-7400-49de-a2d3-9731caa4c819",
-      "X-App-Version": "0a01980b-9859-1369-8198-59f403820000",
-      "Origin": "https://mbreciept.cbe.com.et",
+      "Accept": "application/json",
       "Referer": "https://mbreciept.cbe.com.et/"
     },
     "color": "#502878",

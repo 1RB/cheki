@@ -275,45 +275,89 @@ def test_mpesa_parse_lines_is_linear_on_hostile_text():
     assert time.monotonic() - start < 2
 
 
+def _cbe_payment(**overrides):
+    """A synthetic answer in the shape CBE's receipt page reads (no real receipt data)."""
+    payment = {
+        "payer": "Test Payer",
+        "payerAccount": "1****1685",
+        "receiver": "Test Receiver",
+        "receiverAccount": "1****6171",
+        "amount": "20,000.00 ETB",
+        "dateTime": "2026-05-20T19:29:00",
+        "referenceNo": "FT26SAMPLE01",
+        "reason": "Test transfer",
+        "status": "COMPLETED",
+    }
+    payment.update(overrides)
+    return {"payment": payment, "customer": {"name": "Test Payer"}, "amountInWords": "Twenty Thousand"}
+
+
 @responses.activate
 def test_cbe_receipt_id_is_the_current_format():
-    """A Receipt ID goes to the JSON API (no account); the receipt's FT id is not compared to it."""
+    """A Receipt ID goes to CBE's receipt JSON (no account); the receipt's FT id is not compared to it."""
     token = "fHCxExampleRcpt01"
     responses.add(
         responses.GET,
-        f"https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{token}",
-        json={
-            "id": "FT26SAMPLE01",
-            "debitAccountHolder": "Test Payer",
-            "creditAccountHolder": "Test Receiver",
-            "debitAccountNo": "1****1685",
-            "creditAccountNo": "1****6171",
-            "amountCredited": "20,000.00",
-            "creditCurrency": "ETB",
-            "dateTimes": ["2026-05-20T19:29:00"],
-        },
+        f"https://mbreciept.cbe.com.et/api/receipt/{token}",
+        json=_cbe_payment(),
         status=200,
     )
     result = verify("cbe", token)
     assert result.status.value == "verified"
     assert result.amount == 20000.0
+    assert result.currency == "ETB"
     assert result.receiver_name == "Test Receiver"
     assert result.transaction_date == datetime(2026, 5, 20, 19, 29, 0)
     assert result.source_url == f"https://mbreciept.cbe.com.et/{token}"
+    assert result.raw["bank_reference"] == "FT26SAMPLE01"
     sent = responses.calls[0].request.headers
-    assert sent["X-App-ID"] and sent["X-App-Version"]
+    assert "X-App-ID" not in sent
 
 
 @responses.activate
-def test_cbe_receipt_id_unknown_token_is_not_found():
+def test_cbe_old_api_host_is_not_called():
+    token = "fHCxExampleRcpt01"
+    responses.add(responses.GET, f"https://mbreciept.cbe.com.et/api/receipt/{token}", json=_cbe_payment(), status=200)
+    verify("cbe", token)
+    assert all("mb.cbe.com.et/api/v1" not in c.request.url for c in responses.calls)
+
+
+@responses.activate
+def test_cbe_failed_other_bank_leg_fails_the_gate():
+    token = "fHCxExampleRcpt01"
+    responses.add(
+        responses.GET,
+        f"https://mbreciept.cbe.com.et/api/receipt/{token}",
+        json=_cbe_payment(status=None, thirdPartyStatus="FAILED", platformTransactionType="EXTERNAL_BANK"),
+        status=200,
+    )
+    assert verify("cbe", token).status.value == "failed"
+
+
+@responses.activate
+def test_cbe_receipt_id_not_returned():
     token = "chekiprobe000"
     responses.add(
         responses.GET,
-        f"https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{token}",
-        json={"detail": "Security Alert: Invalid or tampered legacy token!"},
-        status=500,
+        f"https://mbreciept.cbe.com.et/api/receipt/{token}",
+        json={
+            "error": True,
+            "url": f"https://mbreciept.cbe.com.et/api/receipt/{token}",
+            "statusCode": 502,
+            "statusMessage": "Could not retrieve the transaction. Please try again later.",
+            "message": "Could not retrieve the transaction. Please try again later.",
+        },
+        status=502,
     )
-    with pytest.raises(ReceiptNotFoundError):
+    with pytest.raises(ReceiptNotFoundError, match="not confirmed"):
+        verify("cbe", token)
+
+
+@responses.activate
+def test_cbe_receipt_id_other_502_is_upstream():
+    token = "chekiprobe000"
+    responses.add(responses.GET, f"https://mbreciept.cbe.com.et/api/receipt/{token}", body="Bad Gateway", status=502)
+    with pytest.raises(UpstreamError):
         verify("cbe", token)
 
 

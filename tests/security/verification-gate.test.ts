@@ -108,12 +108,12 @@ describe("parser fixes", () => {
   });
 
   it('CBE-new: "1,250.00" parses as 1250, not 1', () => {
-    const r = new CBENewParser().parse('{"id":"X1","amountCredited":"1,250.00","creditAccountHolder":"B"}', "");
+    const r = new CBENewParser().parse('{"payment":{"referenceNo":"X1","amount":"1,250.00 ETB","receiver":"B"}}', "");
     expect(r.amount).toBe(1250);
   });
 
-  it("CBE-new: an id alone is not verified", () => {
-    expect(new CBENewParser().parse('{"id":"X1"}', "").verified).toBe(false);
+  it("CBE-new: a reference alone is not verified", () => {
+    expect(new CBENewParser().parse('{"payment":{"referenceNo":"X1"}}', "").verified).toBe(false);
   });
 
   it("CBE PDF: bank name alone is not verified", () => {

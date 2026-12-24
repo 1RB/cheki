@@ -183,14 +183,19 @@ export function detectBankFromUrl(input: string): DetectedReceipt | null {
     const host = url.hostname.toLowerCase();
 
     // CBE share links: https://mbreciept.cbe.com.et/{receiptId} (current,
-    // read through the mb.cbe.com.et JSON API). A dashed id such as
+    // read from mbreciept.cbe.com.et/api/receipt/{receiptId}). The JSON
+    // addresses carry the same token as their last segment: the current
+    // mbreciept.cbe.com.et/api/receipt/{id} and the old
+    // mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{id}
+    // (403 since 2026-12-24), so both are read like a share link. A dashed id such as
     // FT26SAMPLE01-00006171 carries an older FT reference and the receiving
     // account's last 8 digits, so it is the legacy format. The bank stays
     // "cbe"; the verifier picks the format from the reference's shape.
     if (hostIs(host, "mbreciept.cbe.com.et", "mb.cbe.com.et")) {
       const parts = url.pathname.split("/").filter(Boolean);
       const last = parts[parts.length - 1];
-      if (last) {
+      // An API path with no token after it ("/api/receipt/") is not a receipt.
+      if (last && !/^(?:api|receipt|transaction-detail)$/i.test(last)) {
         const dashed = last.match(/^(FT[A-Z0-9]{8,12})-(\d{8})$/i);
         if (dashed) return { bank: "cbe", reference: dashed[1].toUpperCase(), accountNumber: dashed[2] };
         return { bank: "cbe", reference: last };

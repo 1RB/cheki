@@ -33,6 +33,17 @@ describe("detectBankFromUrl", () => {
     expect(detectBankFromUrl("https://mbreciept.cbe.com.et/v2-hfHCxExample0001")).toEqual({ bank: "cbe", reference: "v2-hfHCxExample0001" });
   });
 
+  it("reads the token from CBE's JSON addresses, old and new", () => {
+    expect(detectBankFromUrl("https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/fHCxExample")).toEqual({ bank: "cbe", reference: "fHCxExample" });
+    expect(detectBankFromUrl("https://mbreciept.cbe.com.et/api/receipt/fHCxExample")).toEqual({ bank: "cbe", reference: "fHCxExample" });
+    expect(detectBankFromUrl("https://mbreciept.cbe.com.et/api/receipt/v2-hfHCxExample0001")).toEqual({ bank: "cbe", reference: "v2-hfHCxExample0001" });
+  });
+
+  it("does not take an API path with no token as a receipt", () => {
+    expect(detectBankFromUrl("https://mbreciept.cbe.com.et/api/receipt/")).toBeNull();
+    expect(detectBankFromUrl("https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/")).toBeNull();
+  });
+
   it("reads a dashed mbreciept link as the legacy FT reference + 8-digit account", () => {
     expect(detectBankFromUrl("https://mbreciept.cbe.com.et/ft26sample01-00006171")).toEqual({
       bank: "cbe",

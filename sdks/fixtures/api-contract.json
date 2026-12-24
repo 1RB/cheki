@@ -234,11 +234,11 @@
             "status": "live",
             "requiresAccount": false,
             "accountDigits": 8,
-            "endpoint": "https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{ref}",
+            "endpoint": "https://mbreciept.cbe.com.et/api/receipt/{ref}",
             "color": "#502878",
             "initials": "CBE",
             "formats": [
-              { "id": "cbe-receipt-id", "status": "current", "label": "Receipt ID or mbreciept.cbe.com.et link", "inputs": ["receiptId"], "responseType": "json", "supported": true, "confidence": "verified" },
+              { "id": "cbe-receipt-id", "status": "current", "label": "Receipt ID or mbreciept.cbe.com.et link", "inputs": ["receiptId"], "responseType": "json", "supported": true, "confidence": "observed" },
               { "id": "cbe-ft-pdf", "status": "legacy", "label": "FT reference + last 8 digits of the receiving account", "inputs": ["reference", "account"], "accountDigits": 8, "responseType": "pdf", "supported": true, "confidence": "inferred" }
             ]
           },

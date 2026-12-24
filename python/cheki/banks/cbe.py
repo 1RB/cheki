@@ -14,14 +14,17 @@ from cheki.result import VerificationResult, VerificationStatus
 _FT_REFERENCE = re.compile(r"FT[A-Za-z0-9]{8,12}", re.IGNORECASE)
 _RECEIPT_ID = re.compile(r"(?:v\d{1,2}-)?[A-Za-z0-9]{10,64}")
 
-# The CBE web app's headers; the JSON API answers 400 "Missing Headers" without them.
+# CBE's receipt page asks its own server for the receipt with no app headers.
+_RECEIPT_ID_URL = "https://mbreciept.cbe.com.et/api/receipt/{}"
 _RECEIPT_ID_HEADERS = {
-    "X-App-ID": "d1292e42-7400-49de-a2d3-9731caa4c819",
-    "X-App-Version": "0a01980b-9859-1369-8198-59f403820000",
-    "Origin": "https://mbreciept.cbe.com.et",
     "Referer": "https://mbreciept.cbe.com.et/",
     "Accept": "application/json",
 }
+_NOT_RETURNED = (
+    "CBE did not return this receipt, so it is not confirmed. CBE's receipt service currently answers only "
+    "for recent receipts; for an older receipt use its FT reference with account_number."
+)
+_CURRENCY = re.compile(r"\b(ETB|USD|EUR|GBP)\b", re.IGNORECASE)
 
 
 def _text(value: object) -> str | None:
@@ -33,22 +36,53 @@ def _text(value: object) -> str | None:
 
 
 def _money(value: object) -> float | None:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
     raw = _text(value)
     if raw is None:
         return None
+    match = re.search(r"\d[\d,]{0,30}(?:\.\d{1,2})?", raw[:200])
+    if not match:
+        return None
     try:
-        return float(raw.replace(",", ""))
+        return float(match.group(0).replace(",", ""))
     except ValueError:
         return None
+
+
+def _could_not_retrieve(resp: requests.Response) -> bool:
+    """CBE's 502 envelope for an id it returns nothing for (seen 2026-12-24)."""
+    try:
+        doc = resp.json()
+    except ValueError:
+        return False
+    if not isinstance(doc, dict) or doc.get("error") is not True:
+        return False
+    text = " ".join(v for v in (doc.get("message"), doc.get("statusMessage")) if isinstance(v, str))
+    return "could not retrieve the transaction" in text[:300].lower()
+
+
+def _status(payment: dict) -> str | None:
+    """CBE's payment status, read the way CBE's own receipt page reads it."""
+    def up(v: object) -> str:
+        return (_text(v) or "").upper()
+    if up(payment.get("status")) == "FAILED" or up(payment.get("statusDesc")) == "FAILURE":
+        return "Failed"
+    third = up(payment.get("thirdPartyStatus"))
+    if third and third != "SUCCESS" and up(payment.get("platformTransactionType")) != "A2A":
+        return f"Failed ({third[:24]})"
+    return _text(payment.get("status")) or _text(payment.get("statusDesc")) or _text(payment.get("thirdPartyStatus"))
 
 
 class CBEVerifier(BankVerifier):
     """Commercial Bank of Ethiopia receipt verifier.
 
     Current format: the Receipt ID from a ``mbreciept.cbe.com.et/<Receipt ID>``
-    link or QR code, read through CBE's JSON API (no account number needed)::
+    link or QR code, read from the JSON address CBE's receipt page calls (no
+    account number needed; until 2026-12-24 this was
+    mb.cbe.com.et/api/v1/transactions/public/transaction-detail, now 403)::
 
-        https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/<RECEIPT_ID>
+        https://mbreciept.cbe.com.et/api/receipt/<RECEIPT_ID>
 
     Older receipts (legacy): FT reference plus the last 8 digits of the
     receiving account, a PDF that is often unreachable::
@@ -70,48 +104,75 @@ class CBEVerifier(BankVerifier):
         )
 
     def _verify_receipt_id(self, receipt_id: str) -> VerificationResult:
-        url = f"https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{receipt_id}"
+        url = _RECEIPT_ID_URL.format(receipt_id)
         try:
             resp = self._get(url, headers=_RECEIPT_ID_HEADERS)
+            if resp.status_code == 404:
+                # CBE sometimes answers 404 for a receipt it has; ask once more.
+                resp = self._get(url, headers=_RECEIPT_ID_HEADERS)
         except requests.RequestException as exc:
             raise UpstreamError(f"CBE receipt service unreachable: {exc}") from exc
-        if resp.status_code == 404:
-            raise ReceiptNotFoundError("CBE did not find a receipt for this Receipt ID.")
+        if resp.status_code == 404 or (resp.status_code == 502 and _could_not_retrieve(resp)):
+            raise ReceiptNotFoundError(_NOT_RETURNED)
         if resp.status_code != 200:
-            # An unknown or malformed Receipt ID answers 500 "Invalid or tampered legacy token".
-            raise ReceiptNotFoundError(f"CBE did not return a receipt (status {resp.status_code}). Check the receipt link.")
+            raise UpstreamError(f"CBE receipt service unavailable (status {resp.status_code}). Try again.")
         try:
             data: Any = resp.json()
         except ValueError as exc:
-            raise ReceiptNotFoundError("CBE did not return a receipt.") from exc
-        if not isinstance(data, dict) or not _text(data.get("id")):
-            raise ReceiptNotFoundError("CBE did not return a receipt.")
+            # CBE's firewall answers a rejected request with HTTP 200 and an HTML page.
+            raise UpstreamError("CBE's receipt service did not answer with a receipt. Try again.") from exc
+        payment = data.get("payment") if isinstance(data, dict) else None
+        if not isinstance(payment, dict) or not _text(payment.get("referenceNo")):
+            raise UpstreamError("CBE answered, but not in a shape cheki can read.")
 
-        dates = data.get("dateTimes")
+        def sub(key: str) -> dict:
+            value = payment.get(key)
+            return value if isinstance(value, dict) else {}
+
+        other_bank, merchant, bill = sub("otherBank"), sub("merchant"), sub("billPayment")
+        receiver_name = (
+            _text(payment.get("receiver"))
+            or _text(other_bank.get("accountHolderName"))
+            or _text(merchant.get("merchantName"))
+            or _text(bill.get("payeeName"))
+        )
+        receiver_account = _text(payment.get("receiverAccount")) or _text(other_bank.get("accountNumber"))
+        amount_text = payment.get("amount")
+        currency = _text(payment.get("currency"))
+        if currency is None and isinstance(amount_text, str):
+            found = _CURRENCY.search(amount_text[:60])
+            currency = found.group(1) if found else None
         transaction_date = None
-        if isinstance(dates, list) and dates and isinstance(dates[0], str):
-            try:
-                transaction_date = datetime.fromisoformat(dates[0])
-            except ValueError:
-                transaction_date = None
-        amount = _money(data.get("amountCredited"))
-        if amount is None:
-            amount = _money(data.get("amountDebited"))
+        date_text = _text(payment.get("dateTime"))
+        if date_text:
+            for fmt in (None, "%m/%d/%Y, %I:%M:%S %p", "%m/%d/%Y, %H:%M:%S"):
+                try:
+                    transaction_date = (
+                        datetime.fromisoformat(date_text) if fmt is None else datetime.strptime(date_text, fmt)
+                    )
+                    break
+                except ValueError:
+                    continue
         return VerificationResult(
             bank=self.BANK_CODE,
             reference=receipt_id,
             status=VerificationStatus.VERIFIED,
             exists=True,
-            amount=amount,
-            currency=_text(data.get("creditCurrency")) or "ETB",
-            sender_name=_text(data.get("debitAccountHolder")),
-            sender_account=_text(data.get("debitAccountNo")),
-            receiver_name=_text(data.get("creditAccountHolder")),
-            receiver_account=_text(data.get("creditAccountNo")),
+            amount=_money(amount_text),
+            currency=(currency or "ETB").upper(),
+            sender_name=_text(payment.get("payer")),
+            sender_account=_text(payment.get("payerAccount")),
+            receiver_name=receiver_name,
+            receiver_account=receiver_account,
             transaction_date=transaction_date,
             source_url=f"https://mbreciept.cbe.com.et/{receipt_id}",
             # The Receipt ID is an opaque share token; the receipt carries the FT id instead.
-            raw={"response": data, "gate_id": "cbe-new", "bank_reference": _text(data.get("id"))},
+            raw={
+                "response": data,
+                "gate_id": "cbe-new",
+                "bank_reference": _text(payment.get("referenceNo")),
+                "transaction_status": _status(payment),
+            },
         )
 
     def _verify_ft_pdf(self, reference: str, **kwargs: object) -> VerificationResult:

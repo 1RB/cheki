@@ -89,7 +89,7 @@ export const articles: Article[] = [
     excerpt:
       "CBE launched a new receipt sharing system at mbreciept.cbe.com.et. Here's what the QR codes contain, how the API works, and why it makes verification easier.",
     date: "2026-06-18",
-    updated: "2026-12-07",
+    updated: "2026-12-24",
     readTime: "5 min",
     content: [
       { type: "text", text: "Commercial Bank of Ethiopia recently launched a new receipt sharing system. When you complete a transfer in the CBE mobile app, you can now share a short link like https://mbreciept.cbe.com.et/fHCxExampleRcpt01. The recipient opens this link and sees the full receipt in their browser, no app required. To [check a CBE receipt](/banks/cbe) against CBE's own record, paste that link into cheki." },
@@ -101,14 +101,15 @@ export const articles: Article[] = [
       { type: "text", text: "The last part of the link is the Receipt ID, an opaque token like fHCxExampleRcpt01 that points at one transaction in CBE's records. The QR code holds that link and nothing more: no encryption, no checksum. Any QR app reads it as a URL." },
       { type: "text", text: "The order to check a CBE receipt is always the same: scan the QR first, paste the link second, and type the FT reference only as a fallback. An FT reference on its own is not enough: it also needs the last 8 digits of the receiving account." },
 
-      { type: "callout", variant: "tip", title: "Try it now", text: "Open cheki.et and paste any mbreciept.cbe.com.et link into the receipt field. cheki asks CBE's JSON API for that receipt and shows what CBE returns." },
+      { type: "callout", variant: "tip", title: "Try it now", text: "Open cheki.et and paste any mbreciept.cbe.com.et link into the receipt field. cheki asks CBE for that receipt and shows what CBE returns." },
 
       { type: "heading", text: "The API behind the receipts" },
-      { type: "text", text: "The mbreciept.cbe.com.et page is a Nuxt.js single-page app. When it loads, it calls a JSON API at a different domain:" },
-      { type: "code", lang: "http", code: "GET https://Mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{SHORT_ID}\n\nHeaders:\n  X-App-ID: d1292e42-7400-49de-a2d3-9731caa4c819\n  X-App-Version: 0a01980b-9859-1369-8198-59f403820000" },
-      { type: "text", text: "The response is structured JSON with all the transaction details:" },
-      { type: "code", lang: "json", code: '{\n  "id": "FT26SAMPLE01",\n  "transactionType": "ACNX",\n  "debitAccountNo": "1********4321",\n  "creditAccountNo": "1********6171",\n  "amountCredited": "1250.50",\n  "creditCurrency": "ETB",\n  "dateTimes": ["Thu 2026-10-01  EAT (UTC+03:00)"],\n  "debitAccountHolder": "ABEBE KEBEDE",\n  "creditAccountHolder": "TIGIST ALEMU",\n  "paymentDetails": ["Invoice 42"]\n}' },
-      { type: "text", text: "cheki uses this API directly. When you paste a mbreciept link, cheki extracts the Receipt ID, calls the JSON API, and returns the parsed result. There is no PDF to parse. Account numbers come back masked." },
+      { type: "text", text: "The mbreciept.cbe.com.et page is a Nuxt.js app. When it loads, it asks its own server for the receipt as JSON:" },
+      { type: "code", lang: "http", code: "GET https://mbreciept.cbe.com.et/api/receipt/{SHORT_ID}" },
+      { type: "text", text: "Until 24 December 2026 the page read a different address, https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{SHORT_ID}, which needed the web app's X-App-ID and X-App-Version headers. That address now answers HTTP 403 \"Application Suspended\". The token is the same on both, so a link on the old host still works in cheki." },
+      { type: "text", text: "The answer is JSON. CBE's page reads the transfer from a payment object and the receipt holder from a customer object. The example below uses the field names CBE's page reads, with made-up values; cheki has not yet read a real receipt from this address, so the value formats are not confirmed:" },
+      { type: "code", lang: "json", code: '{\n  "payment": {\n    "payer": "ABEBE KEBEDE",\n    "payerAccount": "1****4321",\n    "receiver": "TIGIST ALEMU",\n    "receiverAccount": "1****6171",\n    "amount": "1,250.50 ETB",\n    "dateTime": "10/1/2026, 2:32:00 PM",\n    "referenceNo": "FT26SAMPLE01",\n    "reason": "Invoice 42",\n    "commission": "0.50 ETB",\n    "totalDebited": "1,251.08 ETB"\n  },\n  "customer": { "name": "ABEBE KEBEDE", "branch": "SAMPLE BRANCH" },\n  "amountInWords": "..."\n}' },
+      { type: "text", text: "cheki reads the same address. When you paste a mbreciept link, cheki takes the Receipt ID from it, asks CBE for the receipt, and returns the parsed result. There is no PDF to parse. Account numbers come back masked." },
       { type: "text", text: "Note that id in the response is the FT reference, not the Receipt ID you asked with. They are two identifiers for the same transfer, so for a Receipt ID cheki skips the usual check that the returned reference matches the requested one. Every other check still applies." },
 
       { type: "callout", variant: "success", title: "What green means", text: "A QR code, a link or a screenshot only tells cheki which record to ask CBE for. Green means CBE's own record answered and passed cheki's checks: an amount above zero, at least one named party and, where CBE gives a status, one that is not failed, pending or reversed. If CBE does not answer, or does not recognise the Receipt ID, cheki says the receipt was not confirmed. It never calls it fake. Before you hand anything over, check the amount, the receiver's name and the date on what CBE returned." },
@@ -141,14 +142,14 @@ export const articles: Article[] = [
       },
 
       { type: "heading", text: "Privacy and security" },
-      { type: "text", text: "The new CBE receipt system masks account numbers in the API response. Instead of showing the full account number, it returns a masked version like 1********8348. This is better for privacy than the old PDF system, which included full account numbers in the document text." },
+      { type: "text", text: "The new CBE receipt system masks account numbers in the API response. Instead of showing the full account number, it returns a masked version like 1****8348. This is better for privacy than the old PDF system, which included full account numbers in the document text." },
       { type: "text", text: "We found no way to derive or guess a Receipt ID. In practice you open a receipt when someone shares its link with you." },
-      { type: "callout", variant: "warning", title: "X-App-ID headers", text: "The new CBE API requires hardcoded X-App-ID and X-App-Version headers. These are embedded in the mbreciept.cbe.com.et JavaScript bundle. If CBE rotates these headers, cheki will need to update them. The old PDF endpoint has no such requirement." },
+      { type: "callout", variant: "warning", title: "Recent receipts only", text: "Another verifier reports that CBE's new address returns only recent receipts, about the last day. For an older receipt CBE answers the same way it answers a made-up link, so cheki shows it as not confirmed rather than not found. For an older receipt, use its FT reference with the last 8 digits of the receiving account." },
 
       { type: "heading", text: "Inside the short ID: what we found" },
       { type: "text", text: "We looked closely at the Receipt ID, because if one could be built from an FT reference, the legacy problem would go away. Every v1 Receipt ID we have seen starts with \"fHCx\", which is base64url for three fixed bytes, 7c70b1. After that header, nothing we tried decoded to anything readable, and we found no trace of the FT reference in any form." },
-      { type: "text", text: "CBE's API does not answer an unknown token with a 404. A Receipt ID it did not issue, or an FT reference sent in place of one, gets HTTP 500 with the message \"Security Alert: Invalid or tampered legacy token!\"" },
-      { type: "text", text: "Newer receipts carry a v2- prefix and a longer token, like https://mbreciept.cbe.com.et/v2-hfHCxExample0001. The same API accepts both. cheki passes the token through unchanged, so both work. A Receipt ID is case-sensitive, so cheki never changes its case. An FT reference is printed in capitals, so cheki accepts it typed in lowercase and uppercases it." },
+      { type: "text", text: "CBE does not answer an unknown token with a 404. A Receipt ID it did not issue, or an FT reference sent in place of one, gets HTTP 502 with the message \"Could not retrieve the transaction. Please try again later.\" (seen 24 December 2026). The old address answered HTTP 500 \"Security Alert: Invalid or tampered legacy token!\" instead." },
+      { type: "text", text: "Newer receipts carry a v2- prefix and a longer token, like https://mbreciept.cbe.com.et/v2-hfHCxExample0001. The same address accepts both. cheki passes the token through unchanged, so both work. A Receipt ID is case-sensitive, so cheki never changes its case. An FT reference is printed in capitals, so cheki accepts it typed in lowercase and uppercases it." },
       { type: "callout", variant: "info", title: "Can you generate a Receipt ID from an FT reference?", text: "Not that we know of. We found no way to derive one, and there is no public endpoint that converts an FT reference to a Receipt ID. If you only have an FT reference, use the legacy lookup with the last 8 digits of the receiving account, or ask the sender for the link from the CBE app." },
       { type: "text", text: "Some mbreciept links reportedly carry an FT reference and the receiving account's last 8 digits joined by a dash (mbreciept.cbe.com.et/FT26SAMPLE01-00006171). cheki reads both parts from such a link and uses the legacy lookup. We know that shape only from another verifier." },
       { type: "callout", variant: "warning", title: "Legacy endpoint status", text: "The old CBE receipt endpoint (apps.cbe.com.et:100) is a legacy format. Another verifier reports apps.cbe.com.et unreachable since July 2026, and it often does not answer cheki either, though it has answered at times (October 2026). cheki still tries an old FT reference and account suffix, and tells you plainly when CBE does not answer. The reliable fix is to ask the sender for the mbreciept.cbe.com.et link." },
@@ -156,7 +157,7 @@ export const articles: Article[] = [
     faq: [
       { q: "Can I still use the old CBE receipt system with FT reference and account number?", a: "cheki still accepts it as a legacy format: enter the FT reference and the last 8 digits of the receiving account. CBE's old endpoint (apps.cbe.com.et:100) is often unreachable, so if the check fails, ask the sender to share the mbreciept.cbe.com.et link from the CBE app. It works with a single tap in cheki." },
       { q: "Do I need the CBE app to scan QR codes?", a: "No. cheki has a built-in QR scanner that uses your phone's camera. Open cheki.et, tap Scan QR with camera, and point it at the QR code on the receipt." },
-      { q: "What if the CBE receipt link doesn't work?", a: "If cheki says the CBE receipt service is unavailable, try again in a few minutes: CBE's service is sometimes down. CBE answers a Receipt ID it did not issue with the same kind of error, so if retrying does not help, the link may not be a real CBE receipt. Either way the payment is not confirmed, so do not hand over goods until it is. An FT reference plus the last 8 digits of the receiving account is a legacy fallback, but that endpoint is often unreachable too." },
+      { q: "What if the CBE receipt link doesn't work?", a: "If cheki says the CBE receipt service is unavailable, try again in a few minutes: CBE's service is sometimes down. If cheki says CBE did not return the receipt, the link may not be a real CBE receipt, or the receipt may be older than CBE's receipt service currently returns (reportedly about a day). Either way the payment is not confirmed, so do not hand over goods until it is. For an older receipt, enter its FT reference with the last 8 digits of the receiving account." },
     ],
     related: ["telebirr-receipt-qr-code", "free-receipt-verification-no-api-key", "ethiopian-bank-receipt-formats", "payment-fraud-ethiopia"],
     relatedPages: ["/banks/cbe"],
@@ -175,7 +176,7 @@ export const articles: Article[] = [
     excerpt:
       `As of ${CHECK_ET_AS_OF}, check.et is free but needs an account and a business API key, and verify.et's API plans start at 500 ETB/month. All of them read the same public bank endpoints cheki reads with no signup and no key. Here's the complete guide to free verification.`,
     date: "2026-06-18",
-    updated: "2026-12-07",
+    updated: "2026-12-24",
     readTime: "5 min",
     content: [
       { type: "text", text: `If you're an Ethiopian business owner, you've probably heard of check.et or verify.et. They verify bank receipts so you can confirm payments before releasing goods. As of ${CHECK_ET_AS_OF}, check.et is free with an account; most of the others charge for data that is already public, or put it behind an account and an API key.` },
@@ -187,7 +188,7 @@ export const articles: Article[] = [
         type: "table",
         headers: ["Bank", "Public endpoint", "Format", "Cost"],
         rows: [
-          ["CBE (new)", "Mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{id}", "JSON", "Free"],
+          ["CBE (new)", "mbreciept.cbe.com.et/api/receipt/{id}", "JSON", "Free"],
           ["CBE (legacy)", "apps.cbe.com.et:100/?id={ref}{account}", "PDF", "Free"],
           ["Telebirr", "transactioninfo.ethiotelecom.et/receipt/{ref}", "HTML", "Free"],
           ["BOA", "cs.bankofabyssinia.com/api/onlineSlip/getDetails/?id={ref}{acct}", "JSON", "Free"],
@@ -390,7 +391,7 @@ export const articles: Article[] = [
     excerpt:
       `A reference for Ethiopian bank receipt formats. Reference patterns, endpoint URLs, required fields, and response types for the ${LIVE_BANK_COUNT} live banks and wallets (${DIRECT_BANK_COUNT} checked directly from cheki.et), plus the ones still in research.`,
     date: "2026-06-18",
-    updated: "2026-12-22",
+    updated: "2026-12-24",
     readTime: "6 min",
     content: [
       { type: "text", text: `This is a technical reference for the Ethiopian bank and mobile wallet receipt systems cheki supports, plus the ones still in research. If you're building a verification system, integrating payments, or just want to understand how Ethiopian bank receipts work, start here. It covers what we have checked so far: ${IN_DEVELOPMENT_BANK_COUNT} more are in development.` },
@@ -432,8 +433,8 @@ export const articles: Article[] = [
         headers: ["Field", "Value"],
         rows: [
           ["URL format", "https://mbreciept.cbe.com.et/{SHORT_ID}"],
-          ["API endpoint", "https://Mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{SHORT_ID}"],
-          ["Required headers", "X-App-ID, X-App-Version"],
+          ["API endpoint", "https://mbreciept.cbe.com.et/api/receipt/{SHORT_ID} (since 24 December 2026)"],
+          ["Required headers", "None"],
           ["Response format", "JSON"],
           ["Input needed", "Short URL or QR code scan"],
           ["Account number required", "No"],
@@ -771,7 +772,7 @@ export const articles: Article[] = [
       { type: "callout", variant: "info", title: "Links never need a bank chosen", text: "A pasted link names its bank: a mbreciept.cbe.com.et link is CBE, a transactioninfo.ethiotelecom.et link is Telebirr, an awashpay.awashbank.com:8225/-... link is Awash. A link on a host cheki does not know is rejected, never fetched." },
     ],
     faq: [
-      { q: "What format does CBE use for receipts?", a: "Current CBE receipts carry a Receipt ID, shared as a mbreciept.cbe.com.et link or QR code; the receipt itself is JSON from mb.cbe.com.et with the payer, receiver, masked accounts, amount, date and reference. Older receipts were PDFs at apps.cbe.com.et:100, looked up by FT reference plus the last 8 digits of the receiving account, a legacy format cheki still accepts." },
+      { q: "What format does CBE use for receipts?", a: "Current CBE receipts carry a Receipt ID, shared as a mbreciept.cbe.com.et link or QR code; the receipt itself is JSON from mbreciept.cbe.com.et/api/receipt with the payer, receiver, masked accounts, amount, date and reference. Older receipts were PDFs at apps.cbe.com.et:100, looked up by FT reference plus the last 8 digits of the receiving account, a legacy format cheki still accepts." },
       { q: "Are these bank endpoints official APIs?", a: "No. They are the public endpoints the banks use for their own receipt sharing, not documented APIs. None needs a user sign-in, though CBE's expects two app headers and ZamZam's a credential, both shipped in the bank's own public web app." },
       { q: "Can the banks change or remove these endpoints?", a: "Yes. If a bank changes their endpoint, cheki needs to update its parser. Because cheki is open source, anyone can submit a fix. This is an advantage over closed services like check.et." },
       { q: "Which banks require an account number?", a: "BOA requires the last 5 digits of the account on the receipt, which a full BOA slip link can carry. CBE's current receipts (the mbreciept link or Receipt ID) need no account number; only an older CBE receipt with just an FT reference needs the last 8 digits. CBE Birr needs the payer's phone, which its receipt QR code and link already carry. Awash and eBirr need the full receipt link; Siinqee takes its receipt link or the reference from its SMS. Telebirr, M-Pesa and Dashen work from the receipt link or the transaction reference, and Wegagen from its share link or the 24 characters after ?id=. KAAFI takes its eBirr receipt link, Abay its share link or 27-character token, Hijra and Rammis the link in the receipt QR or its refNo, and Amhara its receipt link, its receipt QR or its FT reference. None of these needs an account number." },

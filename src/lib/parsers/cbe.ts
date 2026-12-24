@@ -3,7 +3,10 @@
  *
  * Two formats (banks.json `formats`, current first):
  * 1. Current (CBENewParser): the Receipt ID from a mbreciept.cbe.com.et link
- *    or QR code, read through the JSON API at mb.cbe.com.et. No account.
+ *    or QR code, read from mbreciept.cbe.com.et/api/receipt/{id}, the JSON
+ *    address CBE's own receipt page calls. No account. Until 2026-12-24 it
+ *    was mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{id},
+ *    which now answers 403 "Application Suspended".
  * 2. Legacy (CBEParser): FT reference + last 8 digits of the receiving
  *    account, a PDF from apps.cbe.com.et:100. Still tried, often unreachable.
  */
@@ -183,23 +186,53 @@ export class CBEParser extends BaseParser {
 }
 
 /**
- * True for the body CBE's receipt API sends with HTTP 500 when no receipt has
- * this Receipt ID: a problem document whose `detail` is "Security Alert:
- * Invalid or tampered legacy token!", or "Security Alert: Invalid V2 token!"
- * for a v2- id (both seen 2026-12-22). Only `detail` is read: `instance` and
- * `path` repeat the id that was asked for, so a sender could put these words
- * in a link. Any other 5xx is CBE failing, and says nothing about the receipt.
+ * The error envelope CBE's receipt page server sends with HTTP 502 when it
+ * returns no receipt for an id: `{"error":true,"statusCode":502,"message":
+ * "Could not retrieve the transaction. Please try again later."}` (seen
+ * 2026-12-24 for made-up ids of every shape). CBE sends the same answer for an
+ * id it never issued and, by another verifier's report, for a real receipt
+ * older than about a day, so it is not a "no such receipt". Only `message`
+ * and `statusMessage` are read: `url` repeats the id that was asked for.
  */
-export function cbeSaysUnknownId(body: Buffer | string): boolean {
+export function cbeCouldNotRetrieve(body: Buffer | string): boolean {
   let doc: unknown;
   try {
     doc = JSON.parse(body.toString());
   } catch {
     return false;
   }
-  const detail = doc && typeof doc === "object" ? (doc as { detail?: unknown }).detail : undefined;
-  return typeof detail === "string" && /\binvalid\b.*\btoken\b/i.test(detail.slice(0, 200));
+  if (!doc || typeof doc !== "object") return false;
+  const { error, message, statusMessage } = doc as { error?: unknown; message?: unknown; statusMessage?: unknown };
+  if (error !== true) return false;
+  const text = [message, statusMessage].filter((v): v is string => typeof v === "string").join(" ").slice(0, 300);
+  return /could not retrieve the transaction/i.test(text);
 }
+
+/** Message for a receipt CBE's service did not return. Never "fake". */
+export const CBE_NOT_RETURNED =
+  "CBE did not return this receipt, so it is not confirmed. CBE's receipt service currently answers only for recent receipts, so an older real receipt can look like this. For an older receipt, enter its FT reference with the last 8 digits of the receiving account.";
+
+/** CBE's per-payment status words, as its own receipt page reads them. */
+function cbeStatus(p: Record<string, unknown>): string | undefined {
+  const up = (v: unknown) => (str(v) ?? "").toUpperCase();
+  const status = up(p.status);
+  const statusDesc = up(p.statusDesc);
+  const thirdParty = up(p.thirdPartyStatus);
+  if (status === "FAILED" || statusDesc === "FAILURE") return "Failed";
+  // The other-bank or wallet leg of a transfer. CBE's page marks the payment
+  // failed when that leg is not SUCCESS, except on a transfer between two
+  // CBE accounts (A2A), where it shows no failure.
+  if (thirdParty && thirdParty !== "SUCCESS" && up(p.platformTransactionType) !== "A2A") {
+    return `Failed (${thirdParty.slice(0, 24)})`;
+  }
+  return str(p.status) ?? str(p.statusDesc) ?? str(p.thirdPartyStatus);
+}
+
+function obj(v: unknown): Record<string, unknown> | undefined {
+  return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
+}
+
+const CURRENCY_RE = /\b(ETB|USD|EUR|GBP)\b/i;
 
 export class CBENewParser extends BaseParser {
   readonly bankId = "cbe-new";
@@ -209,15 +242,20 @@ export class CBENewParser extends BaseParser {
   // the receipt it returns carries the FT transaction id instead.
   readonly referenceIsOpaqueToken = true;
 
-  private static readonly API_URL = "https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail";
+  // CBE's "no receipt" answers are handled in fetchReceipt; a JSON body
+  // without a readable payment is an unexpected shape, not a missing receipt.
+  readonly unreadableMessage =
+    "CBE answered, but not in a shape cheki can read, so the receipt is not confirmed. Open the receipt link to see CBE's own page.";
+
+  private static readonly API_URL = "https://mbreciept.cbe.com.et/api/receipt";
   /**
-   * The CBE web app's headers, from the manifest (the current CBE format).
-   * Without X-App-ID / X-App-Version the API answers 400; another verifier also sends
-   * Origin and Referer, so cheki does too.
+   * CBE's receipt page calls this address from its own origin with no app
+   * headers; the manifest's headers (Accept, Referer) are sent so cheki asks
+   * the way the page does.
    */
   private static readonly HEADERS: Record<string, string> = {
     ...(getBank("cbe")?.formats?.find((f) => f.parser === "cbe-new")?.headers ?? getBank("cbe-new")?.headers ?? {}),
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+    "User-Agent": BROWSER_UA,
     "Accept": "application/json",
   };
 
@@ -225,34 +263,56 @@ export class CBENewParser extends BaseParser {
     return `${CBENewParser.API_URL}/${encodeURIComponent(ref)}`;
   }
 
+  protected requestHeaders(): Record<string, string> {
+    return { ...CBENewParser.HEADERS };
+  }
+
+  /**
+   * Field names are the ones CBE's receipt page reads (its own script,
+   * 2026-12-24): `payment.payer`, `payment.receiver`, `payment.amount` and so
+   * on, with `customer` and `amountInWords` beside `payment`. Value types are
+   * not yet seen on a real receipt, so amounts are read as either a number or
+   * a "1,250.00 ETB"-style string.
+   */
   parse(data: string | Buffer, _contentType: string): ParsedReceipt {
     try {
-      const json = JSON.parse(data.toString());
-      if (!json || typeof json !== "object") return { verified: false };
-      const id = str(json.id);
-      if (!id) return { verified: false };
+      const json = obj(JSON.parse(data.toString()));
+      const p = obj(json?.payment);
+      if (!json || !p) return { verified: false };
+      const reference = str(p.referenceNo);
+      if (!reference) return { verified: false };
 
-      const debitHolder = str(json.debitAccountHolder);
-      const creditHolder = str(json.creditAccountHolder);
-      const debitAccount = str(json.debitAccountNo);
-      const creditAccount = str(json.creditAccountNo);
-      // "1,250.00" used to parse as 1 with parseFloat.
-      const amount = parseMoney(json.amountCredited) ?? parseMoney(json.amountDebited);
-      const currency = str(json.creditCurrency) || "ETB";
-      const date = Array.isArray(json.dateTimes) ? str(json.dateTimes[0]) : undefined;
-      const reason = Array.isArray(json.paymentDetails) ? str(json.paymentDetails[0]) : undefined;
+      const otherBank = obj(p.otherBank);
+      const merchant = obj(p.merchant);
+      const bill = obj(p.billPayment);
+      const customer = obj(json.customer);
+
+      const senderName = str(p.payer);
+      const senderAccount = str(p.payerAccount);
+      const receiverName = str(p.receiver) ?? str(otherBank?.accountHolderName) ?? str(merchant?.merchantName) ?? str(bill?.payeeName);
+      const receiverAccount = str(p.receiverAccount) ?? str(otherBank?.accountNumber);
+      const amount = parseMoney(p.amount);
+      const currencyText = str(p.currency) ?? (typeof p.amount === "string" ? p.amount.slice(0, 60).match(CURRENCY_RE)?.[1] : undefined);
+      const currency = (currencyText || "ETB").toUpperCase();
 
       return {
-        verified: !!(amount !== undefined && amount > 0 && (debitHolder || creditHolder || debitAccount || creditAccount)),
-        senderName: debitHolder,
-        senderAccount: debitAccount,
-        receiverName: creditHolder,
-        receiverAccount: creditAccount,
+        verified: !!(amount !== undefined && amount > 0 && (senderName || receiverName || senderAccount || receiverAccount)),
+        senderName,
+        senderAccount,
+        receiverName,
+        receiverAccount,
         amount,
         currency,
-        date,
-        reference: id,
-        reason,
+        date: str(p.dateTime),
+        reference,
+        reason: str(p.reason),
+        branch: str(customer?.branch),
+        transactionType: str(p.platformTransactionType),
+        transactionStatus: cbeStatus(p),
+        serviceFee: parseMoney(p.commission),
+        serviceFeeVat: parseMoney(p.vatOnCommission),
+        totalPaid: parseMoney(p.totalDebited),
+        amountInWords: str(json.amountInWords),
       };
     } catch {
       return { verified: false };
@@ -260,7 +320,11 @@ export class CBENewParser extends BaseParser {
   }
 
   /**
-   * Override fetchReceipt to add custom headers for CBE new API.
+   * One request, plus one more when CBE answers 404: by another verifier's
+   * report the service sometimes says a receipt it has is not there, and asking
+   * again shortly after finds it. Neither answer is treated as "no such
+   * receipt", since CBE gives the same answers for a real receipt it no longer
+   * serves.
    */
   async fetchReceipt(
     ref: string,
@@ -268,19 +332,29 @@ export class CBENewParser extends BaseParser {
     _phone?: string,
     _options?: { fallbackUrl?: string }
   ): Promise<Result<HttpResult>> {
+    const notReturned = () =>
+      err({
+        kind: "EXTRACTION_ERROR" as const,
+        bank: this.bankName,
+        message: CBE_NOT_RETURNED,
+        code: "unconfirmed" as const,
+      });
     try {
-      const resp = await safeFetch(this.buildUrl(ref), {
+      let resp = await safeFetch(this.buildUrl(ref), {
         headers: CBENewParser.HEADERS,
         timeoutMs: 10000,
         maxBytes: MAX_TEXT_BYTES,
       });
-      if (resp.status === 404 || (resp.status === 500 && cbeSaysUnknownId(resp.body))) {
-        return err({
-          kind: "EXTRACTION_ERROR" as const,
-          bank: this.bankName,
-          message: "Receipt not found. Check the link or reference.",
-          code: "notFound",
+      if (resp.status === 404) {
+        await new Promise((r) => setTimeout(r, CBENewParser.RETRY_404_MS));
+        resp = await safeFetch(this.buildUrl(ref), {
+          headers: CBENewParser.HEADERS,
+          timeoutMs: 10000,
+          maxBytes: MAX_TEXT_BYTES,
         });
+      }
+      if (resp.status === 404 || (resp.status === 502 && cbeCouldNotRetrieve(resp.body))) {
+        return notReturned();
       }
       if (resp.status < 200 || resp.status >= 300) {
         return err({
@@ -289,7 +363,17 @@ export class CBENewParser extends BaseParser {
           message: "CBE receipt service unavailable. Try again.",
         });
       }
-      return ok({ status: resp.status, data: resp.body.toString("utf8"), contentType: "application/json" });
+      // CBE's firewall answers a request it rejects with HTTP 200 and an HTML
+      // "Request Rejected" page. That is CBE not answering, not a receipt.
+      const text = resp.body.toString("utf8");
+      if (!/json/i.test(resp.contentType ?? "") && !/^\s*\{/.test(text)) {
+        return err({
+          kind: "ENDPOINT_ERROR" as const,
+          bank: this.bankName,
+          message: "CBE's receipt service did not answer with a receipt. Try again.",
+        });
+      }
+      return ok({ status: resp.status, data: text, contentType: "application/json" });
     } catch (e) {
       return err({
         kind: "ENDPOINT_ERROR" as const,
@@ -298,4 +382,7 @@ export class CBENewParser extends BaseParser {
       });
     }
   }
+
+  /** Wait before asking again after a 404. Tests set it to 0. */
+  static RETRY_404_MS = 1500;
 }

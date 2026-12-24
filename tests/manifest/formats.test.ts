@@ -154,14 +154,15 @@ describe("gate: CBE Receipt ID is an opaque token", () => {
     const fetchMock = vi.fn<(url: string | URL) => Promise<Response>>(async () =>
       new Response(
         JSON.stringify({
-          id: "FT26SAMPLE01",
-          debitAccountHolder: "Test Payer",
-          creditAccountHolder: "Test Receiver",
-          debitAccountNo: "1****1685",
-          creditAccountNo: "1****6171",
-          amountCredited: "20000.00",
-          creditCurrency: "ETB",
-          dateTimes: ["2026-05-20T19:29:00"],
+          payment: {
+            payer: "Test Payer",
+            payerAccount: "1****1685",
+            receiver: "Test Receiver",
+            receiverAccount: "1****6171",
+            amount: "20,000.00 ETB",
+            dateTime: "2026-05-20T19:29:00",
+            referenceNo: "FT26SAMPLE01",
+          },
         }),
         { status: 200, headers: { "content-type": "application/json" } }
       )
@@ -169,7 +170,7 @@ describe("gate: CBE Receipt ID is an opaque token", () => {
     vi.stubGlobal("fetch", fetchMock);
     const r = await new Verifier().verify({ bank: "cbe", reference: token });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(new URL(String(fetchMock.mock.calls[0][0])).host).toBe("mb.cbe.com.et");
+    expect(new URL(String(fetchMock.mock.calls[0][0])).host).toBe("mbreciept.cbe.com.et");
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.value.verified).toBe(true);
@@ -261,10 +262,11 @@ describe("allowlist derived from the formats", () => {
         if (h) expect(hosts.has(h), `${bank.id}/${f.id} ${h}`).toBe(true);
       }
     }
-    expect(hosts.has("mb.cbe.com.et")).toBe(true); // CBE current
+    expect(hosts.has("mbreciept.cbe.com.et")).toBe(true); // CBE current (since 2026-12-24)
+    expect(hosts.has("mb.cbe.com.et")).toBe(false); // the old JSON API, 403 since 2026-12-24
     expect(hosts.has("apps.cbe.com.et:100")).toBe(true); // CBE legacy, still tried
     expect(hosts.has("receipt.ebirr.com")).toBe(true); // eBirr tenants
-    expect(isAllowedUrl("https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/x")).toBe(true);
+    expect(isAllowedUrl("https://mbreciept.cbe.com.et/api/receipt/x")).toBe(true);
     expect(isAllowedUrl("https://apps.cbe.com.et:100/?id=FT26SAMPLE0100006171")).toBe(true);
   });
 
@@ -283,9 +285,9 @@ describe("allowlist derived from the formats", () => {
     expect(isAllowedUrl("https://receipts.siinqeebank.com:871/x")).toBe(true); // Siinqee's current format
     expect(isAllowedUrl("https://receipts.siinqeebank.com/x")).toBe(false); // without its port
     expect(isAllowedUrl("https://transactioninfo.ebirr.com/kaafimf-Ebirr/receipt/800000000001")).toBe(false); // never fetched
-    expect(isAllowedUrl("https://mb.cbe.com.et.evil.example/x")).toBe(false);
+    expect(isAllowedUrl("https://mbreciept.cbe.com.et.evil.example/x")).toBe(false);
     expect(isAllowedUrl("https://apps.cbe.com.et/?id=x")).toBe(false); // wrong port
-    expect(isAllowedUrl("http://mb.cbe.com.et/x")).toBe(false);
+    expect(isAllowedUrl("http://mbreciept.cbe.com.et/x")).toBe(false);
   });
 });
 
