@@ -24,6 +24,7 @@ _NOT_RETURNED = (
     "CBE did not return this receipt, so it is not confirmed. CBE's receipt service currently answers only "
     "for recent receipts; for an older receipt use its FT reference with account_number."
 )
+_NOT_SETTLED = "CBE has this receipt but does not mark the payment as completed, so it is not confirmed."
 _CURRENCY = re.compile(r"\b(ETB|USD|EUR|GBP)\b", re.IGNORECASE)
 
 
@@ -72,6 +73,18 @@ def _status(payment: dict) -> str | None:
     if third and third != "SUCCESS" and up(payment.get("platformTransactionType")) != "A2A":
         return f"Failed ({third[:24]})"
     return _text(payment.get("status")) or _text(payment.get("statusDesc")) or _text(payment.get("thirdPartyStatus"))
+
+
+def _settled(payment: dict) -> bool:
+    """Whether CBE's own page would stamp this payment as completed (same rule as src/lib/parsers/cbe.ts)."""
+    def up(v: object) -> str:
+        return (_text(v) or "").upper()
+    if up(payment.get("status")) == "FAILED" or up(payment.get("statusDesc")) == "FAILURE":
+        return False
+    third = up(payment.get("thirdPartyStatus"))
+    if third:
+        return third == "SUCCESS"
+    return up(payment.get("status")) in ("", "COMPLETED")
 
 
 class CBEVerifier(BankVerifier):
@@ -145,7 +158,7 @@ class CBEVerifier(BankVerifier):
         transaction_date = None
         date_text = _text(payment.get("dateTime"))
         if date_text:
-            for fmt in (None, "%m/%d/%Y, %I:%M:%S %p", "%m/%d/%Y, %H:%M:%S"):
+            for fmt in (None, "%b %d, %Y, %I:%M %p", "%m/%d/%Y, %I:%M:%S %p", "%m/%d/%Y, %H:%M:%S"):
                 try:
                     transaction_date = (
                         datetime.fromisoformat(date_text) if fmt is None else datetime.strptime(date_text, fmt)
@@ -156,8 +169,9 @@ class CBEVerifier(BankVerifier):
         return VerificationResult(
             bank=self.BANK_CODE,
             reference=receipt_id,
-            status=VerificationStatus.VERIFIED,
+            status=VerificationStatus.VERIFIED if _settled(payment) else VerificationStatus.FAILED,
             exists=True,
+            message=None if _settled(payment) else _NOT_SETTLED,
             amount=_money(amount_text),
             currency=(currency or "ETB").upper(),
             sender_name=_text(payment.get("payer")),

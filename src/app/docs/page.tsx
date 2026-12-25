@@ -456,7 +456,7 @@ export default async function DocsPage() {
             color: "#502878",
             initials: "CBE",
             formats: [
-              { id: "cbe-receipt-id", status: "current", label: "Receipt ID or mbreciept.cbe.com.et link", inputs: ["receiptId"], responseType: "json", supported: true, confidence: "observed" },
+              { id: "cbe-receipt-id", status: "current", label: "Receipt ID or mbreciept.cbe.com.et link", inputs: ["receiptId"], responseType: "json", supported: true, confidence: "verified" },
               { id: "cbe-ft-pdf", status: "legacy", label: "FT reference + last 8 digits of the receiving account", inputs: ["reference", "account"], accountDigits: 8, responseType: "pdf", supported: true, confidence: "inferred" },
             ],
           },
@@ -924,7 +924,7 @@ docker-compose up -d
                         color: "#502878",
                         initials: "CBE",
                         formats: [
-                          { id: "cbe-receipt-id", status: "current", label: "Receipt ID or mbreciept.cbe.com.et link", inputs: ["receiptId"], responseType: "json", supported: true, confidence: "observed" },
+                          { id: "cbe-receipt-id", status: "current", label: "Receipt ID or mbreciept.cbe.com.et link", inputs: ["receiptId"], responseType: "json", supported: true, confidence: "verified" },
                           { id: "cbe-ft-pdf", status: "legacy", label: "FT reference + last 8 digits of the receiving account", inputs: ["reference", "account"], accountDigits: 8, responseType: "pdf", supported: true, confidence: "inferred" },
                         ],
                       },

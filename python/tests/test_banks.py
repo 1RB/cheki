@@ -335,6 +335,30 @@ def test_cbe_failed_other_bank_leg_fails_the_gate():
 
 
 @responses.activate
+@pytest.mark.parametrize(
+    ("overrides", "expected"),
+    [
+        ({"platformTransactionType": "A2A"}, "verified"),
+        ({"platformTransactionType": "A2A", "thirdPartyStatus": "N/A"}, "failed"),
+        ({"status": "QUEUED"}, "failed"),
+        ({"status": None, "thirdPartyStatus": "SUCCESS", "platformTransactionType": "EXTERNAL_BANK"}, "verified"),
+    ],
+)
+def test_cbe_verifies_only_what_cbe_stamps(overrides, expected):
+    token = "fHCxExampleRcpt01"
+    responses.add(responses.GET, f"https://mbreciept.cbe.com.et/api/receipt/{token}", json=_cbe_payment(**overrides), status=200)
+    assert verify("cbe", token).status.value == expected
+
+
+@responses.activate
+def test_cbe_reads_the_date_as_cbe_writes_it():
+    token = "fHCxExampleRcpt01"
+    body = _cbe_payment(dateTime="Oct 3, 2026, 9:05 AM")
+    responses.add(responses.GET, f"https://mbreciept.cbe.com.et/api/receipt/{token}", json=body, status=200)
+    assert verify("cbe", token).transaction_date == datetime(2026, 10, 3, 9, 5)
+
+
+@responses.activate
 def test_cbe_receipt_id_not_returned():
     token = "chekiprobe000"
     responses.add(

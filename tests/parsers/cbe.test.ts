@@ -3,7 +3,7 @@
  */
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { Verifier } from "@/lib";
-import { CBEParser, CBENewParser, CBE_NOT_RETURNED, cbeCouldNotRetrieve } from "@/lib/parsers/cbe";
+import { CBEParser, CBENewParser, CBE_NOT_RETURNED, CBE_NOT_SETTLED, cbeCouldNotRetrieve, cbeSettled } from "@/lib/parsers/cbe";
 import { classifyStatus } from "@/lib/core/status";
 
 describe("CBEParser", () => {
@@ -157,9 +157,25 @@ describe("CBENewParser", () => {
     expect(classifyStatus(parser.parse(cbeReceipt(p), "").transactionStatus)).toBe("failure");
   });
 
-  it("does not fail a CBE-to-CBE transfer on the third-party status (CBE's page does not either)", () => {
-    const r = parser.parse(cbeReceipt({ status: undefined, thirdPartyStatus: "N/A", platformTransactionType: "A2A" }), "");
-    expect(classifyStatus(r.transactionStatus)).not.toBe("failure");
+  it("reads a CBE-to-CBE receipt the way CBE writes it (shape of a real one, 2026-12-25)", () => {
+    const r = parser.parse(
+      cbeReceipt({ dateTime: "Oct 3, 2026, 9:05 AM", amount: "250.00 ETB", commission: "0.00 ETB", vatOnCommission: "0.00 ETB", totalDebited: "250.00 ETB", platformTransactionType: "A2A", billPayment: { paymentType: "A2A" } }),
+      "",
+    );
+    expect(r).toMatchObject({ verified: true, amount: 250, currency: "ETB", serviceFee: 0, totalPaid: 250, date: "Oct 3, 2026, 9:05 AM", transactionStatus: "COMPLETED", transactionType: "A2A" });
+  });
+
+  it.each([
+    ["COMPLETED", { status: "COMPLETED" }, true],
+    ["no status at all", { status: undefined }, true],
+    ["a landed other-bank leg", { status: undefined, thirdPartyStatus: "SUCCESS", platformTransactionType: "EXTERNAL_BANK" }, true],
+    ["CBE-to-CBE with an unexplained third-party status", { thirdPartyStatus: "N/A", platformTransactionType: "A2A" }, false],
+    ["a status word CBE's page does not count", { status: "QUEUED" }, false],
+    ["FAILED", { status: "FAILED" }, false],
+    ["statusDesc FAILURE", { statusDesc: "FAILURE" }, false],
+  ])("counts only what CBE's page stamps: %s", (_name, p, settled) => {
+    const payment = JSON.parse(cbeReceipt(p)).payment;
+    expect(cbeSettled(payment)).toBe(settled);
   });
 
   it.each([
@@ -264,6 +280,16 @@ describe("CBE receipt links against CBE's receipt JSON", () => {
     stub([200, JSON.stringify({ something: "else" })]);
     const r = await check("https://mbreciept.cbe.com.et/fHCxExampleRcpt01");
     expect(r).toMatchObject({ ok: false, error: { kind: "EXTRACTION_ERROR", code: "unreadable" } });
+  });
+
+  it.each([
+    ["A2A with a third-party status", { thirdPartyStatus: "N/A", platformTransactionType: "A2A" }],
+    ["an unknown status word", { status: "QUEUED" }],
+  ])("%s is not confirmed, never Paid", async (_name, p) => {
+    stub([200, cbeReceipt(p)]);
+    const r = await check("https://mbreciept.cbe.com.et/fHCxExampleRcpt01");
+    expect(r).toMatchObject({ ok: false, error: { code: "unconfirmed", message: CBE_NOT_SETTLED } });
+    expect(new CBENewParser().parse(cbeReceipt(p), "").verified).toBe(false);
   });
 
   it("a failed payment fails the gate on its status", async () => {

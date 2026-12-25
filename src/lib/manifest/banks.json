@@ -113,8 +113,8 @@
         },
         "receiptPage": "redirect",
         "since": "2026-06",
-        "confidence": "observed",
-        "evidence": "On 2026-12-24 mb.cbe.com.et/api/v1/transactions/public/transaction-detail began answering HTTP 403 'APP_IS_SUSPENDED' (cheki probe). CBE's receipt page script now reads mbreciept.cbe.com.et/api/receipt/{id}; that address answered made-up ids with HTTP 502 JSON 'Could not retrieve the transaction. Please try again later.' (cheki, 2026-12-24). Field names are from CBE's page script; no real receipt has been read through it by cheki yet. Another verifier reports it serves only recent receipts (about the last day).",
+        "confidence": "verified",
+        "evidence": "On 2026-12-24 mb.cbe.com.et/api/v1/transactions/public/transaction-detail began answering HTTP 403 'APP_IS_SUSPENDED' (cheki probe). CBE's receipt page script now reads mbreciept.cbe.com.et/api/receipt/{id}; that address answered made-up ids with HTTP 502 JSON 'Could not retrieve the transaction. Please try again later.' (cheki, 2026-12-24). A real CBE-to-CBE receipt was read through it on 2026-12-25 (status COMPLETED). Another verifier reports it serves only recent receipts (about the last day).",
         "notes": "Shared from the CBE app as a link or QR code. Tokens look like fHCx... (v1) or v2-... (v2). No account number is needed. A link on the old mb.cbe.com.et API host carries the same token and is read the same way."
       },
       {

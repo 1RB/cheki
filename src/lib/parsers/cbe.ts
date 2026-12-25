@@ -14,6 +14,7 @@ import { BaseParser, BROWSER_UA } from "./base";
 import type { ParsedReceipt, Result, HttpResult } from "../core/types";
 import { ok, err } from "../core/types";
 import { parseMoney } from "../core/money";
+import { classifyStatus } from "../core/status";
 import { safeFetch, describeFetchError, MAX_PDF_BYTES, MAX_TEXT_BYTES } from "../http/safe-fetch";
 import { HostNotAllowedError } from "../security/hosts";
 import { getBank } from "../manifest/loader";
@@ -220,12 +221,42 @@ function cbeStatus(p: Record<string, unknown>): string | undefined {
   const thirdParty = up(p.thirdPartyStatus);
   if (status === "FAILED" || statusDesc === "FAILURE") return "Failed";
   // The other-bank or wallet leg of a transfer. CBE's page marks the payment
-  // failed when that leg is not SUCCESS, except on a transfer between two
-  // CBE accounts (A2A), where it shows no failure.
+  // failed when that leg is not SUCCESS. Between two CBE accounts (A2A) it
+  // prints no failure but withholds its stamp: see cbeSettled.
   if (thirdParty && thirdParty !== "SUCCESS" && up(p.platformTransactionType) !== "A2A") {
     return `Failed (${thirdParty.slice(0, 24)})`;
   }
   return str(p.status) ?? str(p.statusDesc) ?? str(p.thirdPartyStatus);
+}
+
+/**
+ * Whether CBE's own receipt page would put its stamp on this payment: no
+ * failed leg, and a third-party status of SUCCESS or a status that is empty
+ * or COMPLETED (its script, 2026-12-24). A CBE-to-CBE receipt read on
+ * 2026-12-25 says COMPLETED and carries no third-party status at all, so an
+ * A2A payment that has one other than SUCCESS is not a normal paid receipt.
+ */
+export function cbeSettled(p: Record<string, unknown>): boolean {
+  const up = (v: unknown) => (str(v) ?? "").toUpperCase();
+  const status = up(p.status);
+  const thirdParty = up(p.thirdPartyStatus);
+  if (status === "FAILED" || up(p.statusDesc) === "FAILURE") return false;
+  if (thirdParty) return thirdParty === "SUCCESS";
+  return !status || status === "COMPLETED";
+}
+
+/** Message for a receipt CBE returned without marking it completed. */
+export const CBE_NOT_SETTLED =
+  "CBE has this receipt but does not mark the payment as completed, so it is not confirmed. Open the receipt link to see CBE's own page.";
+
+/** The payment in a CBE answer, when there is one with a reference. */
+function cbePayment(text: string): Record<string, unknown> | undefined {
+  try {
+    const p = obj(obj(JSON.parse(text))?.payment);
+    return p && str(p.referenceNo) ? p : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function obj(v: unknown): Record<string, unknown> | undefined {
@@ -270,9 +301,10 @@ export class CBENewParser extends BaseParser {
   /**
    * Field names are the ones CBE's receipt page reads (its own script,
    * 2026-12-24): `payment.payer`, `payment.receiver`, `payment.amount` and so
-   * on, with `customer` and `amountInWords` beside `payment`. Value types are
-   * not yet seen on a real receipt, so amounts are read as either a number or
-   * a "1,250.00 ETB"-style string.
+   * on, with `customer` and `amountInWords` beside `payment`. On a real
+   * receipt (2026-12-25) every value is text: amounts and fees "250.00 ETB",
+   * dateTime "Oct 3, 2026, 9:05 AM", accounts already masked. A plain number
+   * is read too.
    */
   parse(data: string | Buffer, _contentType: string): ParsedReceipt {
     try {
@@ -294,9 +326,12 @@ export class CBENewParser extends BaseParser {
       const amount = parseMoney(p.amount);
       const currencyText = str(p.currency) ?? (typeof p.amount === "string" ? p.amount.slice(0, 60).match(CURRENCY_RE)?.[1] : undefined);
       const currency = (currencyText || "ETB").toUpperCase();
+      const transactionStatus = cbeStatus(p);
 
       return {
-        verified: !!(amount !== undefined && amount > 0 && (senderName || receiverName || senderAccount || receiverAccount)),
+        // A payment CBE marks failed or pending goes on to the gate, which
+        // names the status. Any other payment CBE would not stamp stops here.
+        verified: !!((cbeSettled(p) || classifyStatus(transactionStatus) === "failure") && amount !== undefined && amount > 0 && (senderName || receiverName || senderAccount || receiverAccount)),
         senderName,
         senderAccount,
         receiverName,
@@ -308,7 +343,7 @@ export class CBENewParser extends BaseParser {
         reason: str(p.reason),
         branch: str(customer?.branch),
         transactionType: str(p.platformTransactionType),
-        transactionStatus: cbeStatus(p),
+        transactionStatus,
         serviceFee: parseMoney(p.commission),
         serviceFeeVat: parseMoney(p.vatOnCommission),
         totalPaid: parseMoney(p.totalDebited),
@@ -372,6 +407,10 @@ export class CBENewParser extends BaseParser {
           bank: this.bankName,
           message: "CBE's receipt service did not answer with a receipt. Try again.",
         });
+      }
+      const payment = cbePayment(text);
+      if (payment && !cbeSettled(payment) && classifyStatus(cbeStatus(payment)) !== "failure") {
+        return err({ kind: "EXTRACTION_ERROR" as const, bank: this.bankName, message: CBE_NOT_SETTLED, code: "unconfirmed" as const });
       }
       return ok({ status: resp.status, data: text, contentType: "application/json" });
     } catch (e) {

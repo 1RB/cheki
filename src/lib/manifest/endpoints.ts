@@ -160,7 +160,7 @@ export const endpointDocs: EndpointDoc[] = [
     unknownRef: 'HTTP 502 application/json {"error":true,"statusCode":502,"message":"Could not retrieve the transaction. Please try again later."} (seen 2026-12-24 for made-up ids). Another verifier reports the same answer for a real receipt older than about a day, so cheki reports it as not confirmed, not as no such receipt.',
     gotchas: [
       "CBE moved this address on 2026-12-24. The old JSON API, mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{id}, answers HTTP 403 \"APP_IS_SUSPENDED\". A link on that host carries the same token, and cheki reads it from the new address.",
-      "The receipt is nested: payer, receiver, amount, dateTime, referenceNo and reason sit under payment, with customer and amountInWords beside it. Field names are from CBE's receipt page script; cheki has not read a real receipt through this address yet.",
+      "The receipt is nested: payer, receiver, amount, dateTime, referenceNo and reason sit under payment, with customer and amountInWords beside it. Confirmed on a real CBE-to-CBE receipt on 2026-12-25: amounts are text (\"250.00 ETB\"), dateTime reads \"Oct 3, 2026, 9:05 AM\", status is COMPLETED. A receipt CBE returns without marking it completed is not confirmed.",
       "CBE's firewall answers a request it rejects with HTTP 200 and an HTML \"Request Rejected\" page. cheki treats that as CBE not answering.",
       "Account numbers come back masked.",
       "A Receipt ID can't be derived from an FT reference, so an older receipt with only an FT reference needs the legacy format below.",
