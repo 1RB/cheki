@@ -286,6 +286,31 @@ describe("Siinqee through the verifier", () => {
     expect(calls).toHaveLength(1);
   });
 
+  /** Siinqee's port answering in plain HTTP: the handshake fails, so no request is sent. */
+  const plainHttp = () => Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error("wrong version number"), { code: "ERR_SSL_WRONG_VERSION_NUMBER" }) });
+
+  it("a connection that failed before the request was sent is tried again", async () => {
+    const r1 = ref();
+    const fn = vi.fn().mockRejectedValueOnce(plainHttp()).mockRejectedValueOnce(plainHttp()).mockImplementation(async () => new Response(siinqeeNoSuccessHtml(), { status: 200, headers: { "content-type": "text/html" } }));
+    vi.stubGlobal("fetch", fn);
+    const res = await v.verify({ bank: "siinqee", reference: r1 });
+    expect(fn).toHaveBeenCalledTimes(3);
+    expect(!res.ok && res.error.kind).toBe("EXTRACTION_ERROR");
+  });
+
+  it("gives up after three such retries, and a 503 after one is still asked only once", async () => {
+    const dead = vi.fn(async () => { throw plainHttp(); });
+    vi.stubGlobal("fetch", dead);
+    const res = await v.verify({ bank: "siinqee", reference: ref() });
+    expect(!res.ok && res.error.kind).toBe("ENDPOINT_ERROR");
+    expect(dead).toHaveBeenCalledTimes(4);
+
+    const flaky = vi.fn().mockRejectedValueOnce(plainHttp()).mockImplementation(async () => new Response("", { status: 503 }));
+    vi.stubGlobal("fetch", flaky);
+    await v.verify({ bank: "siinqee", reference: ref() });
+    expect(flaky).toHaveBeenCalledTimes(2);
+  });
+
   it("a 5xx or a network error is not retried (about five views per receipt)", async () => {
     const calls = serve("oops", 503);
     const res = await v.verify({ bank: "siinqee", reference: ref() });

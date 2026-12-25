@@ -44,7 +44,7 @@ import { SiinqeeParser } from "../parsers/siinqee";
 import { HijraParser } from "../parsers/hijra";
 import { RammisParser } from "../parsers/rammis";
 import { AbayParser } from "../parsers/abay";
-import { AmharaParser, AMHARA_NOT_FOUND } from "../parsers/amhara";
+import { AmharaParser, AMHARA_NOT_FOUND, AMHARA_UNCONFIRMED } from "../parsers/amhara";
 import { verificationGate, gateFailureMessage, gateErrorCode } from "./gate";
 import { checkAccountSuffix, checkPhone, checkReference } from "../security/reference";
 import { selectFormat, fillTemplate, extraFieldNeeds, accountDigitsFor, DEFAULT_ACCOUNT_DIGITS } from "../manifest/formats";
@@ -639,8 +639,8 @@ export class Verifier {
 
     // Amhara: looked up by the FT reference itself. The record must echo that
     // reference and carry the completed status ("MAT"); an unknown reference
-    // never reaches here (HTTP 500 with Amhara's error envelope is mapped to
-    // not found in AmharaParser.toAttempt).
+    // never reaches here (HTTP 400 or 500 with Amhara's error envelope is
+    // handled in AmharaParser.toAttempt).
     if (id === "amhara") {
       const { parsed, miss, detail } = AmharaParser.parseRecord(data, requestedReference);
       if (!parsed.verified) {
@@ -661,8 +661,10 @@ export class Verifier {
               ? "The bank returned a receipt with a different reference than the one you entered."
               : miss === "notFound"
                 ? AMHARA_NOT_FOUND
+                : miss === "unconfirmed"
+                  ? AMHARA_UNCONFIRMED
                 : "Could not read the Amhara Bank receipt.",
-          code: miss === "reference" ? "gate:reference" : miss === "notFound" ? "notFound" : "unreadable",
+          code: miss === "reference" ? "gate:reference" : miss === "notFound" || miss === "unconfirmed" ? miss : "unreadable",
         });
       }
       return ok(parsed);

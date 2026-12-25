@@ -119,7 +119,7 @@ These need a receipt and an endpoint: Nib, Ahadu, Addis International, Berhan, E
 | Abay | `https://abaymobile.com.et/info/{TOKEN}` | HTML, HTTP 404 for an unknown token |
 | Hijra | `https://receipt.hijradigital.com/pdf?refNo={REFNO}` | PDF, HTTP 404 with an empty body for an unknown refNo |
 | Rammis | `https://invoice.rammisbank.et/pdf?refNo={REFNO}` | PDF, HTTP 404 with an empty body for an unknown refNo |
-| Amhara | `https://transaction.amharabank.com.et/{FT_REFERENCE}` (from the receipt link `receipt.amharabank.com.et/?trx=`) | JSON, HTTP 500 `{"status":false,"message":"Internal server error."}` for an unknown FT reference (reported as not found) |
+| Amhara | `https://transaction.amharabank.com.et/{FT_REFERENCE}` (from the receipt link `receipt.amharabank.com.et/?trx=`) | JSON, HTTP 500 `{"status":false,"message":"Internal server error."}` for an unknown FT reference (reported as not confirmed) |
 
 - **M-Pesa** is geo-blocked and has not been probed by cheki: the envelope shape comes from five other open-source verifiers, and the tests use a synthetic receipt. It stays in beta until a real receipt verifies.
 - **ZamZam**'s service expects an HTTP Basic credential that ZamZam ships in its own public receipt web app (the same precedent as BOA's public QR key). cheki sends it from the parser and never returns it. The record carries the full account number, which cheki masks (first digit and last 4) before any output or cache.

@@ -20,7 +20,8 @@
  *   are then taken from the text by their labels (a label's value is the text
  *   up to the next known label), so the markup does not matter.
  *   Another verifier reports that each receipt link opens about five times in
- *   total, so a check makes one request and never retries (maxAttempts 1),
+ *   total, so a check sends one request and never repeats it (maxAttempts 1;
+ *   only a connection that failed before the request was sent is tried again),
  *   and the API caches a confirmed receipt.
  *   What Siinqee answers for an unknown reference has not been observed. Any
  *   page without "Transaction is successful!" and the exact reference

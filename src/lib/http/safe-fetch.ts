@@ -189,6 +189,21 @@ export function isCertificateError(e: unknown): boolean {
   return tlsCode(e) !== undefined;
 }
 
+/**
+ * True when the secure connection was never set up because the server spoke
+ * plain HTTP on its HTTPS port. The request was never sent, so asking again
+ * cannot count as a second view of the receipt.
+ */
+export function isPlainHttpOnTls(e: unknown): boolean {
+  let cur: unknown = e;
+  for (let depth = 0; depth < 4 && cur && typeof cur === "object"; depth++) {
+    const o = cur as { code?: unknown; cause?: unknown };
+    if (o.code === "ERR_SSL_WRONG_VERSION_NUMBER") return true;
+    cur = o.cause;
+  }
+  return false;
+}
+
 /** Timeout codes Node's fetch (undici) and its sockets put on an error or its `cause`. */
 const TIMEOUT_CODES = new Set(["UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT", "ETIMEDOUT"]);
 

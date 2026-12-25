@@ -733,10 +733,10 @@ export const endpointDocs: EndpointDoc[] = [
     ],
     redactedExample: "https://receipt.amharabank.com.et/?trx=FTXXXXXXXXXX",
     fieldsParsed: ["senderName", "senderAccount", "receiverName", "receiverAccount", "amount", "currency", "date", "reference", "transactionType", "branch", "serviceFee", "serviceFeeVat", "totalPaid"],
-    unknownRef: 'HTTP 500 application/json {"status":false,"message":"Internal server error."} for a well-formed FT reference with no record; HTTP 400 {"status":false,"message":"Invalid input."} for a malformed one.',
+    unknownRef: 'HTTP 500 application/json {"status":false,"message":"Internal server error."} for a well-formed FT reference with no record (until 2026-12-22); HTTP 400 {"status":false,"message":"Invalid input."} for a malformed one.',
     gotchas: [
       "The receipt page is a React app; its data comes from GET transaction.amharabank.com.et/{ref}, which needs no credential. The page then POSTs /createTransaction; cheki never calls that.",
-      "An unknown reference is HTTP 500 with Amhara's JSON error envelope, not 404. cheki reads that envelope as not found and does not retry it; a 5xx without the envelope stays an endpoint error.",
+      "An unknown reference is HTTP 500 with Amhara's JSON error envelope, not 404. Since 2026-12-22 the service times out or answers HTTP 400 \"Unable to verify transaction.\" in the same envelope. Neither message says the receipt does not exist, so cheki reports both as not confirmed; only \"Invalid input.\" is not found. A 5xx without the envelope stays an endpoint error.",
       "For IPS transfers one side of debitorName/creditorName is Amhara's settlement account (\"A2A Transfer - ETH Outgoing/Incoming\", an ETB+13 account). The counterparty is in receiverName + reveiverAccount on outgoing transfers and sendorName + sendorAccount on incoming ones (Amhara's spelling).",
       "Every account in the record is in full. cheki masks each one (first digit and last 4) before anything is shown, returned or cached, and keeps none in raw.",
       "amount is a plain string; the fees and total carry an ETB prefix (\"ETB30\"). dateTime is YYMMDDHHMM (Addis Ababa time assumed) and is shown as the date; bookingDate (YYYYMMDD) can be the next day.",

@@ -39,7 +39,7 @@ Where cheki reads each bank and what comes back:
 - Wegagen: `https://transinfo.wegagenbanksc.com.et:8011/sms_wega/txn/{SHARE_ID}` returns JSON. An unknown id answers HTTP 200 with the body `Transaction not found in Daily or History`.
 - KAAFI: `https://receipt.ebirr.com/kaafimf/{TOKEN}` returns eBirr's bilingual HTML receipt page; an unknown token answers HTTP 200 with "Not Found Page".
 - Abay: `https://abaymobile.com.et/info/{TOKEN}` returns HTML; an unknown token answers HTTP 404.
-- Amhara: `https://transaction.amharabank.com.et/{FT_REFERENCE}` returns JSON `{"status":true,"data":{...}}`; an unknown FT reference answers HTTP 500 `{"status":false,"message":"Internal server error."}`, which cheki reports as not found.
+- Amhara: `https://transaction.amharabank.com.et/{FT_REFERENCE}` returns JSON `{"status":true,"data":{...}}`; an unknown FT reference answers HTTP 500 `{"status":false,"message":"Internal server error."}`, which cheki reports as not confirmed, since an outage can answer the same way.
 - Hijra: `https://receipt.hijradigital.com/pdf?refNo={REFNO}` and Rammis: `https://invoice.rammisbank.et/pdf?refNo={REFNO}` return a PDF; an unknown refNo answers HTTP 404 with an empty body.
 
 Verify one receipt (call it from a server; the verify routes send no CORS headers):

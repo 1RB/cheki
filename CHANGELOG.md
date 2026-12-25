@@ -4,6 +4,10 @@ Every cheki SDK ships the same version: npm `cheki-verify` (and `@1rb/cheki-veri
 
 ## Unreleased
 
+**Amhara and Siinqee: an outage no longer reads as a missing receipt** (25 December 2026)
+- Amhara: since 22 December its service times out or answers HTTP 400 "Unable to verify transaction." cheki read every Amhara error as "no receipt for this reference", so a real payment could look made up. Only "Invalid input." is now not found; the others are `unconfirmed`, with a message that says a real receipt can get the same answer.
+- Siinqee: since 18 December its receipt port often answers in plain HTTP, so the secure connection fails before cheki has asked anything. cheki now tries the connection up to three more times. A receipt is still asked for only once, because Siinqee limits how often a receipt link opens.
+
 **CBE: read receipts from CBE's new receipt address** (24 December 2026)
 - On 24 December 2026 CBE's old JSON API, `mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{id}`, began answering HTTP 403 "Application Suspended", so every CBE Receipt ID check failed. cheki now reads `mbreciept.cbe.com.et/api/receipt/{id}`, the address CBE's own receipt page calls. No app headers are needed.
 - The answer is nested (`payment.payer`, `payment.receiver`, `payment.amount`, `payment.referenceNo`, `payment.dateTime`, `payment.reason`, with `customer` and `amountInWords` beside it). Confirmed on a real CBE-to-CBE receipt on 25 December 2026: amounts are text ("250.00 ETB"), the date reads "Oct 3, 2026, 9:05 AM", and accounts come back masked. A failed payment (`status` FAILED, `statusDesc` FAILURE, or a wallet or other-bank leg that is not SUCCESS) fails the gate on its status, as CBE's page shows it. A payment CBE returns without its own completed stamp (a CBE-to-CBE transfer with a third-party status, or a status other than COMPLETED) is `unconfirmed`, never verified.

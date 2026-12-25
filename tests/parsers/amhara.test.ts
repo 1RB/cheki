@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { detectBankFromUrl } from "@/lib/adapters/url-detector";
-import { AmharaParser, amharaDate, checkAmharaReference, maskAmharaAccount } from "@/lib/parsers/amhara";
+import { AMHARA_UNCONFIRMED, AmharaParser, amharaDate, checkAmharaReference, maskAmharaAccount } from "@/lib/parsers/amhara";
 import { parseAmharaQr } from "@/lib/qr/amhara";
 import { readQrPayload } from "@/lib/qr/chain";
 import { getParser } from "@/lib/parsers/registry";
@@ -230,7 +230,7 @@ describe("AmharaParser.parseRecord", () => {
   });
 
   it("reads the error envelope as not found and anything else as unreadable", () => {
-    expect(AmharaParser.parseRecord(json(SYNTH_AMHARA_NOT_FOUND)).miss).toBe("notFound");
+    expect(AmharaParser.parseRecord(json(SYNTH_AMHARA_NOT_FOUND)).miss).toBe("unconfirmed");
     expect(AmharaParser.parseRecord("<html>").miss).toBe("unreadable");
     expect(AmharaParser.parseRecord(json({ status: true, data: null })).miss).toBe("unreadable");
     const noAmount = { status: true, data: { ...SYNTH_AMHARA_OUTGOING.data, amount: "0.00" } };
@@ -271,17 +271,24 @@ describe("Verifier: Amhara", () => {
     if (!b.ok) expect("message" in b.error && b.error.message).toMatch(/Amhara Bank receipt/);
   });
 
-  it("HTTP 500 with Amhara's envelope is not found, after one request", async () => {
+  it("HTTP 400 'Unable to verify transaction.' is not confirmed: Amhara's service failing is not a fake receipt", async () => {
+    const calls = stubFetch(json({ status: false, message: "Unable to verify transaction." }), 400);
+    const r = await new Verifier().verify({ bank: "amhara", reference: SYNTH_AMHARA_REF_OUT });
+    expect(r).toMatchObject({ ok: false, error: { kind: "EXTRACTION_ERROR", code: "unconfirmed", message: AMHARA_UNCONFIRMED } });
+    expect(calls.length).toBe(1);
+  });
+
+  it("HTTP 500 with Amhara's envelope is not confirmed, after one request", async () => {
     const calls = stubFetch(json(SYNTH_AMHARA_NOT_FOUND), 500);
     const r = await new Verifier().verify({ bank: "amhara", reference: SYNTH_AMHARA_REF_OUT });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.error.kind).toBe("EXTRACTION_ERROR");
-    expect("code" in r.error && r.error.code).toBe("notFound");
+    expect("code" in r.error && r.error.code).toBe("unconfirmed");
     expect(calls.length).toBe(1);
   });
 
-  it("HTTP 400 with the envelope is not found too", async () => {
+  it("HTTP 400 'Invalid input.' is not found", async () => {
     stubFetch(json(SYNTH_AMHARA_INVALID), 400);
     const r = await new Verifier().verify({ bank: "amhara", reference: SYNTH_AMHARA_REF_OUT });
     expect(!r.ok && "code" in r.error && r.error.code).toBe("notFound");
