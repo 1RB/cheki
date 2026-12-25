@@ -9,7 +9,10 @@
  * Data endpoint (what cheki fetches; the app's own fetch, no credential):
  *   GET https://transaction.amharabank.com.et/{REF}
  *     200 {"status":true,"data":{…}}                      a receipt
- *     500 {"status":false,"message":"Internal server error."}  a well-formed ref Amhara has no record for
+ *     500 {"status":false,"message":"Internal server error."}  a well-formed ref Amhara has no record for (until 2026-12-22)
+ *     400 {"status":false,"message":"Unable to verify transaction."}  seen between timeouts since 2026-12-22, while the
+ *                                                         service was failing
+ *     Neither says the receipt does not exist, so both are "not confirmed".
  *     400 {"status":false,"message":"Invalid input."}      a ref Amhara does not accept
  *   The app fires POST /createTransaction after a successful GET. cheki never
  *   calls it: only the GET above is made.
@@ -188,7 +191,7 @@ function safeRaw(row: Record<string, unknown>): string {
 }
 
 /** Why a record was not confirmed: Amhara has none, another ref came back, a non-final status, or unreadable. */
-export type AmharaMiss = "notFound" | "reference" | "status" | "unreadable" | undefined;
+export type AmharaMiss = "notFound" | "unconfirmed" | "reference" | "status" | "unreadable" | undefined;
 
 /** Amhara's error envelope ({"status":false,"message":…}), or null when the body is not one. */
 export function amharaErrorEnvelope(body: string | Buffer): { message?: string } | null {
@@ -207,6 +210,15 @@ export function amharaErrorEnvelope(body: string | Buffer): { message?: string }
 
 export const AMHARA_NOT_FOUND =
   "Amhara Bank has no receipt for this reference. Check the FT reference, or paste the receipt link or scan the receipt QR.";
+
+/** Amhara answered with an error that does not say whether the receipt exists. Never "fake". */
+export const AMHARA_UNCONFIRMED =
+  "Amhara Bank could not look up this receipt, so it is not confirmed. That can happen with a real receipt while the bank's service has trouble. Check the FT reference and try again later.";
+
+/** The one Amhara error that is about the reference itself, not about Amhara's service. */
+export function amharaRefusesReference(message: string | undefined): boolean {
+  return /^invalid input\.?$/i.test((message ?? "").trim());
+}
 
 export class AmharaParser extends BaseParser {
   readonly bankId = "amhara";
@@ -238,17 +250,25 @@ export class AmharaParser extends BaseParser {
   }
 
   /**
-   * Amhara answers a well-formed reference it has no record for with HTTP 500
-   * and its JSON error envelope (and a reference it refuses with HTTP 400 and
-   * the same envelope). Both mean "no receipt for this reference": they are
-   * not found and never retried, so an unknown reference costs one request.
+   * Amhara puts every failure in one JSON envelope (HTTP 400 or 500). Only
+   * "Invalid input." is about the reference: that is not found. "Internal
+   * server error." and "Unable to verify transaction." are also what a real
+   * receipt would get while Amhara's own service fails, so they are not
+   * confirmed. None is retried: an unknown reference costs one request.
    * A 5xx without that envelope (a proxy error page, an outage) stays an
    * endpoint error and is retried as usual.
    */
   protected toAttempt(resp: { status: number; body: Buffer; contentType: string }, notFoundMessage?: string) {
-    if ((resp.status === 500 || resp.status === 400) && amharaErrorEnvelope(resp.body)) {
+    const envelope = resp.status === 500 || resp.status === 400 ? amharaErrorEnvelope(resp.body) : null;
+    if (envelope) {
+      const refused = amharaRefusesReference(envelope.message);
       return {
-        result: err({ kind: "EXTRACTION_ERROR" as const, bank: this.bankName, message: AMHARA_NOT_FOUND, code: "notFound" as const }),
+        result: err({
+          kind: "EXTRACTION_ERROR" as const,
+          bank: this.bankName,
+          message: refused ? AMHARA_NOT_FOUND : AMHARA_UNCONFIRMED,
+          code: refused ? ("notFound" as const) : ("unconfirmed" as const),
+        }),
         retryable: false,
       };
     }
@@ -269,7 +289,9 @@ export class AmharaParser extends BaseParser {
     }
     if (!doc || typeof doc !== "object" || Array.isArray(doc)) return { parsed: { verified: false }, miss: "unreadable" };
     const d = doc as Record<string, unknown>;
-    if (d.status === false) return { parsed: { verified: false }, miss: "notFound" };
+    if (d.status === false) {
+      return { parsed: { verified: false }, miss: amharaRefusesReference(text(d.message)) ? "notFound" : "unconfirmed" };
+    }
     if (d.status !== true) return { parsed: { verified: false }, miss: "unreadable" };
     const row = d.data;
     if (!row || typeof row !== "object" || Array.isArray(row)) return { parsed: { verified: false }, miss: "unreadable" };

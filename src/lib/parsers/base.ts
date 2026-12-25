@@ -26,6 +26,7 @@ import {
   describeFetchError,
   isTimeoutError,
   isCertificateError,
+  isPlainHttpOnTls,
   MAX_PDF_BYTES,
   MAX_TEXT_BYTES,
   ResponseTooLargeError,
@@ -37,6 +38,12 @@ export const MAX_ATTEMPTS = 2;
 /** @deprecated kept for callers that read it; equals MAX_ATTEMPTS - 1. */
 export const MAX_RETRIES = MAX_ATTEMPTS - 1;
 export const RETRY_BACKOFF_MS = 500;
+/**
+ * Extra tries when the bank's server answered in plain HTTP on its HTTPS port
+ * (Siinqee, on about half of all connections since 2026-12-18). No request
+ * was sent, so these do not count towards a parser's maxAttempts.
+ */
+export const MAX_UNSENT_RETRIES = 3;
 export const DEFAULT_TIMEOUT_MS = 15000;
 export const SLOW_BANK_TIMEOUT_MS = 30000; // CBE legacy PDF endpoint is slow
 export const GEO_TIMEOUT_MS = 8000;
@@ -44,7 +51,7 @@ export const GEO_TIMEOUT_MS = 8000;
 export const BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
 
 /** A fetch outcome plus whether trying again could help. */
-type Attempt = { result: Result<HttpResult>; retryable: boolean };
+type Attempt = { result: Result<HttpResult>; retryable: boolean; /** The request never left: no secure connection. */ unsent?: boolean };
 
 export abstract class BaseParser {
   abstract readonly bankId: string;
@@ -166,10 +173,17 @@ export abstract class BaseParser {
 
     let last: Attempt | undefined;
     const attempts = Math.max(1, Math.min(this.maxAttempts, MAX_ATTEMPTS));
+    let unsent = 0;
     for (let attempt = 1; attempt <= attempts; attempt++) {
       last = this.geoBlocked ? await this.fetchGeoBlocked(url) : await this.doFetch(url);
       // A geo-block does not lift on a retry: one attempt, then the fallback link.
       if (last.result.ok || !last.retryable || this.geoBlocked) break;
+      if (last.unsent && unsent < MAX_UNSENT_RETRIES) {
+        unsent++;
+        attempt--;
+        await sleep(RETRY_BACKOFF_MS);
+        continue;
+      }
       if (attempt < attempts) await sleep(RETRY_BACKOFF_MS);
     }
     const result = last!.result;
@@ -241,7 +255,7 @@ export abstract class BaseParser {
       !(e instanceof ResponseTooLargeError) &&
       !(e instanceof Error && e.name === "HostNotAllowedError") &&
       !isCertificateError(e);
-    return { result: err(error), retryable };
+    return { result: err(error), retryable, ...(isPlainHttpOnTls(e) ? { unsent: true } : {}) };
   }
 
   protected async doFetch(
