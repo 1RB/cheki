@@ -41,6 +41,11 @@ on:
     # one slot an hour, checks were 3 to 9 hours apart (December 2026).
     - cron: "17,47 * * * *"
   workflow_dispatch:
+    inputs:
+      test_alert:
+        description: Send a test alert to Telegram
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -202,15 +207,18 @@ jobs:
           git commit -qm "chore(status): endpoint health $(date -u +%Y-%m-%dT%H:%MZ)"
           git push --force origin HEAD:refs/heads/status-data
 
-  # Opens an issue for the owner when a major bank is down, closes it when the
-  # bank is back, and starts a second check soon after a first failure.
+  # Tells the maintainers on Telegram when a major bank goes down or comes
+  # back, and starts a second check soon after a first failure.
   alert:
     needs: commit
+    # A fork has no Telegram chat to write to.
+    if: github.repository == '1RB/cheki' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
-      issues: write
+      # Signs the request to cheki.et, so no secret is stored here.
+      id-token: write
       # To start the second check.
       actions: write
     steps:
@@ -223,8 +231,9 @@ jobs:
           name: status-data
           path: ${{ runner.temp }}/status
 
-      - name: Report major banks that are down
+      - name: Report major banks that went down or came back
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: .github/scripts/outage-alert.sh "$RUNNER_TEMP/status/status.json"
+          TEST_ALERT: ${{ inputs.test_alert || false }}
+        run: .github/scripts/outage-alert.sh "$RUNNER_TEMP/status/status.json" "$RUNNER_TEMP/status/status-history.json"

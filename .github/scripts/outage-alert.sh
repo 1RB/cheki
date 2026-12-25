@@ -1,75 +1,48 @@
 #!/usr/bin/env bash
-# Alerts the owner when a major bank stops answering (docs/status.md, "Alerts").
+# Tells cheki.et when a major bank goes down or comes back, and cheki.et sends
+# it to the maintainers on Telegram (docs/status.md, "Alerts").
 #
-#   outage-alert.sh <status.json>
+#   outage-alert.sh <status.json> <status-history.json>
 #
-# Per watched bank: "down" opens one issue, assigned to the owner (GitHub then
-# emails and notifies them); "live" closes it. "degraded" is one failed run, which may
-# be a blip: a second check is started after RECHECK_WAIT seconds instead of
-# waiting for GitHub's next scheduled run, which can be 3 to 9 hours away.
-#
-# Everything read from the file is checked against a fixed pattern before use;
-# bank names and wording come from this script, never from a bank's answer.
+# One message when a bank fails its second run in a row, one when it answers
+# again. After a first failure ("degraded", maybe a blip) a second check is
+# started RECHECK_WAIT seconds later instead of waiting for GitHub's next
+# scheduled run, which can be hours away.
 set -euo pipefail
 
-STATUS_FILE="$1"
-RECHECK_WAIT="${RECHECK_WAIT:-600}"
-LABEL="outage"
-OWNER="${GITHUB_REPOSITORY%%/*}"
+STATUS="$1"
+HISTORY="$2"
+URL="https://cheki.et/api/status/alert"
+# Same ids as WATCHED_BANKS in src/lib/status/alert.ts.
+WATCHED='["cbe","telebirr","mpesa","cbebirr","boa","awash","dashen"]'
 
-# Row id in status.json | name. Telebirr and M-Pesa are only checked when the
-# Addis runner is on; "not-checked" never alerts.
-WATCHED="cbe|CBE
-telebirr|Telebirr
-mpesa|M-Pesa
-cbebirr|CBE Birr
-boa|Bank of Abyssinia
-awash|Awash Bank
-dashen|Dashen Bank"
+body="$(jq -c --argjson ids "$WATCHED" --argjson test "${TEST_ALERT:-false}" --slurpfile h "$HISTORY" '
+  .banks as $banks
+  | [$ids[] as $id | $banks[] | select(.id == $id)] as $rows
+  | {
+      down: [$rows[] | select(.status == "down" and .consecutiveFailures == 2)
+        | {id, code: (.errorCode // "UNKNOWN")}],
+      # Back: this run is good and the two before it failed, so it had been reported.
+      back: [$rows[] | select(.status == "live") | .id as $id
+        | ([$h[0].runs[].r[$id] | select(. != null)] | .[-3:]) as $c
+        | select(($c | length) == 3 and $c[2] == "o" and $c[0] != "o" and $c[1] != "o") | $id],
+      test: $test
+    }' "$STATUS")"
 
-field() { jq -r --arg id "$1" --arg f "$2" '[.banks[] | select(.id == $id)][0][$f] // ""' "$STATUS_FILE"; }
+if jq -e '.test or (.down + .back | length > 0)' <<< "$body" > /dev/null; then
+  echo "Sending: $body"
+  jwt="$(curl -fsS --retry 3 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+    "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$URL" | jq -r .value)"
+  echo "::add-mask::$jwt"
+  curl -fsS --retry 4 --retry-delay 5 --retry-all-errors --max-time 40 -X POST "$URL" \
+    -H "Authorization: Bearer $jwt" -H "Content-Type: application/json" -d "$body"
+  echo
+else
+  echo "No major bank went down or came back."
+fi
 
-open_issues="$(gh issue list --label "$LABEL" --state open --limit 100 --json number,title)"
-recheck=""
-
-while IFS='|' read -r id name; do
-  status="$(field "$id" status)"
-  title="$name is down: cheki cannot check its receipts"
-  number="$(jq -r --arg t "$title" '[.[] | select(.title == $t)][0].number // ""' <<< "$open_issues")"
-
-  case "$status" in
-    down)
-      if [ -n "$number" ]; then echo "$id: down, already reported in #$number"; continue; fi
-      code="$(field "$id" errorCode)"
-      [[ "$code" =~ ^[A-Z0-9_]{1,40}$ ]] || code="unknown"
-      case "$code" in
-        HTTP_*|SHAPE_CHANGED) hint="The bank answers, but not the way cheki expects. It may have changed or moved its receipt address: open a real receipt link and see what the bank's own page asks for." ;;
-        *) hint="cheki cannot connect to the bank. This is usually the bank's side and passes by itself." ;;
-      esac
-      gh label create "$LABEL" --color B60205 --description "A major bank is not answering (opened and closed by the health check)" --force
-      gh issue create --title "$title" --label "$LABEL" --assignee "$OWNER" --body "The health check failed twice in a row for $name (\`$code\`).
-
-$hint
-
-Status: https://cheki.et/status
-
-This issue closes by itself when $name answers again."
-      echo "$id: down, issue opened"
-      ;;
-    live)
-      if [ -n "$number" ]; then
-        gh issue close "$number" --comment "$name answers again."
-        echo "$id: back, closed #$number"
-      fi
-      ;;
-    degraded)
-      echo "$id: one failed run, checking again soon"
-      recheck="yes"
-      ;;
-  esac
-done <<< "$WATCHED"
-
-if [ -n "$recheck" ]; then
-  sleep "$RECHECK_WAIT"
+if jq -e --argjson ids "$WATCHED" 'any(.banks[]; .status == "degraded" and (.id as $i | $ids | index($i)))' "$STATUS" > /dev/null; then
+  echo "A major bank failed once. Checking again in ${RECHECK_WAIT:-600} seconds."
+  sleep "${RECHECK_WAIT:-600}"
   gh workflow run endpoint-health.yml --ref main
 fi

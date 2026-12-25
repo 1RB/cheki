@@ -32,10 +32,14 @@ Error codes are machine words only, never message bodies: `ECONNRESET`, `ECONNRE
 After each run, `.github/scripts/outage-alert.sh` looks at the banks most people use: CBE, Telebirr, M-Pesa, CBE Birr, Bank of Abyssinia, Awash and Dashen.
 
 - **First failed run (`degraded`):** a second check starts about 10 minutes later, instead of at GitHub's next scheduled run.
-- **Second failed run (`down`):** an issue labelled `outage` is opened and assigned to the repository owner, so GitHub notifies them. One issue per bank, however long it lasts.
-- **Working again (`live`):** the issue is closed.
+- **Second failed run (`down`):** one Telegram message, saying whether the bank changed its answer or cannot be reached.
+- **Working again (`live`):** one more message.
 
-Telebirr and M-Pesa only alert when the Addis runner (below) is on. To watch another bank, add its row to `WATCHED` in the script.
+The workflow holds no Telegram secret. It calls `POST /api/status/alert` on cheki.et with a token GitHub signs for that run (OIDC), and cheki.et sends the message with the settings `/api/contribute` already uses (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CONTRIB_CHAT_ID`). Only this workflow on `main` is accepted.
+
+To try it: Actions → Endpoint health → Run workflow → tick "Send a test alert to Telegram".
+
+Telebirr and M-Pesa only alert when the Addis runner (below) is on. To watch another bank, add its id to `WATCHED` in the script and to `WATCHED_BANKS` in `src/lib/status/alert.ts`.
 
 ## Why a separate branch
 
