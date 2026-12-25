@@ -82,14 +82,24 @@ describe("health check", () => {
     expect(t.find((x) => x.id === "dashen")?.url).toBe("https://receipts.dashenbanksc.com/receipt/CHEKIPROBE000000");
     expect(t.find((x) => x.id === "zemen")?.url).toBe("https://share.zemenbank.com/ft/00000000CHEKIPROBE000000/pdf");
     expect(t.find((x) => x.id === "cbebirr")?.url).toContain("cbepay1.cbe.com.et/aureceipt?TID=");
-    expect(t.find((x) => x.id === "cbe-new")?.headers?.["X-App-ID"]).toBeTruthy();
+    expect(t.find((x) => x.id === "cbe-new")?.url).toBe("https://mbreciept.cbe.com.et/api/receipt/chekiprobe000");
+    expect(t.find((x) => x.id === "cbe-new")?.headers?.Referer).toBe("https://mbreciept.cbe.com.et/");
+  });
+
+  it("reads CBE's 502 'could not retrieve' as the expected answer and the old host's 403 as a change", () => {
+    const cbe = buildProbeTargets({ checkGeoRestricted: false }).find((x) => x.id === "cbe")!;
+    const envelope = JSON.stringify({ error: true, url: cbe.url, statusCode: 502, statusMessage: "Could not retrieve the transaction. Please try again later.", message: "Could not retrieve the transaction. Please try again later." });
+    expect(evaluate(cbe, { response: { status: 502, contentType: "application/json", body: envelope } }, "x").status).toBe("live");
+    const suspended = JSON.stringify({ type: "APP_IS_SUSPENDED", detail: "Application Suspended", status: 403 });
+    expect(evaluate(cbe, { response: { status: 403, contentType: "application/json", body: suspended } }, "x").status).toBe("degraded");
+    expect(evaluate(cbe, { response: { status: 502, contentType: "text/plain", body: "Bad Gateway" } }, "x").status).toBe("degraded");
   });
 
   it("probes CBE's current format first and its legacy format as a separate, non-failing row", () => {
     const t = buildProbeTargets({ checkGeoRestricted: false });
     const cbe = t.find((x) => x.id === "cbe")!;
-    expect(cbe.url).toMatch(/^https:\/\/mb\.cbe\.com\.et\/api\/v1\/transactions\/public\/transaction-detail\//);
-    expect(cbe.headers?.["X-App-ID"]).toBeTruthy();
+    expect(cbe.url).toMatch(/^https:\/\/mbreciept\.cbe\.com\.et\/api\/receipt\//);
+    expect(cbe.headers?.["X-App-ID"]).toBeUndefined();
     expect(cbe.formatStatus).toBeUndefined();
     const legacy = t.find((x) => x.id === "cbe:cbe-ft-pdf")!;
     expect(legacy.formatStatus).toBe("legacy");

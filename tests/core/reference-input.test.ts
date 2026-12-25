@@ -154,7 +154,7 @@ describe("the cache key and the verifier name one fetch", () => {
       name: "a CBE receipt id, case-sensitive",
       input: { bank: "", reference: "https://mbreciept.cbe.com.et/fHCxExampleRcpt01" },
       parts: { bank: "cbe", reference: "fHCxExampleRcpt01" },
-      url: "https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/fHCxExampleRcpt01",
+      url: "https://mbreciept.cbe.com.et/api/receipt/fHCxExampleRcpt01",
     },
     {
       name: "a Telebirr receipt link retyped in lowercase",

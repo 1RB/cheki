@@ -28,7 +28,7 @@ There are 18 live banks (M-Pesa, ZamZam, CBE Birr, Bunna, Wegagen, Siinqee, Zeme
 
 Where cheki reads each bank and what comes back:
 
-- CBE: `https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{RECEIPT_ID}` returns JSON. Legacy: `https://apps.cbe.com.et:100/?id={FT_REFERENCE}{LAST_8_DIGITS}` returns a PDF.
+- CBE: `https://mbreciept.cbe.com.et/api/receipt/{RECEIPT_ID}` returns JSON (since 24 December 2026; the old `mb.cbe.com.et` address answers 403). Legacy: `https://apps.cbe.com.et:100/?id={FT_REFERENCE}{LAST_8_DIGITS}` returns a PDF.
 - Telebirr: `https://transactioninfo.ethiotelecom.et/receipt/{REFERENCE}` returns HTML.
 - BOA: `https://cs.bankofabyssinia.com/api/onlineSlip/getDetails/?id={REFERENCE}{LAST_5_DIGITS}` returns JSON.
 - M-Pesa: `https://m-pesabusiness.safaricom.et/api/receipt/getReceipt?trxNo={REFERENCE}` returns a JSON envelope `{responseCode, responseDescription, base64Data}` whose `base64Data` is a PDF receipt; cheki decodes and parses the PDF. It does not return flat JSON fields.

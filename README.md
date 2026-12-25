@@ -103,7 +103,7 @@ These need a receipt and an endpoint: Nib, Ahadu, Addis International, Berhan, E
 
 | Bank | Endpoint | Answer |
 |------|----------|--------|
-| CBE | `https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{RECEIPT_ID}` | JSON |
+| CBE | `https://mbreciept.cbe.com.et/api/receipt/{RECEIPT_ID}` | JSON |
 | CBE (legacy FT receipts) | `https://apps.cbe.com.et:100/?id={FT_REFERENCE}{LAST_8_DIGITS}` (often unreachable) | PDF |
 | Telebirr | `https://transactioninfo.ethiotelecom.et/receipt/{REFERENCE}` | HTML |
 | BOA | `https://cs.bankofabyssinia.com/api/onlineSlip/getDetails/?id={REFERENCE}{LAST_5_DIGITS}` | JSON |

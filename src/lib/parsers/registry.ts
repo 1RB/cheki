@@ -14,6 +14,8 @@ export interface RegisteredParser {
   referenceIsOpaqueToken: boolean;
   /** Looked up by a plain number: see BaseParser.referenceIsNumeric. */
   referenceIsNumeric?: boolean;
+  /** An unreadable body is "unreadable", not "not found": see BaseParser.unreadableMessage. */
+  unreadableMessage?: string;
   buildUrl(ref: string, account?: string, phone?: string): string;
   /** Validate and canonicalise a reference before it is put in a URL. */
   normalizeReference(ref: string): import("../security/reference").Checked<string>;

@@ -4,6 +4,13 @@ Every cheki SDK ships the same version: npm `cheki-verify` (and `@1rb/cheki-veri
 
 ## Unreleased
 
+**CBE: read receipts from CBE's new receipt address** (24 December 2026)
+- On 24 December 2026 CBE's old JSON API, `mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{id}`, began answering HTTP 403 "Application Suspended", so every CBE Receipt ID check failed. cheki now reads `mbreciept.cbe.com.et/api/receipt/{id}`, the address CBE's own receipt page calls. No app headers are needed.
+- The answer is nested (`payment.payer`, `payment.receiver`, `payment.amount`, `payment.referenceNo`, `payment.dateTime`, `payment.reason`, with `customer` and `amountInWords` beside it). Confirmed on a real CBE-to-CBE receipt on 25 December 2026: amounts are text ("250.00 ETB"), the date reads "Oct 3, 2026, 9:05 AM", and accounts come back masked. A failed payment (`status` FAILED, `statusDesc` FAILURE, or a wallet or other-bank leg that is not SUCCESS) fails the gate on its status, as CBE's page shows it. A payment CBE returns without its own completed stamp (a CBE-to-CBE transfer with a third-party status, or a status other than COMPLETED) is `unconfirmed`, never verified.
+- CBE answers an id it returns nothing for with HTTP 502 `{"error":true,"message":"Could not retrieve the transaction. Please try again later."}`. Another verifier reports the same answer for real receipts older than about a day, so cheki reports it as not confirmed (`code: "unconfirmed"`, HTTP 422 with `checkedUrl`), not as not found, and points to the FT reference + 8 digits fallback. A 404 is asked once more before it is reported the same way. Any other error, and CBE's firewall page (HTTP 200 HTML "Request Rejected"), is an outage.
+- Links on the old host, and on `mbreciept.cbe.com.et/api/receipt/`, carry the same token and are read from the new address. The FT reference + account PDF format (apps.cbe.com.et:100) is unchanged.
+- The hourly probe expects the 502 envelope. `/endpoints`, the CBE QR guide, the formats guide, README, llms.txt, the SDK contract fixture and the Python direct verifier are updated.
+
 **CBE: a fake receipt link is "not found", not "try again"** (22 December 2026)
 - CBE's receipt API answers HTTP 500 for a Receipt ID it never issued ("Invalid or tampered legacy token!", or "Invalid V2 token!" for a `v2-` id). cheki reported that as CBE being unavailable (HTTP 502). It is now "not found" (HTTP 422, `code: "notFound"`). Any other CBE error is still an outage. The Python package already read it this way.
 

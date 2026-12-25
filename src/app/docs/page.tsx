@@ -452,7 +452,7 @@ export default async function DocsPage() {
             status: "live",
             requiresAccount: false,
             accountDigits: 8,
-            endpoint: "https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{ref}",
+            endpoint: "https://mbreciept.cbe.com.et/api/receipt/{ref}",
             color: "#502878",
             initials: "CBE",
             formats: [
@@ -920,7 +920,7 @@ docker-compose up -d
                         status: "live",
                         requiresAccount: false,
                         accountDigits: 8,
-                        endpoint: "https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/{ref}",
+                        endpoint: "https://mbreciept.cbe.com.et/api/receipt/{ref}",
                         color: "#502878",
                         initials: "CBE",
                         formats: [

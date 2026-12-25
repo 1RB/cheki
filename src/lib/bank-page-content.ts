@@ -319,7 +319,7 @@ const HOWTO_EXTRA: Record<string, { sections: BankSection[]; faq: BankFaq[] }> =
       {
         id: "mbreciept",
         heading: "What is mbreciept.cbe.com.et?",
-        body: "mbreciept.cbe.com.et (CBE spells it \"reciept\") is the Commercial Bank of Ethiopia's receipt site for mobile banking transfers. The CBE mobile banking app shares every receipt as mbreciept.cbe.com.et/ followed by a Receipt ID, and the receipt QR code holds the same link. Opening it shows CBE's own copy of that one receipt, from inside or outside Ethiopia. cheki reads the same record through CBE's mb.cbe.com.et service and shows the sender, receiver, amount and date.",
+        body: "mbreciept.cbe.com.et (CBE spells it \"reciept\") is the Commercial Bank of Ethiopia's receipt site for mobile banking transfers. The CBE mobile banking app shares every receipt as mbreciept.cbe.com.et/ followed by a Receipt ID, and the receipt QR code holds the same link. Opening it shows CBE's own copy of that one receipt, from inside or outside Ethiopia. cheki reads the same record from the JSON address behind that page (mbreciept.cbe.com.et/api/receipt) and shows the sender, receiver, amount and date.",
         bullets: [
           "Link format: https://mbreciept.cbe.com.et/ followed by the Receipt ID, e.g. https://mbreciept.cbe.com.et/fHCxExampleRcpt01",
           "Receipt IDs look like fHCx... on v1 receipts and v2-... on newer ones, about 18 to 24 characters",
@@ -714,7 +714,7 @@ export const BANKS_WITH_DOWNLOAD = Object.keys(RECEIPT_DOWNLOAD);
 const RECEIPT_FORMAT: Record<string, { body: (b: Bank) => string; fields: string[]; faq: string }> = {
   cbe: {
     body: () =>
-      "Current CBE receipts are JSON. The Receipt ID from the mbreciept.cbe.com.et link or QR code is looked up at mb.cbe.com.et, which answers with structured fields and masked account numbers, so there is no PDF to parse. Older receipts were PDF documents at apps.cbe.com.et:100, found by the FT reference plus the last 8 digits of the receiving account.",
+      "Current CBE receipts are JSON. The Receipt ID from the mbreciept.cbe.com.et link or QR code is looked up at mbreciept.cbe.com.et/api/receipt, which answers with structured fields and masked account numbers, so there is no PDF to parse. Older receipts were PDF documents at apps.cbe.com.et:100, found by the FT reference plus the last 8 digits of the receiving account.",
     fields: [
       "Transaction reference (FT number)",
       "Transferred amount in ETB",
@@ -723,7 +723,7 @@ const RECEIPT_FORMAT: Record<string, { body: (b: Bank) => string; fields: string
       "Payment date and time",
       "Payment details or reason; older PDF receipts also show the branch",
     ],
-    faq: "Current CBE receipts are JSON, read by Receipt ID from mb.cbe.com.et with masked account numbers. Older receipts were PDFs at apps.cbe.com.et:100, looked up by FT reference plus the last 8 digits of the receiving account; cheki still accepts that legacy format.",
+    faq: "Current CBE receipts are JSON, read by Receipt ID from mbreciept.cbe.com.et/api/receipt with masked account numbers. Older receipts were PDFs at apps.cbe.com.et:100, looked up by FT reference plus the last 8 digits of the receiving account; cheki still accepts that legacy format.",
   },
   telebirr: {
     body: (b) =>

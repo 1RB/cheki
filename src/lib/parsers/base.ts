@@ -98,6 +98,13 @@ export abstract class BaseParser {
   protected readonly maxAttempts: number = MAX_ATTEMPTS;
   /** Message for a not-found status; a generic one is used when unset. */
   protected readonly notFoundMessage?: string;
+  /**
+   * Set when this bank's "no such receipt" answer is handled in fetchReceipt,
+   * so a body parse() cannot read is the bank answering in an unexpected
+   * shape, not a missing receipt. The verifier's generic path reports it as
+   * "unreadable" with this message instead of "not found".
+   */
+  readonly unreadableMessage?: string;
 
   abstract buildUrl(ref: string, account?: string, phone?: string): string;
   abstract parse(data: string | Buffer, contentType: string): ParsedReceipt;

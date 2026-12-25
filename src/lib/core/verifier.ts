@@ -699,6 +699,11 @@ export class Verifier {
 
     const parsed = parser.parse(data, contentType);
     if (!parsed.verified) {
+      // A parser whose bank sends "no such receipt" before parse (CBE's
+      // current format) says so: what reaches here was answered but unreadable.
+      if (parser.unreadableMessage) {
+        return err({ kind: "EXTRACTION_ERROR", bank: manifestEntry.name, message: parser.unreadableMessage, code: "unreadable" });
+      }
       return err({ kind: "EXTRACTION_ERROR", bank: manifestEntry.name, message: "Receipt not found or invalid.", code: "notFound" });
     }
     return ok(parsed);
