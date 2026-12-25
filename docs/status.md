@@ -6,7 +6,7 @@ How [cheki.et/status](https://cheki.et/status), `/status.json`, `/status-history
 
 | Piece | Where | What it does |
 |-------|-------|--------------|
-| Active probe | `.github/workflows/endpoint-health.yml`, `scripts/health-check.ts` | Every hour at :17, sends each bank its known-fake reference (`src/lib/manifest/endpoints.ts`) and checks the answer's shape |
+| Active probe | `.github/workflows/endpoint-health.yml`, `scripts/health-check.ts` | At :17 and :47 (GitHub skips many scheduled runs, so in practice less often), sends each bank its known-fake reference (`src/lib/manifest/endpoints.ts`) and checks the answer's shape |
 | Probe + retry | `src/lib/status/probe.ts` | Up to 3 attempts per bank, 0 s, 3 s and 10 s apart (20 s timeout each). Records every attempt, the final outcome, an error code and the latency |
 | Status model | `src/lib/status/model.ts` | Hysteresis and the 7-day history (below) |
 | Storage | `status-data` branch | `status.json` and `status-history.json`, force-pushed as one orphan commit every run |
@@ -26,6 +26,16 @@ How [cheki.et/status](https://cheki.et/status), `/status.json`, `/status-history
 One good run brings a bank straight back to `live`.
 
 Error codes are machine words only, never message bodies: `ECONNRESET`, `ECONNREFUSED`, `ETIMEDOUT`, `ENOTFOUND`, TLS codes such as `CERT_HAS_EXPIRED`, `HTTP_<status>` for an answer with the wrong status, `SHAPE_CHANGED` for the right status with the wrong body, `ENETWORK` when nothing more specific is known.
+
+## Alerts
+
+After each run, `.github/scripts/outage-alert.sh` looks at the banks most people use: CBE, Telebirr, M-Pesa, CBE Birr, Bank of Abyssinia, Awash and Dashen.
+
+- **First failed run (`degraded`):** a second check starts about 10 minutes later, instead of at GitHub's next scheduled run.
+- **Second failed run (`down`):** an issue labelled `outage` is opened and assigned to the repository owner, so GitHub notifies them. One issue per bank, however long it lasts.
+- **Working again (`live`):** the issue is closed.
+
+Telebirr and M-Pesa only alert when the Addis runner (below) is on. To watch another bank, add its row to `WATCHED` in the script.
 
 ## Why a separate branch
 

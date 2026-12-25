@@ -37,7 +37,9 @@ name: Endpoint health
 
 on:
   schedule:
-    - cron: "17 * * * *" # every hour at :17
+    # Asked for twice an hour because GitHub skips most scheduled runs: with
+    # one slot an hour, checks were 3 to 9 hours apart (December 2026).
+    - cron: "17,47 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -199,3 +201,30 @@ jobs:
           git add status.json status-history.json README.md vercel.json
           git commit -qm "chore(status): endpoint health $(date -u +%Y-%m-%dT%H:%MZ)"
           git push --force origin HEAD:refs/heads/status-data
+
+  # Opens an issue for the owner when a major bank is down, closes it when the
+  # bank is back, and starts a second check soon after a first failure.
+  alert:
+    needs: commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+      # To start the second check.
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: status-data
+          path: ${{ runner.temp }}/status
+
+      - name: Report major banks that are down
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: .github/scripts/outage-alert.sh "$RUNNER_TEMP/status/status.json"
