@@ -5,7 +5,7 @@ Every cheki SDK ships the same version: npm `cheki-verify` (and `@1rb/cheki-veri
 ## Unreleased
 
 **Telebirr: the payer's Customer Note**
-- The Telebirr receipt's free-text `Customer Note` is returned as `customerNote`. It was already in the parser's label list (so it is stripped when the page text is normalised) but was never extracted, and no field carried it. `reason` is unchanged: it stays the payment type.
+- The Telebirr receipt's free-text `Customer Note` is returned as `customerNote` (read before normalisation and without label cleanup, so label words, leading punctuation and a trailing `/` inside a note survive). It was already in the parser's label list but was never extracted, and no field carried it. `reason` is unchanged: it stays the payment type. `/api/parse` and the TypeScript, Go, Dart and Python SDK result models carry it too.
 
 **Amhara and Siinqee: an outage no longer reads as a missing receipt** (25 December 2026)
 - Amhara: since 22 December its service times out or answers HTTP 400 "Unable to verify transaction." cheki read every Amhara error as "no receipt for this reference", so a real payment could look made up. Only "Invalid input." is now not found; the others are `unconfirmed`, with a message that says a real receipt can get the same answer.

@@ -34,8 +34,7 @@ function stripTrailingAmharicLabel(value: string): string {
  * elements and no visible line breaks. Insert a newline before each known
  * label so the existing line-based parser can extract values correctly.
  */
-function normalizeReceiptText(text: string): string {
-  const labels = [
+const RECEIPT_LABELS = [
     "Service fee VAT",
     "Service fee",
     "Total Paid Amount",
@@ -60,9 +59,11 @@ function normalizeReceiptText(text: string): string {
     "Payment Reason",
     "Payment channel",
     "Customer Note",
-  ];
+];
+
+function normalizeReceiptText(text: string): string {
   // Sort longest first so "Service fee VAT" is not split into "Service fee" + " VAT"
-  const sorted = labels
+  const sorted = RECEIPT_LABELS
     .map((l) => l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     .sort((a, b) => b.length - a.length);
   const regex = new RegExp(`(${sorted.join("|")})`, "g");
@@ -175,6 +176,9 @@ export class TelebirrParser extends BaseParser {
       .map((l) => l.trim())
       .filter((l) => l);
 
+    // The note is read from these: normalisation can split it.
+    const rawLines = [...text];
+
     // Normalize mobile "Select All" and HTML column layouts, then restructure
     // the invoice section so every label is followed by its own value.
     text = restructureInvoiceSection(normalizeReceiptText(text.join("\n")))
@@ -269,12 +273,54 @@ export class TelebirrParser extends BaseParser {
     const serviceFeeVat = birrAmount("Service fee VAT", "\u12E8\u12A0\u1300\u12CD\u12CD\u12A5\u12EB \u12AD\u12CD\u12EB \u1320\u12A5\u12A5\u1320");
     const totalPaid = birrAmount("Total Paid Amount", "\u1300\u12AD\u12AD\u12E8\u12E5 \u12E8\u1300\u12A8\u12CD\u12F0\u12E5");
 
+    // The payer's free-text note. Read before normalisation (which inserts a
+    // line break before any receipt label inside it) and never through the
+    // label cleanup: leading punctuation, a trailing "/" and label words in
+    // the note are preserved.
+    function noteFromRaw(): string | undefined {
+      const label = "Customer Note";
+      if (/<td[\s>]/i.test(raw)) {
+        for (const row of raw.split(/<\/tr>/i)) {
+          const cells = row.split(/<\/td>/i);
+          const at = cells.findIndex((c) => c.includes(label));
+          if (at === -1) continue;
+          const note = cells
+            .slice(at + 1)
+            .map((c) =>
+              c
+                .replace(TAG_RE, " ")
+                .replace(/&nbsp;/g, " ")
+                .replace(/&amp;/g, "&")
+                .replace(/&lt;/g, "<")
+                .replace(/&gt;/g, ">")
+            )
+            .map((s) => s.replace(/\s+/g, " ").trim())
+            .filter(Boolean)
+            .join(" ");
+          return note.slice(0, 500) || undefined;
+        }
+        return undefined;
+      }
+      const idx = rawLines.findIndex((l) => l.includes(label));
+      if (idx === -1) return undefined;
+      const parts: string[] = [];
+      const first = rawLines[idx].split(label).slice(1).join(label).trim();
+      if (first) parts.push(first);
+      for (let i = idx + 1; i < rawLines.length; i++) {
+        const line = rawLines[i];
+        if (RECEIPT_LABELS.some((lbl) => line === lbl || line.endsWith(`/${lbl}`))) break;
+        parts.push(line);
+      }
+      const note = parts.join(" ").replace(/\s+/g, " ").trim();
+      return note.slice(0, 500) || undefined;
+    }
+
     // ── Payment metadata ──
     const amountInWords = valAfter("Total Amount in word", "\u12E8\u1300\u12D3\u12E5 \u12E8\u12AD\u12AD \u12A0\u12CD\u12F0\u12EB");
     const paymentMode = valAfter("Payment Mode", "\u12E8\u12AD\u12CD\u12EB \u12D5\u12F5");
     const reason = valAfter("Payment Reason", "\u12E8\u12AD\u12CD\u12EB \u121D\u12AD\u12D5\u12EB");
     const paymentChannel = valAfter("Payment channel", "\u12E8\u12AD\u12CD\u12EB \u1218\u12D5\u12CD");
-    const customerNote = valAfter("Customer Note");
+    const customerNote = noteFromRaw();
 
     // ── Date ──
     let date: string | undefined;

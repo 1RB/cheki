@@ -232,6 +232,7 @@ export async function POST(request: NextRequest) {
       amountInWords: parsed.amountInWords,
       paymentMode: parsed.paymentMode,
       paymentChannel: parsed.paymentChannel,
+      customerNote: parsed.customerNote,
       bankAccountNumber: parsed.bankAccountNumber,
       bankAccountName: parsed.bankAccountName,
       reason: parsed.reason,

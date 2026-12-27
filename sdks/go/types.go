@@ -61,6 +61,7 @@ type VerifyResult struct {
 	AmountInWords     string  `json:"amountInWords,omitempty"`
 	PaymentMode       string  `json:"paymentMode,omitempty"`
 	PaymentChannel    string  `json:"paymentChannel,omitempty"`
+	CustomerNote      string  `json:"customerNote,omitempty"`
 	BankAccountNumber string  `json:"bankAccountNumber,omitempty"`
 	BankAccountName   string  `json:"bankAccountName,omitempty"`
 	// OrderID is the order ID printed on the receipt (CBE Birr).

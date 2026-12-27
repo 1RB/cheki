@@ -170,6 +170,7 @@ class ClientVerifyResult:
     amount_in_words: str | None = None
     payment_mode: str | None = None
     payment_channel: str | None = None
+    customer_note: str | None = None
     bank_account_number: str | None = None
     bank_account_name: str | None = None
     #: Order ID printed on the receipt (CBE Birr).
