@@ -185,6 +185,7 @@ export interface Receipt {
   amountInWords?: string;
   paymentMode?: string;
   paymentChannel?: string;
+  customerNote?: string;
   bankAccountNumber?: string;
   bankAccountName?: string;
   orderId?: string;
@@ -251,6 +252,7 @@ export interface ParsedReceipt {
   amountInWords?: string;
   paymentMode?: string;
   paymentChannel?: string;
+  customerNote?: string;
   bankAccountNumber?: string;
   bankAccountName?: string;
   orderId?: string;

@@ -274,6 +274,7 @@ export class TelebirrParser extends BaseParser {
     const paymentMode = valAfter("Payment Mode", "\u12E8\u12AD\u12CD\u12EB \u12D5\u12F5");
     const reason = valAfter("Payment Reason", "\u12E8\u12AD\u12CD\u12EB \u121D\u12AD\u12D5\u12EB");
     const paymentChannel = valAfter("Payment channel", "\u12E8\u12AD\u12CD\u12EB \u1218\u12D5\u12CD");
+    const customerNote = valAfter("Customer Note");
 
     // ── Date ──
     let date: string | undefined;
@@ -316,6 +317,7 @@ export class TelebirrParser extends BaseParser {
       amountInWords,
       paymentMode,
       paymentChannel,
+      customerNote,
       bankAccountNumber,
       bankAccountName,
       raw: text.join("\n").slice(0, 1500),

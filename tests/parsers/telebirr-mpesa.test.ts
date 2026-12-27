@@ -63,6 +63,7 @@ Ethio telecom Share Company TIN No.0000030603VAT Reg. No.012700VAT Reg. Date01/0
     expect(result.totalPaid).toBe(606);
     expect(result.senderName).toBe("Abebe Kebede Tesfaye");
     expect(result.bankAccountNumber).toBe("1000000006171");
+    expect(result.customerNote).toBe("Hana and Abebe Kebede");
   });
 
   it("detects DF prefix as Telebirr", () => {
