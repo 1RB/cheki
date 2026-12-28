@@ -192,7 +192,6 @@ export interface VerifyResult {
   amountInWords?: string;
   paymentMode?: string;
   paymentChannel?: string;
-  customerNote?: string;
   bankAccountNumber?: string;
   bankAccountName?: string;
   /** Order ID printed on the receipt (CBE Birr). */

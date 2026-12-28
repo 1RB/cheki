@@ -46,6 +46,7 @@ const FIELD_MEANING: Record<string, string> = {
   date: "Transaction time as the bank prints it",
   reference: "The bank's own reference",
   reason: "Payment reason or narrative",
+  transactionType: "Kind of payment, as the bank names it",
   transactionStatus: "Status as the bank reports it",
   invoiceNumber: "Invoice number",
   orderId: "Order ID",

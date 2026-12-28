@@ -245,7 +245,7 @@ export const endpointDocs: EndpointDoc[] = [
       },
     ],
     redactedExample: "https://transactioninfo.ethiotelecom.et/receipt/DETXXXXXXX",
-    fieldsParsed: ["senderName", "senderAccount", "receiverName", "receiverAccount", "amount", "currency", "date", "reference", "invoiceNumber", "transactionStatus", "settledAmount", "stampDuty", "discountAmount", "serviceFee", "serviceFeeVat", "totalPaid", "amountInWords", "paymentMode", "paymentChannel", "reason", "bankAccountNumber", "bankAccountName"],
+    fieldsParsed: ["senderName", "senderAccount", "receiverName", "receiverAccount", "amount", "currency", "date", "reference", "invoiceNumber", "transactionStatus", "settledAmount", "stampDuty", "discountAmount", "serviceFee", "serviceFeeVat", "totalPaid", "amountInWords", "paymentMode", "paymentChannel", "reason", "transactionType", "bankAccountNumber", "bankAccountName"],
     unknownRef: "Not checked from CI. The endpoint only answers Ethiopian IP addresses.",
     gotchas: [
       "Geo-blocked: requests from outside Ethiopia time out or are refused. cheki shows the official link as a fallback.",

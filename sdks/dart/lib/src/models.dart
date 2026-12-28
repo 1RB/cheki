@@ -66,7 +66,6 @@ class VerifyResult {
   final String? amountInWords;
   final String? paymentMode;
   final String? paymentChannel;
-  final String? customerNote;
   final String? bankAccountNumber;
   final String? bankAccountName;
 
@@ -125,7 +124,6 @@ class VerifyResult {
     this.amountInWords,
     this.paymentMode,
     this.paymentChannel,
-    this.customerNote,
     this.bankAccountNumber,
     this.bankAccountName,
     this.orderId,
@@ -179,7 +177,6 @@ class VerifyResult {
       amountInWords: _toStr(json['amountInWords']),
       paymentMode: _toStr(json['paymentMode']),
       paymentChannel: _toStr(json['paymentChannel']),
-      customerNote: _toStr(json['customerNote']),
       bankAccountNumber: _toStr(json['bankAccountNumber']),
       bankAccountName: _toStr(json['bankAccountName']),
       orderId: _toStr(json['orderId']),
@@ -227,7 +224,6 @@ class VerifyResult {
       'amountInWords': amountInWords,
       'paymentMode': paymentMode,
       'paymentChannel': paymentChannel,
-      'customerNote': customerNote,
       'bankAccountNumber': bankAccountNumber,
       'bankAccountName': bankAccountName,
       'orderId': orderId,

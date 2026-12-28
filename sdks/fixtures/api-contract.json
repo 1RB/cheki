@@ -166,7 +166,9 @@
         "date": "2026-10-02 14:11:05",
         "sourceUrl": "(via paste/bookmarklet)",
         "durationMs": 0,
-        "transactionStatus": "Completed"
+        "transactionStatus": "Completed",
+        "reason": "Invoice 42",
+        "transactionType": "Send Money to Registered Customer"
       }
     },
     "batch_mixed": {

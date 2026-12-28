@@ -34,7 +34,8 @@ function stripTrailingAmharicLabel(value: string): string {
  * elements and no visible line breaks. Insert a newline before each known
  * label so the existing line-based parser can extract values correctly.
  */
-const RECEIPT_LABELS = [
+function normalizeReceiptText(text: string): string {
+  const labels = [
     "Service fee VAT",
     "Service fee",
     "Total Paid Amount",
@@ -59,11 +60,9 @@ const RECEIPT_LABELS = [
     "Payment Reason",
     "Payment channel",
     "Customer Note",
-];
-
-function normalizeReceiptText(text: string): string {
+  ];
   // Sort longest first so "Service fee VAT" is not split into "Service fee" + " VAT"
-  const sorted = RECEIPT_LABELS
+  const sorted = labels
     .map((l) => l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     .sort((a, b) => b.length - a.length);
   const regex = new RegExp(`(${sorted.join("|")})`, "g");
@@ -143,6 +142,49 @@ function restructureInvoiceSection(text: string): string {
   return newLines.join("\n");
 }
 
+const NOTE_LABEL = "Customer Note";
+const NOTE_MAX = 500;
+
+/**
+ * What the receipt page prints after the note. Pasted text has no table row to
+ * end the note, so it ends at the first of these. The QR line always comes
+ * first; the thank-you line covers a copy that skips it.
+ */
+const PAGE_FOOTER = /Scan the QR using telebirr|\u1274\u120C\u1265\u122D\u1295 \u1235\u1208\u1270\u1320\u1240\u1219|Thank you for using telebirr/i;
+
+const NAMED_ENTITIES: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+
+/** Decode entities in one pass, so an escaped "&amp;lt;" stays "&lt;". */
+function decodeEntities(text: string): string {
+  return text.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(nbsp|amp|lt|gt|quot|apos));/gi, (whole, dec, hex, name) => {
+    if (name) return NAMED_ENTITIES[name.toLowerCase()];
+    const code = dec ? parseInt(dec, 10) : parseInt(hex, 16);
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+  });
+}
+
+/**
+ * Split the payer's note off the receipt. The payer types it, so it can hold
+ * anything, including receipt labels ("Bank account number 1000..."). It is
+ * the last field on the receipt, so everything from its label on is kept away
+ * from the code that reads the other fields.
+ */
+function splitCustomerNote(raw: string): { receipt: string; note?: string } {
+  const at = raw.indexOf(NOTE_LABEL);
+  if (at === -1) return { receipt: raw };
+  const receipt = raw.slice(0, at);
+  let rest = raw.slice(at + NOTE_LABEL.length);
+  if (/<td[\s>]/i.test(receipt)) {
+    const rowEnd = rest.search(/<\/tr\s*>/i);
+    if (rowEnd !== -1) rest = rest.slice(0, rowEnd);
+  }
+  let text = decodeEntities(rest.replace(TAG_RE, " "));
+  const footer = text.search(PAGE_FOOTER);
+  if (footer !== -1) text = text.slice(0, footer);
+  const note = text.replace(/\s+/g, " ").trim().slice(0, NOTE_MAX).trim();
+  return { receipt, note: note || undefined };
+}
+
 export class TelebirrParser extends BaseParser {
   readonly bankId = "telebirr";
   readonly bankName = "Telebirr";
@@ -162,8 +204,10 @@ export class TelebirrParser extends BaseParser {
       return { verified: false, raw: raw.slice(0, 500) };
     }
 
+    const { receipt, note } = splitCustomerNote(raw);
+
     // Convert HTML to text lines, preserving table cell boundaries
-    let text = raw
+    let text = receipt
       .replace(/<\/td>/gi, "\n")
       .replace(/<\/tr>/gi, "\n")
       .replace(TAG_RE, "\n")
@@ -175,9 +219,6 @@ export class TelebirrParser extends BaseParser {
       .split("\n")
       .map((l) => l.trim())
       .filter((l) => l);
-
-    // The note is read from these: normalisation can split it.
-    const rawLines = [...text];
 
     // Normalize mobile "Select All" and HTML column layouts, then restructure
     // the invoice section so every label is followed by its own value.
@@ -273,54 +314,14 @@ export class TelebirrParser extends BaseParser {
     const serviceFeeVat = birrAmount("Service fee VAT", "\u12E8\u12A0\u1300\u12CD\u12CD\u12A5\u12EB \u12AD\u12CD\u12EB \u1320\u12A5\u12A5\u1320");
     const totalPaid = birrAmount("Total Paid Amount", "\u1300\u12AD\u12AD\u12E8\u12E5 \u12E8\u1300\u12A8\u12CD\u12F0\u12E5");
 
-    // The payer's free-text note. Read before normalisation (which inserts a
-    // line break before any receipt label inside it) and never through the
-    // label cleanup: leading punctuation, a trailing "/" and label words in
-    // the note are preserved.
-    function noteFromRaw(): string | undefined {
-      const label = "Customer Note";
-      if (/<td[\s>]/i.test(raw)) {
-        for (const row of raw.split(/<\/tr>/i)) {
-          const cells = row.split(/<\/td>/i);
-          const at = cells.findIndex((c) => c.includes(label));
-          if (at === -1) continue;
-          const note = cells
-            .slice(at + 1)
-            .map((c) =>
-              c
-                .replace(TAG_RE, " ")
-                .replace(/&nbsp;/g, " ")
-                .replace(/&amp;/g, "&")
-                .replace(/&lt;/g, "<")
-                .replace(/&gt;/g, ">")
-            )
-            .map((s) => s.replace(/\s+/g, " ").trim())
-            .filter(Boolean)
-            .join(" ");
-          return note.slice(0, 500) || undefined;
-        }
-        return undefined;
-      }
-      const idx = rawLines.findIndex((l) => l.includes(label));
-      if (idx === -1) return undefined;
-      const parts: string[] = [];
-      const first = rawLines[idx].split(label).slice(1).join(label).trim();
-      if (first) parts.push(first);
-      for (let i = idx + 1; i < rawLines.length; i++) {
-        const line = rawLines[i];
-        if (RECEIPT_LABELS.some((lbl) => line === lbl || line.endsWith(`/${lbl}`))) break;
-        parts.push(line);
-      }
-      const note = parts.join(" ").replace(/\s+/g, " ").trim();
-      return note.slice(0, 500) || undefined;
-    }
-
     // ── Payment metadata ──
     const amountInWords = valAfter("Total Amount in word", "\u12E8\u1300\u12D3\u12E5 \u12E8\u12AD\u12AD \u12A0\u12CD\u12F0\u12EB");
     const paymentMode = valAfter("Payment Mode", "\u12E8\u12AD\u12CD\u12EB \u12D5\u12F5");
-    const reason = valAfter("Payment Reason", "\u12E8\u12AD\u12CD\u12EB \u121D\u12AD\u12D5\u12EB");
+    // Telebirr's "Payment Reason" is the kind of payment ("Send Money to
+    // Registered Customer"). `reason` is the payer's own text, as on BOA or Abay,
+    // so it carries the Customer Note.
+    const transactionType = valAfter("Payment Reason", "\u12E8\u12AD\u12CD\u12EB \u121D\u12AD\u12D5\u12EB");
     const paymentChannel = valAfter("Payment channel", "\u12E8\u12AD\u12CD\u12EB \u1218\u12D5\u12CD");
-    const customerNote = noteFromRaw();
 
     // ── Date ──
     let date: string | undefined;
@@ -351,7 +352,8 @@ export class TelebirrParser extends BaseParser {
       currency: "ETB",
       date,
       reference: invoiceNumber,
-      reason,
+      reason: note,
+      transactionType,
       invoiceNumber,
       transactionStatus,
       settledAmount,
@@ -363,7 +365,6 @@ export class TelebirrParser extends BaseParser {
       amountInWords,
       paymentMode,
       paymentChannel,
-      customerNote,
       bankAccountNumber,
       bankAccountName,
       raw: text.join("\n").slice(0, 1500),
