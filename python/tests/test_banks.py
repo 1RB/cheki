@@ -553,7 +553,14 @@ def test_cbebirr_parse_lines_wallet_to_bank_and_wrapped_names():
     for note in ("ABCDEFGH12 2020-01-01 00:00 9999.00", "Transaction Details ABCDEFGH12 2020-01-01 00:00 9999.00"):
         got = parse_lines([f"Reference {note} :" if x == lines[i] else x for x in full])
         assert got == {**f, "reason": note}
-    assert parse_lines(["Reference call 0911004321 :"])["reason"] == "call 09****4321"
+    for phone, masked in (
+        ("0911004321", "09****4321"),
+        ("0911 004 321", "09****4321"),
+        ("+251-911-004321", "+2519****4321"),
+        ("251 911 00 43 21", "2519****4321"),
+    ):
+        assert parse_lines([f"Reference call {phone} :"])["reason"] == f"call {masked}"
+    assert parse_lines(["Reference invoice 7 1234 5678 :"])["reason"] == "invoice 7 1234 5678"
     assert mask_number("1000000006171") == "1********6171"
 
 

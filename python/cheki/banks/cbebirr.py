@@ -67,7 +67,7 @@ _ROW_RE = re.compile(
     r"[ \t]{0,4}(\d[\d,]{0,20}(?:\.\d{1,2})?)",
     re.M,
 )
-_PHONE_IN_TEXT_RE = re.compile(r"(?<!\d)(?:251|0)?[79]\d{8}(?!\d)")
+_PHONE_IN_TEXT_RE = re.compile(r"(?<!\d)(?:(?:251|0)[ .-]?[79](?:[ .-]?\d){8}|[79]\d{8})(?!\d)")
 _PARTY_RE = re.compile(r"^\s*(\+?[\d*Xx]{6,20})\s*-\s*(.*)$")
 
 
@@ -118,7 +118,7 @@ def _mask_phones_in(value: str | None) -> str | None:
     """Mask any phone number inside free text (the payer's note)."""
     if not value:
         return None
-    return _PHONE_IN_TEXT_RE.sub(lambda m: mask_number(m.group(0)) or "", value)
+    return _PHONE_IN_TEXT_RE.sub(lambda m: mask_number(re.sub(r"\D", "", m.group(0))) or "", value)
 
 
 def _clean(value: str | None) -> str | None:

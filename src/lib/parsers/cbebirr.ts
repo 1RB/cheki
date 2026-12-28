@@ -138,10 +138,17 @@ export function maskCbeBirrNumber(v: string | undefined): string | undefined {
   return `${d[0]}${"*".repeat(d.length - 5)}${d.slice(-4)}`;
 }
 
-/** Mask wallet / phone numbers inside free text ("Sent ETB100 to 251911000001 from ..."). */
+const PHONE_IN_TEXT_RE = /(?<!\d)(?:(?:251|0)[ .-]?[79](?:[ .-]?\d){8}|[79]\d{8})(?!\d)/g;
+
+/**
+ * Mask wallet / phone numbers inside free text ("Sent ETB100 to 251911000001
+ * from ..."), also written with spaces, dots or dashes ("0911 000 001",
+ * "+251-911-000001"). Without a 0 or 251 in front, only nine digits in a row
+ * count as a phone.
+ */
 export function maskPhonesIn(text: string | undefined): string | undefined {
   if (!text) return text;
-  return text.replace(/(?<!\d)(?:251|0)?[79]\d{8}(?!\d)/g, (m) => maskCbeBirrNumber(m) ?? m);
+  return text.replace(PHONE_IN_TEXT_RE, (m) => maskCbeBirrNumber(m.replace(/\D/g, "")) ?? m);
 }
 
 /**

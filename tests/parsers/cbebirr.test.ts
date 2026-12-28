@@ -337,8 +337,14 @@ describe("CBE Birr real PDF layout (synthetic fixture)", () => {
     expect(r.transactionType).toBe("Send Money");
   });
 
-  it("masks a phone number the payer typed in the note", async () => {
-    expect((await read(buildSyntheticCbeBirrPdf({ note: "call 0911004321" }))).reason).not.toContain("0911004321");
+  it.each([
+    ["call 0911004321", "call 09****4321"],
+    ["call 0911 004 321", "call 09****4321"],
+    ["call +251-911-004321", "call +2519****4321"],
+    ["call 251 911 00 43 21", "call 2519****4321"],
+    ["invoice 7 1234 5678", "invoice 7 1234 5678"],
+  ])("masks a phone number the payer typed in the note: %s", async (note, want) => {
+    expect((await read(buildSyntheticCbeBirrPdf({ note }))).reason).toBe(want);
   });
 
   it.each([
