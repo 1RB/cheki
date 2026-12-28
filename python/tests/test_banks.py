@@ -509,7 +509,8 @@ def test_cbebirr_reads_the_receipt_pdf_and_masks_phones():
     assert fields["order_id"] == "DTS41AB2C90"
     assert fields["transaction_status"] == "Completed"
     assert (fields["service_fee"], fields["vat"], fields["total_paid"]) == (0.0, 0.0, 1250.5)
-    assert fields["reason"] == "Send Money"
+    assert fields["transaction_type"] == "Send Money"
+    assert fields["reason"] is None
     assert fields["payment_channel"] == "API"
     assert fields["amount_in_words"] == "One Thousand Two Hundred Fifty ETB and Fifty Cents"
     assert "0911004321" not in repr(result.raw) and "0922006171" not in repr(result.raw)
@@ -541,9 +542,18 @@ def test_cbebirr_parse_lines_wallet_to_bank_and_wrapped_names():
     f = parse_lines(lines)
     assert (f["reference"], f["order_id"], f["amount"], f["vat"]) == ("DTS41AB2C90", "FT26SAMPLE01", 1250.5, 0.0)
     assert (f["receiver_name"], f["receiver_account"]) == ("Ms Tigist Alemu", "1000****6171")
+    assert f["reason"] == "Invoice 42"
     wrapped = parse_lines(["Credit Account 0922006171 - TIGIST ALEMU", "GEBREMEDHIN", "Order ID DTS41AB2C90"])
     assert wrapped["receiver_name"] == "TIGIST ALEMU GEBREMEDHIN"
     assert mask_number("251911004321") == "2519****4321"
+
+    # Text in the payer's note never fills another field.
+    i = lines.index("Reference Invoice 42 :")
+    full = lines[: i + 1] + ["Transaction Details"] + lines[i + 1 :]
+    for note in ("ABCDEFGH12 2020-01-01 00:00 9999.00", "Transaction Details ABCDEFGH12 2020-01-01 00:00 9999.00"):
+        got = parse_lines([f"Reference {note} :" if x == lines[i] else x for x in full])
+        assert got == {**f, "reason": note}
+    assert parse_lines(["Reference call 0911004321 :"])["reason"] == "call 09****4321"
     assert mask_number("1000000006171") == "1********6171"
 
 

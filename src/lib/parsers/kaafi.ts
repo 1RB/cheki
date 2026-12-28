@@ -30,7 +30,7 @@ import type { ParsedReceipt } from "../core/types";
 import { removeScriptsAndStyles, TAG_RE } from "../core/html";
 import { parseMoney } from "../core/money";
 import { parseEbirrReference, buildEbirrUrl, type Checked } from "../security/reference";
-import { maskCbeBirrNumber } from "./cbebirr";
+import { maskCbeBirrNumber, maskPhonesIn } from "./cbebirr";
 
 export const KAAFI_TENANT = "kaafimf";
 const MAX_LINES = 400;
@@ -118,12 +118,6 @@ export function ebirrBilingualFields(html: string): Partial<Record<FieldName, st
     }
   }
   return out;
-}
-
-/** Mask wallet / phone numbers inside free text ("Sent ETB100 to 251911000001 from ..."). */
-function maskPhonesIn(text: string | undefined): string | undefined {
-  if (!text) return text;
-  return text.replace(/(?<!\d)(?:251|0)?[79]\d{8}(?!\d)/g, (m) => maskCbeBirrNumber(m) ?? m);
 }
 
 /** A money cell ("ETB 0.0", "100", "ETB 5.023"); undefined when there is no number. */

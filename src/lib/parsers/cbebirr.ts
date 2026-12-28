@@ -138,6 +138,12 @@ export function maskCbeBirrNumber(v: string | undefined): string | undefined {
   return `${d[0]}${"*".repeat(d.length - 5)}${d.slice(-4)}`;
 }
 
+/** Mask wallet / phone numbers inside free text ("Sent ETB100 to 251911000001 from ..."). */
+export function maskPhonesIn(text: string | undefined): string | undefined {
+  if (!text) return text;
+  return text.replace(/(?<!\d)(?:251|0)?[79]\d{8}(?!\d)/g, (m) => maskCbeBirrNumber(m) ?? m);
+}
+
 /**
  * "0911223344 - TIGIST ALEMU" or "1000****1234 - CBE" -> number and name.
  * A value with no " - " separator is a name when it has letters, else a number.
@@ -333,6 +339,13 @@ export class CBEBirrParser extends BaseParser {
     const lower = text.toLowerCase();
     const f = CBEBirrParser.lineFields(text);
     const get = (label: string) => clean(f[label.toLowerCase()]);
+    // The payer types the note on the Reference row, so it can look like any
+    // other row. The receipt number, date and money rows are read only from
+    // below the last "Transaction Details" heading, which the note is above.
+    const detailsAt = lower.lastIndexOf("transaction details");
+    const details = detailsAt === -1 ? text : text.slice(detailsAt);
+    const detailFields = detailsAt === -1 ? f : CBEBirrParser.lineFields(details);
+    const getDetail = (label: string) => clean(detailFields[label.toLowerCase()]);
     const near = (label: string, after: number) => {
       const i = lower.indexOf(label.toLowerCase());
       return i === -1 ? undefined : text.slice(i + label.length, i + label.length + after);
@@ -356,21 +369,8 @@ export class CBEBirrParser extends BaseParser {
     const receiverName = receiver.name ?? (walletCredit ? credit.name : undefined);
     const orderId = get("Order ID") ?? clean(near("Order ID", 80)?.match(/^\s*([A-Z0-9]+)/i)?.[1]);
     const transactionStatus = get("Transaction Status") ?? clean(near("Transaction Status", 80)?.match(/^\s*([A-Za-z]+)/)?.[1]);
-    let reference = get("Reference");
-    if (!reference) {
-      const m = text.match(/(?:^|\n)[ \t]*Reference/i);
-      if (m && m.index !== undefined) {
-        const from = m.index + m[0].length;
-        const tail = text.slice(from, from + 200);
-        const tailLower = tail.toLowerCase();
-        let to = tail.length;
-        for (const e of ["transaction details", "receipt number", "የኢትዮጵያ", "commercial bank"]) {
-          const j = tailLower.indexOf(e);
-          if (j !== -1 && j < to) to = j;
-        }
-        reference = clean(tail.slice(0, to));
-      }
-    }
+    // The payer's own note, never the receipt's reference.
+    const note = maskPhonesIn(get("Reference"));
 
     // PDF row: receipt number, date and amount run together, e.g.
     // "CHK0000001" "2026-10-01 14:05" "1500.00" => "CHK00000012026-10-01 14:051500.00"
@@ -380,26 +380,26 @@ export class CBEBirrParser extends BaseParser {
     // number and the gate would then reject the real receipt.
     // The real PDF's row has spaces: "DTS41AB2C90 2026-10-01 09:15 1250.50".
     const row =
-      text.match(/(?:^|[^A-Za-z0-9])([A-Z0-9]{10,12})[ \t]{0,4}(\d{4}-\d{2}-\d{2}[ \t]{1,4}\d{2}:\d{2}(?::\d{2})?)[ \t]{0,4}(\d[\d,]{0,20}(?:\.\d{1,2})?)/m) ??
-      text.match(/([A-Z0-9]{10})(\d{4}-\d{2}-\d{2}[ \t]{1,4}\d{2}:\d{2})([\d.,]{1,20})/);
-    const receiptNumber = get("Receipt Number") ?? (row ? row[1] : undefined);
-    const date = get("Transaction Date") ?? (row ? row[2] : undefined);
+      details.match(/(?:^|[^A-Za-z0-9])([A-Z0-9]{10,12})[ \t]{0,4}(\d{4}-\d{2}-\d{2}[ \t]{1,4}\d{2}:\d{2}(?::\d{2})?)[ \t]{0,4}(\d[\d,]{0,20}(?:\.\d{1,2})?)/m) ??
+      details.match(/([A-Z0-9]{10})(\d{4}-\d{2}-\d{2}[ \t]{1,4}\d{2}:\d{2})([\d.,]{1,20})/);
+    const receiptNumber = getDetail("Receipt Number") ?? (row ? row[1] : undefined);
+    const date = getDetail("Transaction Date") ?? (row ? row[2] : undefined);
     const rowAmount = row ? toNumber(row[3]) : undefined;
 
     // PDF financial block: four values, then the labels. Only the 200
     // characters before "Paid amount" are searched.
-    const paidAt = lower.indexOf("paid amount");
-    const finWindow = paidAt === -1 ? "" : text.slice(Math.max(0, paidAt - 200), paidAt + "paid amount".length);
+    const paidAt = details.toLowerCase().indexOf("paid amount");
+    const finWindow = paidAt === -1 ? "" : details.slice(Math.max(0, paidAt - 200), paidAt + "paid amount".length);
     const fin = finWindow.match(/([\d.,]{1,20})\s+([\d.,]{1,20})\s+([\d.,]{1,20})\s+([\d.,]{1,20})\s+Paid amount$/i);
-    const paidAmount = toNumber(get("Paid amount")) ?? (fin ? toNumber(fin[1]) : undefined);
-    const serviceCharge = toNumber(get("Service charge")) ?? (fin ? toNumber(fin[2]) : undefined);
-    const vat = toNumber(get("VAT")) ?? (fin ? toNumber(fin[3]) : undefined);
-    const totalPaid = toNumber(get("Total Paid Amount")) ?? (fin ? toNumber(fin[4]) : undefined);
+    const paidAmount = toNumber(getDetail("Paid amount")) ?? (fin ? toNumber(fin[1]) : undefined);
+    const serviceCharge = toNumber(getDetail("Service charge")) ?? (fin ? toNumber(fin[2]) : undefined);
+    const vat = toNumber(getDetail("VAT")) ?? (fin ? toNumber(fin[3]) : undefined);
+    const totalPaid = toNumber(getDetail("Total Paid Amount")) ?? (fin ? toNumber(fin[4]) : undefined);
 
     // PDF payment block: "Payment Channel" then amount in words, reason, channel.
-    let paymentReason = get("Payment Reason");
-    let paymentChannel = get("Payment Channel");
-    let amountInWords = clean(get("Total Amount in word")?.replace(/\s*\.$/, ""));
+    let paymentReason = getDetail("Payment Reason");
+    let paymentChannel = getDetail("Payment Channel");
+    let amountInWords = clean(getDetail("Total Amount in word")?.replace(/\s*\.$/, ""));
     if (!paymentReason || !paymentChannel) {
       const block = near("Payment Channel", 600);
       const lines = block
@@ -415,9 +415,8 @@ export class CBEBirrParser extends BaseParser {
     }
 
     const amount = paidAmount ?? rowAmount ?? totalPaid;
-    const hasId = Boolean(receiptNumber || orderId || reference);
     const hasParty = Boolean(receiverName || creditAccount || debitAccount || senderName);
-    if (!hasId || amount === undefined || !hasParty) return { verified: false };
+    if (!receiptNumber || amount === undefined || !hasParty) return { verified: false };
 
     const result: ParsedReceipt = {
       verified: true,
@@ -428,13 +427,16 @@ export class CBEBirrParser extends BaseParser {
       amount,
       currency: "ETB",
       date,
-      reference: receiptNumber ?? reference,
+      reference: receiptNumber,
       orderId,
       transactionStatus,
       serviceFee: serviceCharge,
       serviceFeeVat: vat,
       totalPaid,
-      reason: paymentReason,
+      // "Payment Reason" is the kind of payment ("Send Money"). `reason` is
+      // the payer's own text, as on BOA or Abay.
+      reason: note,
+      transactionType: paymentReason,
       paymentChannel,
       amountInWords,
     };

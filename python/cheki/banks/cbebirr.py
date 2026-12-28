@@ -67,6 +67,7 @@ _ROW_RE = re.compile(
     r"[ \t]{0,4}(\d[\d,]{0,20}(?:\.\d{1,2})?)",
     re.M,
 )
+_PHONE_IN_TEXT_RE = re.compile(r"(?<!\d)(?:251|0)?[79]\d{8}(?!\d)")
 _PARTY_RE = re.compile(r"^\s*(\+?[\d*Xx]{6,20})\s*-\s*(.*)$")
 
 
@@ -111,6 +112,13 @@ def mask_number(value: str | None) -> str | None:
     if len(d) <= 5:
         return "*" * len(d)
     return f"{d[0]}{'*' * (len(d) - 5)}{d[-4:]}"
+
+
+def _mask_phones_in(value: str | None) -> str | None:
+    """Mask any phone number inside free text (the payer's note)."""
+    if not value:
+        return None
+    return _PHONE_IN_TEXT_RE.sub(lambda m: mask_number(m.group(0)) or "", value)
 
 
 def _clean(value: str | None) -> str | None:
@@ -185,6 +193,12 @@ def parse_lines(lines: list[str]) -> dict:
     """Read a CBE Birr receipt from its PDF rows. Phone numbers come back masked."""
     text = "\n".join(lines)[:_MAX_TEXT_CHARS]
     f = _fields(text.split("\n"))
+    # The payer types the note on the Reference row, so it can look like any
+    # other row. The receipt number, date and money rows are read only from
+    # below the last "Transaction Details" heading, which the note is above.
+    details_at = text.lower().rfind("transaction details")
+    details = text[max(details_at, 0) :]
+    d = _fields(details.split("\n")) if details_at != -1 else f
     debit_number, debit_name = _split_party(f.get("debit account"))
     credit_number, credit_name = _split_party(f.get("credit account"))
     _, receiver_name = _split_party(f.get("receiver name"))
@@ -193,15 +207,15 @@ def parse_lines(lines: list[str]) -> dict:
     m = re.search(r"Customer Name:[ \t]*([A-Z][A-Za-z .'-]*)$", text, re.M)
     if m and re.search(r"[A-Z]{2}", m.group(1)):
         customer = _clean(m.group(1))
-    row = _ROW_RE.search(text)
-    words = f.get("total amount in word")
+    row = _ROW_RE.search(details)
+    words = d.get("total amount in word")
     return {
-        "reference": f.get("receipt number") or (row.group(1) if row else None),
-        "date": f.get("transaction date") or (row.group(2) if row else None),
-        "amount": _money(f.get("paid amount")) or (_money(row.group(3)) if row else None) or _money(f.get("total paid amount")),
-        "service_fee": _money(f.get("service charge")),
-        "vat": _money(f.get("vat")),
-        "total_paid": _money(f.get("total paid amount")),
+        "reference": d.get("receipt number") or (row.group(1) if row else None),
+        "date": d.get("transaction date") or (row.group(2) if row else None),
+        "amount": _money(d.get("paid amount")) or (_money(row.group(3)) if row else None) or _money(d.get("total paid amount")),
+        "service_fee": _money(d.get("service charge")),
+        "vat": _money(d.get("vat")),
+        "total_paid": _money(d.get("total paid amount")),
         "sender_name": debit_name or customer,
         "sender_account": mask_number(debit_number),
         "receiver_name": receiver_name or (credit_name if wallet_credit else None),
@@ -209,8 +223,10 @@ def parse_lines(lines: list[str]) -> dict:
         "order_id": f.get("order id"),
         "transaction_status": f.get("transaction status"),
         "amount_in_words": _clean(re.sub(r"\s*\.$", "", words)) if words else None,
-        "reason": f.get("payment reason"),
-        "payment_channel": f.get("payment channel"),
+        # "Payment Reason" is the kind of payment; the payer's note is the reason.
+        "reason": _mask_phones_in(f.get("reference")),
+        "transaction_type": d.get("payment reason"),
+        "payment_channel": d.get("payment channel"),
     }
 
 

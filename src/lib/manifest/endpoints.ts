@@ -465,7 +465,7 @@ export const endpointDocs: EndpointDoc[] = [
       },
     ],
     redactedExample: "https://cbepay1.cbe.com.et/aureceipt?TID=XXXXXXXXXXX&PH=2519XXXXXXXX",
-    fieldsParsed: ["senderName", "senderAccount", "receiverName", "receiverAccount", "orderId", "transactionStatus", "reference", "date", "amount", "serviceFee", "serviceFeeVat", "totalPaid", "amountInWords", "reason", "paymentChannel"],
+    fieldsParsed: ["senderName", "senderAccount", "receiverName", "receiverAccount", "orderId", "transactionStatus", "reference", "date", "amount", "serviceFee", "serviceFeeVat", "totalPaid", "amountInWords", "reason", "transactionType", "paymentChannel"],
     unknownRef: 'HTTP 200 text/html: an empty Telerik ReportViewer shell titled "Auto Receipt" with no transaction data. A real receipt number with the wrong phone gets the same page.',
     gotchas: [
       "A miss still returns HTTP 200 (the Telerik shell), and so does a real receipt number with the wrong phone, so cheki reports it as 'could not confirm' with a hint to check both, never as 'not found'.",
