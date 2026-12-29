@@ -204,12 +204,14 @@ describe("SDK contract fixtures match the route handlers", () => {
     const content = [
       "Payer Name", "Abebe Kebede", "Credited Party name", "My Shop", "transaction status", "Completed",
       "Invoice No.", "DET1234567", "Settled Amount", "500.00 Birr",
+      "Payment Reason", "Send Money to Registered Customer", "Customer Note", "Invoice 42",
     ].join("\n");
     const r = await parsePOST(jsonReq("/api/parse", { bank: "telebirr", content }));
     expect(r.status).toBe(f.status);
     const body = await r.json();
     expectShape(body, f.body, RECEIPT_OPTIONAL, "parse");
     expect(body).toMatchObject({ success: true, verified: false, parsed: true, source: "client-supplied" });
+    expect(body).toMatchObject({ reason: "Invoice 42", transactionType: "Send Money to Registered Customer" });
   });
 
   it("batch_mixed: results, cached, total, verified, failed; item errors carry status", async () => {

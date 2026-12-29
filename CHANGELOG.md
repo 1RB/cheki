@@ -4,6 +4,12 @@ Every cheki SDK ships the same version: npm `cheki-verify` (and `@1rb/cheki-veri
 
 ## Unreleased
 
+**Telebirr: `reason` is now the payer's note** (28 December 2026)
+- `reason` now carries the receipt's Customer Note, the payer's own text, as it does on other banks. It used to carry Telebirr's "Payment Reason", which is the kind of payment ("Send Money to Registered Customer"); that is now `transactionType`. If you read the payment type from `reason` on Telebirr receipts, read `transactionType` instead. A receipt with no note has no `reason`.
+- `/api/parse` returns `transactionType`.
+- Security: text typed into the note can no longer fill other fields. On a receipt with no bank account row, a note reading "Bank account number 1000..." came back as `bankAccountNumber` and `bankAccountName`.
+- Thanks to Ax ([@axialhash](https://github.com/axialhash)), who found that the note was never returned ([#100](https://github.com/1RB/cheki/pull/100)).
+
 **Amhara and Siinqee: an outage no longer reads as a missing receipt** (25 December 2026)
 - Amhara: since 22 December its service times out or answers HTTP 400 "Unable to verify transaction." cheki read every Amhara error as "no receipt for this reference", so a real payment could look made up. Only "Invalid input." is now not found; the others are `unconfirmed`, with a message that says a real receipt can get the same answer.
 - Siinqee: since 18 December its receipt port often answers in plain HTTP, so the secure connection fails before cheki has asked anything. cheki now tries the connection up to three more times. A receipt is still asked for only once, because Siinqee limits how often a receipt link opens.

@@ -235,6 +235,7 @@ export async function POST(request: NextRequest) {
       bankAccountNumber: parsed.bankAccountNumber,
       bankAccountName: parsed.bankAccountName,
       reason: parsed.reason,
+      transactionType: parsed.transactionType,
     };
 
     return NextResponse.json(
