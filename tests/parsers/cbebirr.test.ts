@@ -149,7 +149,7 @@ describe("CBEBirrParser", () => {
     expect(r.serviceFeeVat).toBe(0.75);
     expect(r.totalPaid).toBe(1505.75);
     expect(r.amountInWords).toBe("One Thousand Five Hundred Birr");
-    expect(r.reason).toBe("Rent October");
+    expect(r.transactionType).toBe("Rent October");
     expect(r.paymentChannel).toBe("USSD");
     expect(r.currency).toBe("ETB");
   });
@@ -163,7 +163,8 @@ describe("CBEBirrParser", () => {
     expect(r.date).toBe("2026-10-02 09:30");
     expect(r.amount).toBe(2000);
     expect(r.totalPaid).toBe(2004.6);
-    expect(r.reason).toBe("Invoice 12");
+    expect(r.reason).toBe("TESTREF0002");
+    expect(r.transactionType).toBe("Invoice 12");
     expect(r.paymentChannel).toBe("App");
   });
 
@@ -196,7 +197,7 @@ describe("CBEBirrParser", () => {
     expect(r.senderName).toBe("ABEBE KEBEDE");
     expect(r.receiverName).toBe("TIGIST ALEMU");
     expect(r.amount).toBe(1250.5);
-    expect(r.reason).toBe("Invoice 42");
+    expect(r.transactionType).toBe("Invoice 42");
     expect(r.paymentChannel).toBe("App");
   });
 
@@ -270,7 +271,7 @@ describe("CBE Birr real PDF layout (synthetic fixture)", () => {
       serviceFee: 0,
       serviceFeeVat: 0,
       totalPaid: 1250.5,
-      reason: "Send Money",
+      transactionType: "Send Money",
       paymentChannel: "API",
       amountInWords: "One Thousand Two Hundred Fifty ETB and Fifty Cents",
     });
@@ -284,7 +285,8 @@ describe("CBE Birr real PDF layout (synthetic fixture)", () => {
     expect(r.receiverAccount).toBe("1000****6171");
     expect(r.orderId).toBe("FT26SAMPLE01");
     expect(r.reference).toBe("DTS41AB2C90");
-    expect(r.reason).toBe("TransferfromMMToBank by Customer to Org");
+    expect(r.reason).toBe("Invoice 42");
+    expect(r.transactionType).toBe("TransferfromMMToBank by Customer to Org");
     expect(r.paymentChannel).toBe("API");
   });
 
@@ -331,6 +333,36 @@ describe("CBE Birr real PDF layout (synthetic fixture)", () => {
   it("reads the payer's note row without taking it for the receipt number", async () => {
     const r = await read(buildSyntheticCbeBirrPdf({ note: "Invoice 42" }));
     expect(r.reference).toBe("DTS41AB2C90");
+    expect(r.reason).toBe("Invoice 42");
+    expect(r.transactionType).toBe("Send Money");
+  });
+
+  it.each([
+    ["call 0911004321", "call 09****4321"],
+    ["call 0911 004 321", "call 09****4321"],
+    ["call +251-911-004321", "call +2519****4321"],
+    ["call 251 911 00 43 21", "call 2519****4321"],
+    ["invoice 7 1234 5678", "invoice 7 1234 5678"],
+  ])("masks a phone number the payer typed in the note: %s", async (note, want) => {
+    expect((await read(buildSyntheticCbeBirrPdf({ note }))).reason).toBe(want);
+  });
+
+  it.each([
+    "ABCDEFGH12 2020-01-01 00:00 9999.00",
+    "Transaction Details ABCDEFGH12 2020-01-01 00:00 9999.00",
+    "Paid amount 9999.00",
+    "Payment Reason Gift",
+    "Credit Account 0911111111 - FAKE NAME",
+  ])("text in the payer's note never fills another field: %s", async (note) => {
+    const { reason, ...rest } = await read(buildSyntheticCbeBirrPdf({ note }));
+    expect(reason).toBeDefined();
+    const plain = await read(buildSyntheticCbeBirrPdf());
+    expect(rest).toEqual(plain);
+  });
+
+  it("never uses the payer's note as the receipt number", () => {
+    const r = CBEBirrParser.parseText("Debit Account 0911004321 - ABEBE KEBEDE\nReference DTS41AB2C90 :\nTransaction Details\nPaid amount 10.00");
+    expect(r.verified).toBe(false);
   });
 
   it("the date has no offset and is read on the Addis Ababa clock", async () => {
