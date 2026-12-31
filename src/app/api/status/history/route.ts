@@ -10,8 +10,9 @@ import { loadHistory } from "@/lib/status/source";
 // Refreshed by /api/status/refresh when the data changes; the timer is the backup.
 // The s-maxage below is shorter on purpose. If GitHub can't be read during a
 // build, Next serves this route without its cache tag until the next deploy, and
-// the refresh call can't clear the CDN's copy: 5 minutes is then the longest it
-// stays. The read from GitHub is still kept for an hour.
+// the refresh call can't clear the CDN's copy. It then asks for a new one after
+// 5 minutes, and can serve the old one for up to 10 more while it does. The read
+// from GitHub is still kept for an hour.
 export const revalidate = 3600;
 
 export async function GET() {

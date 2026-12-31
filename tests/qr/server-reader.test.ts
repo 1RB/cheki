@@ -9,6 +9,7 @@ import sharp, { type Sharp } from "sharp";
 import { prepareZXingModule, writeBarcode } from "zxing-wasm/writer";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import nextConfig from "../../next.config";
+import { detectBankFromUrl } from "@/lib/adapters/url-detector";
 import { decodeQrFromImage } from "@/lib/server-ocr";
 
 // The real reader, with its calls recorded.
@@ -70,21 +71,53 @@ describe("decodeQrFromImage", () => {
     expect(await decodeQrFromImage(await screenshot(codes))).toEqual({ data: LINK });
   });
 
-  it("reads a picture made of dots at the small size, so it cannot keep the server busy", async () => {
-    // 90,000 fake code corners, 1 pixel per module: up to 28 s of CPU at full size.
-    const corner = ["1111111", "1000001", "1011101", "1011101", "1011101", "1000001", "1111111"];
-    const side = 2400;
-    const dots = Buffer.alloc(side * side, 255);
-    for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) if (corner[y % 8]?.[x % 8] === "1") dots[y * side + x] = 0;
-    const img = await sharp(dots, { raw: { width: side, height: side, channels: 1 } }).png().toBuffer();
-    const { readBarcodes } = await import("zxing-wasm/reader");
-    const sizes = vi.mocked(readBarcodes).mock.calls;
-    sizes.length = 0;
-    expect(await decodeQrFromImage(img)).toBeNull();
-    expect(sizes.map(([i]) => (i as ImageData).width)).toEqual([1200]);
-    // A screenshot still goes in at its own size.
-    await decodeQrFromImage(await screenshot([{ text: LINK, size: 420, left: 330, top: 1700 }]));
-    expect(sizes.map(([i]) => (i as ImageData).height)).toEqual([1200, 2340]);
+  describe("pictures drawn to keep the server busy", () => {
+    // 1 pixel wide corners of a code, packed edge to edge: over 40 s of CPU at full size.
+    const SIDE = 2400;
+    const corners = (rows: number) => (x: number, y: number) => {
+      const [i, j] = [x % 6, y % rows];
+      return i === 0 || j === 0 || j === 6 || (i >= 2 && i <= 4 && j >= 2 && j <= 4);
+    };
+    const draw = (dark: number[], light: number[], inked: (x: number, y: number) => boolean) => {
+      const px = Buffer.alloc(SIDE * SIDE * 3);
+      for (let y = 0, o = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++, o += 3) px.set(inked(x, y) ? dark : light, o);
+      return sharp(px, { raw: { width: SIDE, height: SIDE, channels: 3 } }).png().toBuffer();
+    };
+    const [black, white] = [[0, 0, 0], [255, 255, 255]];
+    const readSizes = async (img: Buffer) => {
+      const calls = vi.mocked((await import("zxing-wasm/reader")).readBarcodes).mock.calls;
+      calls.length = 0;
+      const answer = await decodeQrFromImage(img);
+      return { answer, longSides: calls.map(([i]) => Math.max((i as ImageData).width, (i as ImageData).height)) };
+    };
+
+    it.each([
+      ["black on white", black, white, corners(6)],
+      ["two dark greys", black, [30, 30, 30], corners(6)],
+      ["two light greys", [140, 140, 140], white, corners(6)],
+      ["green on white, equal in the green channel", [0, 255, 0], white, corners(6)],
+      ["every 7th row solid", black, white, corners(7)],
+      ["40% of the picture, the rest blank", black, white, (x: number, y: number) => y < SIDE * 0.4 && corners(6)(x, y)],
+    ])("%s: read at the small size", async (_name, dark, light, inked) => {
+      expect(await readSizes(await draw(dark, light, inked))).toEqual({ answer: null, longSides: [1200] });
+    });
+
+    it("a screenshot and a grainy photo with a small code are still read at their own size", async () => {
+      const code = [{ text: LINK, size: 110, left: 330, top: 1700 }];
+      expect(await readSizes(await screenshot(code))).toEqual({ answer: { data: LINK }, longSides: [2340] });
+      let seed = 1;
+      const noise = Buffer.from(Array.from({ length: 1080 * 2340 }, () => 118 + ((seed = (seed * 48271) % 2147483647) % 20)));
+      const grain = await sharp(noise, { raw: { width: 1080, height: 2340, channels: 1 } }).png().toBuffer();
+      const photo = await sharp(await screenshot(code)).composite([{ input: grain, blend: "soft-light" }]).jpeg({ quality: 85 }).toBuffer();
+      expect(await readSizes(photo)).toEqual({ answer: { data: LINK }, longSides: [2340] });
+    });
+  });
+
+  it("keeps a hidden control character out of the reference", async () => {
+    const img = await screenshot([{ text: `${LINK}\0`, size: 420, left: 330, top: 1700 }]);
+    const text = (await decodeQrFromImage(img))!.data;
+    expect(text).toBe(`${LINK}\0`);
+    expect(detectBankFromUrl(text)).toEqual(detectBankFromUrl(LINK));
   });
 
   it("answers null for a picture with no code and for a file that is not an image", async () => {

@@ -59,25 +59,32 @@ const MIN_EDGE = 1200;
 const MAX_EDGE = 2400;
 
 /**
- * True for a picture that is mostly 1 or 2 pixel dots: static, or thousands of
- * fake code corners drawn to keep the reader busy (up to 28 s of CPU at full
- * size). Counts light-to-dark changes along every 7th row: a screenshot of a
- * receipt has them at about 5% of its pixels, a page of tiny print at 13%.
+ * True for a picture with more fine detail than one of MIN_EDGE could hold.
+ * ZXing's time grows with the number of things that look like the corner of a
+ * code, and thousands drawn 1 pixel fine took over 40 s of CPU at full size.
+ * Such a picture is read at the small size instead, like one full of static.
+ *
+ * Counts light-to-dark swings along every row, by the rules ZXing sees them:
+ * its own grey value, and a contrast of at least 24.
  */
-function isDotNoise(pixels: Uint8ClampedArray, width: number, height: number): boolean {
-  let changes = 0;
-  let seen = 0;
-  for (let y = 0; y < height; y += 7) {
-    const end = (y + 1) * width * 4;
-    let dark = pixels[y * width * 4 + 1] < 128;
-    for (let i = y * width * 4 + 5; i < end; i += 4) {
-      const now = pixels[i] < 128;
-      if (now !== dark) changes++;
-      dark = now;
+const MIN_SWING = 24;
+const MAX_SWINGS = (MIN_EDGE * MIN_EDGE) / 2;
+function isTooFine(pixels: Uint8ClampedArray, width: number, height: number): boolean {
+  let swings = 0;
+  for (let y = 0, i = 0; y < height && swings <= MAX_SWINGS; y++) {
+    let peak = -1; // the lightest (or darkest) grey since the last swing
+    let rising = true;
+    for (let x = 0; x < width; x++, i += 4) {
+      const grey = (306 * pixels[i] + 601 * pixels[i + 1] + 117 * pixels[i + 2]) >> 10;
+      if (peak < 0 || (rising ? grey > peak : grey < peak)) peak = grey;
+      else if (Math.abs(grey - peak) >= MIN_SWING) {
+        swings++;
+        rising = !rising;
+        peak = grey;
+      }
     }
-    seen += width;
   }
-  return changes > seen * 0.2;
+  return swings > MAX_SWINGS;
 }
 
 /** True when the text is a receipt link or a reference cheki can read. */
@@ -111,12 +118,14 @@ export async function decodeQrFromImage(buffer: Buffer): Promise<{ data: string 
     return { pixels: new Uint8ClampedArray(data), info };
   };
   let { pixels, info } = await pixelsAt(edge);
-  if (edge > MIN_EDGE && isDotNoise(pixels, info.width, info.height)) ({ pixels, info } = await pixelsAt(MIN_EDGE));
+  if (edge > MIN_EDGE && isTooFine(pixels, info.width, info.height)) ({ pixels, info } = await pixelsAt(MIN_EDGE));
 
   if (readBarcodes) {
     const image = { data: pixels, width: info.width, height: info.height, colorSpace: "srgb" } as ImageData;
     // Every code, so that no number of adverts can crowd out the receipt's.
-    const found = await readBarcodes(image, { formats: ["QRCode"], maxNumberOfSymbols: 255 });
+    // "Plain" keeps the text as it is: the default spells out a control character
+    // ("<NUL>"), which would end up in the reference.
+    const found = await readBarcodes(image, { formats: ["QRCode"], maxNumberOfSymbols: 255, textMode: "Plain" });
     const texts = found.filter((r) => r.isValid && r.text).map((r) => r.text);
     const text = texts.find(isReceiptQr) ?? texts[0];
     return text ? { data: text } : null;
