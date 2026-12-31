@@ -14,8 +14,9 @@ name: Endpoint health
 # commit carries its own vercel.json turning Git deployments off: Vercel reads
 # vercel.json from the pushed commit, so main's "only main" rule does not reach
 # this branch, and without it every push became a failed preview deployment.
-# /status, /status.json and /api/health read the branch at runtime (src/lib/status/source.ts) and revalidate every
-# 5 minutes. public/status.json on main is only the bundled fallback.
+# /status, /status.json and /api/health read the branch at runtime
+# (src/lib/status/source.ts); the refresh job tells the site when to read it
+# again. public/status.json on main is only the bundled fallback.
 #
 # GitHub runners are outside Ethiopia, so geo-restricted endpoints (Telebirr,
 # M-Pesa) are "not-checked". Setting the repository variable
@@ -206,6 +207,30 @@ jobs:
           git add status.json status-history.json README.md vercel.json
           git commit -qm "chore(status): endpoint health $(date -u +%Y-%m-%dT%H:%MZ)"
           git push --force origin HEAD:refs/heads/status-data
+
+  # Tells cheki.et to rebuild the pages that show this data. GitHub serves the
+  # old file for up to 5 minutes after a push, so it waits that out first: a
+  # rebuild before then would keep the old results. If this fails, timers
+  # take over and the pages can be up to about two hours behind.
+  refresh:
+    needs: commit
+    if: github.repository == '1RB/cheki' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # Signs the request to cheki.et, so no secret is stored here.
+      id-token: write
+    steps:
+      - name: Refresh the status pages
+        env:
+          URL: https://cheki.et/api/status/refresh
+        run: |
+          sleep 330
+          jwt="$(curl -fsS --retry 3 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$URL" | jq -r .value)"
+          echo "::add-mask::$jwt"
+          curl -fsS --retry 4 --retry-delay 5 --retry-all-errors --max-time 40 -X POST "$URL" \
+            -H "Authorization: Bearer $jwt"
 
   # Tells the maintainers on Telegram when a major bank goes down or comes
   # back, and starts a second check soon after a first failure.

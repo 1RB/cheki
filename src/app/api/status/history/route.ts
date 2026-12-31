@@ -7,7 +7,9 @@ import { loadHistory } from "@/lib/status/source";
  * One entry per hourly run: { at, r: { <bank>: "o" | "u:<CODE>" | "x:<CODE>" } },
  * where "o" answered as expected, "u" got no answer and "x" an unexpected one.
  */
-export const revalidate = 300;
+// Refreshed by /api/status/refresh when the data changes; the timer is the backup.
+// The s-maxage below has to match: at build time it wins over this number.
+export const revalidate = 3600;
 
 export async function GET() {
   const history = await loadHistory();
@@ -15,6 +17,6 @@ export async function GET() {
     return NextResponse.json({ success: false, error: "History is not available right now." }, { status: 503, headers: { "retry-after": "300" } });
   }
   return NextResponse.json(history, {
-    headers: { "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600" },
+    headers: { "Cache-Control": "public, max-age=60, s-maxage=3600, stale-while-revalidate=600" },
   });
 }

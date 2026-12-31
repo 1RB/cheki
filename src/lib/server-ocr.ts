@@ -1,5 +1,7 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import sharp from "sharp";
-import type { QRCode } from "jsqr";
+import { detectBankFromUrl, isUrl } from "./adapters/url-detector";
 import { readQrPayload } from "./qr/chain";
 
 /**
@@ -25,20 +27,75 @@ export function isSupportedImage(buffer: Buffer): boolean {
   return false;
 }
 
-export async function decodeQrFromImage(buffer: Buffer): Promise<QRCode | null> {
-  const { default: jsQR } = await import("jsqr");
+type ReadBarcodes = (typeof import("zxing-wasm/reader"))["readBarcodes"];
+let zxing: Promise<ReadBarcodes | null> | undefined;
+
+/**
+ * ZXing's reader (C++ compiled to WebAssembly), started once per instance.
+ * The .wasm file is read from disk: left alone, the package downloads it from
+ * a public CDN. next.config.ts puts the file in this route's bundle. Null
+ * when it cannot start, and jsQR reads the image instead.
+ */
+function loadZxing(): Promise<ReadBarcodes | null> {
+  zxing ??= (async () => {
+    const [{ prepareZXingModule, readBarcodes }, file] = await Promise.all([
+      import("zxing-wasm/reader"),
+      readFile(join(process.cwd(), "node_modules/zxing-wasm/dist/reader/zxing_reader.wasm")),
+    ]);
+    await prepareZXingModule({ overrides: { wasmBinary: new Uint8Array(file).buffer }, fireImmediately: true });
+    return readBarcodes;
+  })().catch((e: unknown) => {
+    console.error("zxing-wasm did not start, reading QR codes with jsQR:", e instanceof Error ? e.message : "unknown error");
+    return null;
+  });
+  return zxing;
+}
+
+/**
+ * The longer side the image is read at. A phone screenshot (up to 2400 px) is
+ * read as it is: shrinking it is what made small codes unreadable.
+ */
+const MIN_EDGE = 1200;
+const MAX_EDGE = 2400;
+
+/** True when the text is a receipt link or a reference cheki can read. */
+function isReceiptQr(text: string): boolean {
+  return Boolean((isUrl(text) && detectBankFromUrl(text)) || parseQrReference(text));
+}
+
+/**
+ * The QR code in an image, or null. When there are several (a receipt next to
+ * an app download code, say), one that is a receipt wins.
+ *
+ * ZXing rather than jsQR because this is where most of the site's CPU time
+ * went. On a full-size screenshot it takes a fraction of the time jsQR took on
+ * a shrunken one, and it reads the small codes jsQR missed.
+ */
+export async function decodeQrFromImage(buffer: Buffer): Promise<{ data: string } | null> {
   if (!isSupportedImage(buffer)) return null;
-  const img = sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS })
-    .resize(1200, 1200, { fit: "inside" })
+  const source = sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS });
+  const { width = 0, height = 0 } = await source.metadata();
+  const readBarcodes = await loadZxing();
+  // jsQR's time grows with the pixels, so as the fallback it gets the small copy.
+  const edge = readBarcodes ? Math.min(Math.max(width, height, MIN_EDGE), MAX_EDGE) : MIN_EDGE;
+  const img = source
+    .resize(edge, edge, { fit: "inside" })
     .toColorspace("srgb")
     .ensureAlpha();
   const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
+  const pixels = new Uint8ClampedArray(data);
 
-  const code = jsQR(new Uint8ClampedArray(data), info.width, info.height, {
-    inversionAttempts: "attemptBoth",
-  });
+  if (readBarcodes) {
+    const image = { data: pixels, width: info.width, height: info.height, colorSpace: "srgb" } as ImageData;
+    const found = await readBarcodes(image, { formats: ["QRCode"], maxNumberOfSymbols: 4 });
+    const texts = found.filter((r) => r.isValid && r.text).map((r) => r.text);
+    const text = texts.find(isReceiptQr) ?? texts[0];
+    return text ? { data: text } : null;
+  }
 
-  return code || null;
+  const { default: jsQR } = await import("jsqr");
+  const code = jsQR(pixels, info.width, info.height, { inversionAttempts: "attemptBoth" });
+  return code?.data ? { data: code.data } : null;
 }
 
 /**

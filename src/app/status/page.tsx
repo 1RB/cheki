@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { IntentLink } from "@/components/IntentLink";
 import { Nav, Footer } from "@/components/Chrome";
 import { StatusView } from "@/components/status/StatusView";
 import { loadStatus } from "@/lib/status/source";
@@ -14,8 +14,9 @@ export const metadata: Metadata = {
 };
 
 // The hourly status model lives on the status-data branch (src/lib/status/source.ts),
-// not in the build: re-read it at most every 5 minutes.
-export const revalidate = 300;
+// not in the build: /api/status/refresh rebuilds this page when it changes. The
+// half-hour timer is for the per-hour counts of real checks (readTraffic).
+export const revalidate = 1800;
 
 export default async function StatusPage() {
   const [{ status }, raw] = await Promise.all([loadStatus(), readTraffic()]);
@@ -26,7 +27,7 @@ export default async function StatusPage() {
       <Nav />
       <main className="container ref st">
         <nav aria-label="Breadcrumb" className="ref-crumbs">
-          <Link href="/">Home</Link>
+          <IntentLink href="/">Home</IntentLink>
           <span aria-hidden="true">/</span>
           <span aria-current="page">Status</span>
         </nav>

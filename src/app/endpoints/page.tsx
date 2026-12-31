@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { IntentLink } from "@/components/IntentLink";
 import { Nav, Footer } from "@/components/Chrome";
 import { StatusDot } from "@/components/StatusDot";
 import { RelativeTime } from "@/components/RelativeTime";
@@ -297,7 +298,8 @@ function Stub({ row }: { row: EndpointRow }) {
 }
 
 // Health dots read the hourly status model (src/lib/status/source.ts), the same file /status reads.
-export const revalidate = 300;
+// Refreshed by /api/status/refresh when the data changes; the timer is the backup.
+export const revalidate = 3600;
 
 export default async function EndpointsPage() {
   const { status } = await loadStatus();
@@ -333,19 +335,19 @@ export default async function EndpointsPage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(techArticleJsonLd) }} />
       <main className="container ref">
         <nav aria-label="Breadcrumb" className="ref-crumbs">
-          <Link href="/">Home</Link>
+          <IntentLink href="/">Home</IntentLink>
           <span aria-hidden="true">/</span>
-          <Link href="/docs">Docs</Link>
+          <IntentLink href="/docs">Docs</IntentLink>
           <span aria-hidden="true">/</span>
           <span aria-current="page">Endpoints</span>
         </nav>
         <div className="ep-intro">
           <h1 className="ref-h1">Ethiopian bank receipt endpoints</h1>
           <p className="ref-small">
-            Only live banks are verified; in-development banks are documented here but cheki does not check their receipts yet. Hourly endpoint health, with 7-day uptime, is on the <Link href="/status">status page</Link> (<code>GET /api/health</code> gives a fresh reading by the same rule, cached for 5 minutes).
+            Only live banks are verified; in-development banks are documented here but cheki does not check their receipts yet. Hourly endpoint health, with 7-day uptime, is on the <IntentLink href="/status">status page</IntentLink> (<code>GET /api/health</code> gives a fresh reading by the same rule, cached for 5 minutes).
           </p>
           <p className="ref-small">
-            Calling cheki instead of the banks? See the <Link href="/docs">API docs</Link>. Requests are rate limited per IP (verify 30 per minute, batch 5 per minute with up to 20 receipts each); over the limit you get a 429 with a Retry-After header.
+            Calling cheki instead of the banks? See the <IntentLink href="/docs">API docs</IntentLink>. Requests are rate limited per IP (verify 30 per minute, batch 5 per minute with up to 20 receipts each); over the limit you get a 429 with a Retry-After header.
           </p>
           <p className="ref-small">
             Formats marked inferred rest on another public source, mostly the <a href={THIRD_PARTY_PROVIDER_LIST} target="_blank" rel="noopener noreferrer">links.et provider list</a>, rather than a receipt cheki has checked itself.

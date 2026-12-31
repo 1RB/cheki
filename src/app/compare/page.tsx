@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { IntentLink } from "@/components/IntentLink";
 import { Nav, Footer } from "@/components/Chrome";
 import { DIRECT_BANK_COUNT, IN_DEVELOPMENT_BANK_COUNT, LINK_OUT_BANK_COUNT, LIVE_BANK_COUNT } from "@/lib/bank-counts";
 import {
@@ -220,7 +220,7 @@ export default function ComparePage() {
       <Nav />
       <main className="container" style={{ paddingTop: "48px", paddingBottom: "48px" }}>
         <nav aria-label="Breadcrumb" style={{ fontSize: "13px", color: "var(--ink-3)", marginBottom: "16px" }}>
-          <Link href="/" style={{ color: "var(--ink-3)" }}>Home</Link>
+          <IntentLink href="/" style={{ color: "var(--ink-3)" }}>Home</IntentLink>
           <span style={{ margin: "0 6px"}}>/</span>
           <span style={{ color: "var(--ink)" }}>{t("nav.compare")}</span>
         </nav>
@@ -234,12 +234,12 @@ export default function ComparePage() {
           <p style={{ fontSize: "15px", color: "var(--ink-2)", lineHeight: 1.6, marginBottom: "14px" }}>
             {t("compare.verdict")}
           </p>
-          <Link href="/" style={{
+          <IntentLink href="/" style={{
             display: "inline-flex", alignItems: "center", gap: "6px", padding: "10px 20px", borderRadius: "8px", background: "var(--green-cta)", color: "var(--green-cta-fg)", fontSize: "14px", fontWeight: 600,
           }}>
             {t("compare.cta")}
             <Icon icon={ArrowRight01Icon} size={14} color="var(--green-cta-fg)" />
-          </Link>
+          </IntentLink>
         </div>
 
         {/* Who each service fits */}

@@ -4,7 +4,7 @@
  *     characters, so a forwarded link or credit can't read differently from
  *     what it is
  *   - the reference error says what the check actually accepts
- *   - internal links added by #27 use next/link
+ *   - internal links added by #27 use next/link (IntentLink wraps it)
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -57,7 +57,7 @@ describe("internal links added by #27", () => {
   const files = ["src/app/status/page.tsx", "src/app/endpoints/page.tsx", "src/app/banks/[code]/page.tsx"];
   it.each(files)("%s uses next/link for site pages", (f) => {
     const src = read(f);
-    expect(src).toContain('import Link from "next/link"');
+    expect(src).toMatch(/import Link from "next\/link"|import \{ IntentLink \} from "@\/components\/IntentLink"/);
     // Same-page anchors (#id) and static files (/status.json) may stay <a>.
     const internal = [...src.matchAll(/<a href=\{?[`"](\/[^`"]*)[`"]/g)].map((m) => m[1]);
     expect(internal.filter((h) => !h.endsWith(".json"))).toEqual([]);
@@ -65,7 +65,7 @@ describe("internal links added by #27", () => {
 
   it("docs links to /endpoints and /status use next/link", () => {
     const src = read("src/app/docs/page.tsx");
-    expect(src).toContain('<Link href="/endpoints"');
-    expect(src).toContain('<Link href="/status"');
+    expect(src).toMatch(/<(Intent)?Link href="\/endpoints"/);
+    expect(src).toMatch(/<(Intent)?Link href="\/status"/);
   });
 });

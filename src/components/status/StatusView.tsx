@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { IntentLink } from "@/components/IntentLink";
 import { BankLogoByName } from "@/components/BankLogo";
 import { StatusDot } from "@/components/StatusDot";
 import { RelativeTime } from "@/components/RelativeTime";
@@ -218,7 +219,7 @@ export function StatusView({ status, traffic }: { status: StatusFile; traffic?: 
           Where the server records them, <strong>real checks</strong> show how often the bank answered cheki&apos;s own verifications, counted per bank per hour: only the bank, the hour and whether it answered, never a reference, an amount, a name or an IP address. For a fresh reading, <code>GET /api/health</code> probes the live banks with the same retries and the same rule (cached for 5 minutes).
         </p>
         <p>
-          Raw data: <a href="/status.json" className="ref-link">status.json</a> and <a href="/status-history.json" className="ref-link">status-history.json</a>. Placeholders, error shapes and changelogs per bank: <Link href="/endpoints" className="ref-link">endpoint reference</Link>.
+          Raw data: <a href="/status.json" className="ref-link">status.json</a> and <a href="/status-history.json" className="ref-link">status-history.json</a>. Placeholders, error shapes and changelogs per bank: <IntentLink href="/endpoints" className="ref-link">endpoint reference</IntentLink>.
         </p>
       </section>
     </>
