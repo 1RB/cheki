@@ -28,9 +28,16 @@ const nextConfig: NextConfig = {
   // Vercel's body limit is 4.5MB, the client resizes first and the route
   // validates the size. There are no server actions, so no serverActions config.
   // Keep native/self-contained packages external so QR decoding and sharp work.
-  serverExternalPackages: ["sharp", "jsqr", "zxing-wasm"],
-  // Read from disk at run time (src/lib/server-ocr.ts).
-  outputFileTracingIncludes: { "/api/ocr": ["./node_modules/zxing-wasm/dist/reader/zxing_reader.wasm"] },
+  serverExternalPackages: ["sharp", "jsqr"],
+  // The QR reader's thread loads these from disk (src/lib/qr/reader-thread.ts).
+  outputFileTracingIncludes: {
+    "/api/ocr": [
+      "./node_modules/zxing-wasm/dist/cjs/package.json",
+      "./node_modules/zxing-wasm/dist/cjs/share.js",
+      "./node_modules/zxing-wasm/dist/cjs/reader/index.js",
+      "./node_modules/zxing-wasm/dist/reader/zxing_reader.wasm",
+    ],
+  },
   // Browsers ask for the icons and the manifest on every page view, and were
   // told to check with the server each time. The icon links in the page carry a
   // content hash, so a new icon shows at once; the plain addresses in the

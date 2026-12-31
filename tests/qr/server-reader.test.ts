@@ -7,16 +7,11 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import sharp, { type Sharp } from "sharp";
 import { prepareZXingModule, writeBarcode } from "zxing-wasm/writer";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import nextConfig from "../../next.config";
 import { detectBankFromUrl } from "@/lib/adapters/url-detector";
+import { readQrTexts } from "@/lib/qr/reader-thread";
 import { decodeQrFromImage } from "@/lib/server-ocr";
-
-// The real reader, with its calls recorded.
-vi.mock("zxing-wasm/reader", async (original) => {
-  const real = await original<typeof import("zxing-wasm/reader")>();
-  return { ...real, readBarcodes: vi.fn(real.readBarcodes) };
-});
 
 // Drawing the screenshots is slow on a busy machine.
 vi.setConfig({ testTimeout: 30_000 });
@@ -71,46 +66,23 @@ describe("decodeQrFromImage", () => {
     expect(await decodeQrFromImage(await screenshot(codes))).toEqual({ data: LINK });
   });
 
-  describe("pictures drawn to keep the server busy", () => {
-    // 1 pixel wide corners of a code, packed edge to edge: over 40 s of CPU at full size.
-    const SIDE = 2400;
-    const corners = (rows: number) => (x: number, y: number) => {
-      const [i, j] = [x % 6, y % rows];
-      return i === 0 || j === 0 || j === 6 || (i >= 2 && i <= 4 && j >= 2 && j <= 4);
-    };
-    const draw = (dark: number[], light: number[], inked: (x: number, y: number) => boolean) => {
-      const px = Buffer.alloc(SIDE * SIDE * 3);
-      for (let y = 0, o = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++, o += 3) px.set(inked(x, y) ? dark : light, o);
-      return sharp(px, { raw: { width: SIDE, height: SIDE, channels: 3 } }).png().toBuffer();
-    };
-    const [black, white] = [[0, 0, 0], [255, 255, 255]];
-    const readSizes = async (img: Buffer) => {
-      const calls = vi.mocked((await import("zxing-wasm/reader")).readBarcodes).mock.calls;
-      calls.length = 0;
-      const answer = await decodeQrFromImage(img);
-      return { answer, longSides: calls.map(([i]) => Math.max((i as ImageData).width, (i as ImageData).height)) };
-    };
+  it("reads several pictures at once, each with its own answer", async () => {
+    const texts = [LINK, `${APP_AD}/1`, `${APP_AD}/2`];
+    const imgs = await Promise.all(texts.map((text) => screenshot([{ text, size: 420, left: 330, top: 1700 }])));
+    expect(await Promise.all(imgs.map(decodeQrFromImage))).toEqual(texts.map((data) => ({ data })));
+  });
 
-    it.each([
-      ["black on white", black, white, corners(6)],
-      ["two dark greys", black, [30, 30, 30], corners(6)],
-      ["two light greys", [140, 140, 140], white, corners(6)],
-      ["green on white, equal in the green channel", [0, 255, 0], white, corners(6)],
-      ["every 7th row solid", black, white, corners(7)],
-      ["40% of the picture, the rest blank", black, white, (x: number, y: number) => y < SIDE * 0.4 && corners(6)(x, y)],
-    ])("%s: read at the small size", async (_name, dark, light, inked) => {
-      expect(await readSizes(await draw(dark, light, inked))).toEqual({ answer: null, longSides: [1200] });
-    });
-
-    it("a screenshot and a grainy photo with a small code are still read at their own size", async () => {
-      const code = [{ text: LINK, size: 110, left: 330, top: 1700 }];
-      expect(await readSizes(await screenshot(code))).toEqual({ answer: { data: LINK }, longSides: [2340] });
-      let seed = 1;
-      const noise = Buffer.from(Array.from({ length: 1080 * 2340 }, () => 118 + ((seed = (seed * 48271) % 2147483647) % 20)));
-      const grain = await sharp(noise, { raw: { width: 1080, height: 2340, channels: 1 } }).png().toBuffer();
-      const photo = await sharp(await screenshot(code)).composite([{ input: grain, blend: "soft-light" }]).jpeg({ quality: 85 }).toBuffer();
-      expect(await readSizes(photo)).toEqual({ answer: { data: LINK }, longSides: [2340] });
-    });
+  it("gives up on a read that takes too long, and reads the next picture", async () => {
+    const picture = async () => {
+      const img = sharp(await screenshot([{ text: LINK, size: 420, left: 330, top: 1700 }])).ensureAlpha();
+      const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
+      return { data: new Uint8ClampedArray(data), width: info.width, height: info.height };
+    };
+    const [first, second] = [await picture(), await picture()];
+    // No time at all stands in for a picture that needs a minute.
+    const [stopped, next] = await Promise.all([readQrTexts(first, 0), readQrTexts(second)]);
+    expect(stopped).toEqual([]);
+    expect(next).toEqual([LINK]);
   });
 
   it("keeps a hidden control character out of the reference", async () => {
@@ -126,27 +98,29 @@ describe("decodeQrFromImage", () => {
   });
 });
 
-describe("when the WebAssembly reader cannot start", () => {
-  afterEach(() => {
-    vi.doUnmock("node:fs/promises");
-    vi.resetModules();
-    vi.restoreAllMocks();
-  });
-
-  it("reads the code with jsQR", async () => {
-    vi.resetModules();
-    vi.doMock("node:fs/promises", () => ({ readFile: () => Promise.reject(new Error("missing")) }));
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+it("reads the code with jsQR when the WebAssembly reader cannot start", async () => {
+  const img = await screenshot([{ text: LINK, size: 420, left: 330, top: 1700 }]);
+  vi.resetModules();
+  const cwd = vi.spyOn(process, "cwd").mockReturnValue("/nowhere");
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
     const { decodeQrFromImage: read } = await import("@/lib/server-ocr");
-    const img = await screenshot([{ text: LINK, size: 420, left: 330, top: 1700 }]);
     expect(await read(img)).toEqual({ data: LINK });
     expect(log).toHaveBeenCalledOnce();
-  });
+  } finally {
+    cwd.mockRestore();
+    log.mockRestore();
+  }
 });
 
-it("the .wasm file the reader opens is shipped with /api/ocr", () => {
+it("every file the reader's thread opens is shipped with /api/ocr", () => {
   const files = nextConfig.outputFileTracingIncludes?.["/api/ocr"] ?? [];
-  expect(files).toHaveLength(1);
-  expect(existsSync(join(process.cwd(), files[0]))).toBe(true);
-  expect(readFileSync("src/lib/server-ocr.ts", "utf8")).toContain(files[0].replace(/^\.\//, ""));
+  for (const f of files) expect(existsSync(join(process.cwd(), f)), f).toBe(true);
+  const dist = "./node_modules/zxing-wasm/dist";
+  const opened = [...readFileSync("src/lib/qr/reader-thread.ts", "utf8").matchAll(/dist \+ "([^"]+)"/g)].map((m) => dist + m[1]);
+  // What the reader itself loads, and the file that tells Node it is CommonJS.
+  const reader = readFileSync(`${dist}/cjs/reader/index.js`, "utf8");
+  const loaded = [...reader.matchAll(/require\("\.\.\/([^"]+)"\)/g)].map((m) => `${dist}/cjs/${m[1]}`);
+  expect(opened).toHaveLength(2);
+  expect(files.toSorted()).toEqual([...opened, ...loaded, `${dist}/cjs/package.json`].toSorted());
 });

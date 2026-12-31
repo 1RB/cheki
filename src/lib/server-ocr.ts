@@ -1,8 +1,7 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import sharp from "sharp";
 import { detectBankFromUrl, isUrl } from "./adapters/url-detector";
 import { readQrPayload } from "./qr/chain";
+import { readQrTexts, zxingWorks } from "./qr/reader-thread";
 
 /**
  * Decode a QR code from an image buffer.
@@ -27,65 +26,12 @@ export function isSupportedImage(buffer: Buffer): boolean {
   return false;
 }
 
-type ReadBarcodes = (typeof import("zxing-wasm/reader"))["readBarcodes"];
-let zxing: Promise<ReadBarcodes | null> | undefined;
-
-/**
- * ZXing's reader (C++ compiled to WebAssembly), started once per instance.
- * The .wasm file is read from disk: left alone, the package downloads it from
- * a public CDN. next.config.ts puts the file in this route's bundle. Null
- * when it cannot start, and jsQR reads the image instead.
- */
-function loadZxing(): Promise<ReadBarcodes | null> {
-  zxing ??= (async () => {
-    const [{ prepareZXingModule, readBarcodes }, file] = await Promise.all([
-      import("zxing-wasm/reader"),
-      readFile(join(process.cwd(), "node_modules/zxing-wasm/dist/reader/zxing_reader.wasm")),
-    ]);
-    await prepareZXingModule({ overrides: { wasmBinary: new Uint8Array(file).buffer }, fireImmediately: true });
-    return readBarcodes;
-  })().catch((e: unknown) => {
-    console.error("zxing-wasm did not start, reading QR codes with jsQR:", e instanceof Error ? e.message : "unknown error");
-    return null;
-  });
-  return zxing;
-}
-
 /**
  * The longer side the image is read at. A phone screenshot (up to 2400 px) is
  * read as it is: shrinking it is what made small codes unreadable.
  */
 const MIN_EDGE = 1200;
 const MAX_EDGE = 2400;
-
-/**
- * True for a picture with more fine detail than one of MIN_EDGE could hold.
- * ZXing's time grows with the number of things that look like the corner of a
- * code, and thousands drawn 1 pixel fine took over 40 s of CPU at full size.
- * Such a picture is read at the small size instead, like one full of static.
- *
- * Counts light-to-dark swings along every row, by the rules ZXing sees them:
- * its own grey value, and a contrast of at least 24.
- */
-const MIN_SWING = 24;
-const MAX_SWINGS = (MIN_EDGE * MIN_EDGE) / 2;
-function isTooFine(pixels: Uint8ClampedArray, width: number, height: number): boolean {
-  let swings = 0;
-  for (let y = 0, i = 0; y < height && swings <= MAX_SWINGS; y++) {
-    let peak = -1; // the lightest (or darkest) grey since the last swing
-    let rising = true;
-    for (let x = 0; x < width; x++, i += 4) {
-      const grey = (306 * pixels[i] + 601 * pixels[i + 1] + 117 * pixels[i + 2]) >> 10;
-      if (peak < 0 || (rising ? grey > peak : grey < peak)) peak = grey;
-      else if (Math.abs(grey - peak) >= MIN_SWING) {
-        swings++;
-        rising = !rising;
-        peak = grey;
-      }
-    }
-  }
-  return swings > MAX_SWINGS;
-}
 
 /** True when the text is a receipt link or a reference cheki can read. */
 function isReceiptQr(text: string): boolean {
@@ -104,29 +50,18 @@ export async function decodeQrFromImage(buffer: Buffer): Promise<{ data: string 
   if (!isSupportedImage(buffer)) return null;
   const source = sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS });
   const { width = 0, height = 0 } = await source.metadata();
-  const readBarcodes = await loadZxing();
+  const zxing = await zxingWorks();
   // jsQR's time grows with the pixels, so as the fallback it gets the small copy.
-  const edge = readBarcodes ? Math.min(Math.max(width, height, MIN_EDGE), MAX_EDGE) : MIN_EDGE;
-  const pixelsAt = async (size: number) => {
-    const { data, info } = await source
-      .clone()
-      .resize(size, size, { fit: "inside" })
-      .toColorspace("srgb")
-      .ensureAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    return { pixels: new Uint8ClampedArray(data), info };
-  };
-  let { pixels, info } = await pixelsAt(edge);
-  if (edge > MIN_EDGE && isTooFine(pixels, info.width, info.height)) ({ pixels, info } = await pixelsAt(MIN_EDGE));
+  const edge = zxing ? Math.min(Math.max(width, height, MIN_EDGE), MAX_EDGE) : MIN_EDGE;
+  const img = source
+    .resize(edge, edge, { fit: "inside" })
+    .toColorspace("srgb")
+    .ensureAlpha();
+  const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
+  const pixels = new Uint8ClampedArray(data);
 
-  if (readBarcodes) {
-    const image = { data: pixels, width: info.width, height: info.height, colorSpace: "srgb" } as ImageData;
-    // Every code, so that no number of adverts can crowd out the receipt's.
-    // "Plain" keeps the text as it is: the default spells out a control character
-    // ("<NUL>"), which would end up in the reference.
-    const found = await readBarcodes(image, { formats: ["QRCode"], maxNumberOfSymbols: 255, textMode: "Plain" });
-    const texts = found.filter((r) => r.isValid && r.text).map((r) => r.text);
+  if (zxing) {
+    const texts = await readQrTexts({ data: pixels, width: info.width, height: info.height });
     const text = texts.find(isReceiptQr) ?? texts[0];
     return text ? { data: text } : null;
   }
