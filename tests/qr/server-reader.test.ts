@@ -11,6 +11,12 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import nextConfig from "../../next.config";
 import { decodeQrFromImage } from "@/lib/server-ocr";
 
+// The real reader, with its calls recorded.
+vi.mock("zxing-wasm/reader", async (original) => {
+  const real = await original<typeof import("zxing-wasm/reader")>();
+  return { ...real, readBarcodes: vi.fn(real.readBarcodes) };
+});
+
 // Drawing the screenshots is slow on a busy machine.
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -55,6 +61,30 @@ describe("decodeQrFromImage", () => {
       const img = await screenshot([{ ...first, left: 100, top: 1600 }, { ...second, left: 640, top: 1950 }]);
       expect(await decodeQrFromImage(img)).toEqual({ data: LINK });
     }
+  });
+
+  it("finds the receipt's code among many others", async () => {
+    const places = Array.from({ length: 12 }, (_, i) => ({ size: 240, left: 60 + (i % 3) * 330, top: 260 + Math.floor(i / 3) * 500 }));
+    const codes = places.map((p, i) => ({ ...p, text: i === 11 ? LINK : `${APP_AD}/${i}` }));
+    expect(await decodeQrFromImage(await screenshot(codes.slice(7)))).toEqual({ data: LINK });
+    expect(await decodeQrFromImage(await screenshot(codes))).toEqual({ data: LINK });
+  });
+
+  it("reads a picture made of dots at the small size, so it cannot keep the server busy", async () => {
+    // 90,000 fake code corners, 1 pixel per module: up to 28 s of CPU at full size.
+    const corner = ["1111111", "1000001", "1011101", "1011101", "1011101", "1000001", "1111111"];
+    const side = 2400;
+    const dots = Buffer.alloc(side * side, 255);
+    for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) if (corner[y % 8]?.[x % 8] === "1") dots[y * side + x] = 0;
+    const img = await sharp(dots, { raw: { width: side, height: side, channels: 1 } }).png().toBuffer();
+    const { readBarcodes } = await import("zxing-wasm/reader");
+    const sizes = vi.mocked(readBarcodes).mock.calls;
+    sizes.length = 0;
+    expect(await decodeQrFromImage(img)).toBeNull();
+    expect(sizes.map(([i]) => (i as ImageData).width)).toEqual([1200]);
+    // A screenshot still goes in at its own size.
+    await decodeQrFromImage(await screenshot([{ text: LINK, size: 420, left: 330, top: 1700 }]));
+    expect(sizes.map(([i]) => (i as ImageData).height)).toEqual([1200, 2340]);
   });
 
   it("answers null for a picture with no code and for a file that is not an image", async () => {

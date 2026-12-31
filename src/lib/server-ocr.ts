@@ -58,6 +58,28 @@ function loadZxing(): Promise<ReadBarcodes | null> {
 const MIN_EDGE = 1200;
 const MAX_EDGE = 2400;
 
+/**
+ * True for a picture that is mostly 1 or 2 pixel dots: static, or thousands of
+ * fake code corners drawn to keep the reader busy (up to 28 s of CPU at full
+ * size). Counts light-to-dark changes along every 7th row: a screenshot of a
+ * receipt has them at about 5% of its pixels, a page of tiny print at 13%.
+ */
+function isDotNoise(pixels: Uint8ClampedArray, width: number, height: number): boolean {
+  let changes = 0;
+  let seen = 0;
+  for (let y = 0; y < height; y += 7) {
+    const end = (y + 1) * width * 4;
+    let dark = pixels[y * width * 4 + 1] < 128;
+    for (let i = y * width * 4 + 5; i < end; i += 4) {
+      const now = pixels[i] < 128;
+      if (now !== dark) changes++;
+      dark = now;
+    }
+    seen += width;
+  }
+  return changes > seen * 0.2;
+}
+
 /** True when the text is a receipt link or a reference cheki can read. */
 function isReceiptQr(text: string): boolean {
   return Boolean((isUrl(text) && detectBankFromUrl(text)) || parseQrReference(text));
@@ -78,16 +100,23 @@ export async function decodeQrFromImage(buffer: Buffer): Promise<{ data: string 
   const readBarcodes = await loadZxing();
   // jsQR's time grows with the pixels, so as the fallback it gets the small copy.
   const edge = readBarcodes ? Math.min(Math.max(width, height, MIN_EDGE), MAX_EDGE) : MIN_EDGE;
-  const img = source
-    .resize(edge, edge, { fit: "inside" })
-    .toColorspace("srgb")
-    .ensureAlpha();
-  const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
-  const pixels = new Uint8ClampedArray(data);
+  const pixelsAt = async (size: number) => {
+    const { data, info } = await source
+      .clone()
+      .resize(size, size, { fit: "inside" })
+      .toColorspace("srgb")
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    return { pixels: new Uint8ClampedArray(data), info };
+  };
+  let { pixels, info } = await pixelsAt(edge);
+  if (edge > MIN_EDGE && isDotNoise(pixels, info.width, info.height)) ({ pixels, info } = await pixelsAt(MIN_EDGE));
 
   if (readBarcodes) {
     const image = { data: pixels, width: info.width, height: info.height, colorSpace: "srgb" } as ImageData;
-    const found = await readBarcodes(image, { formats: ["QRCode"], maxNumberOfSymbols: 4 });
+    // Every code, so that no number of adverts can crowd out the receipt's.
+    const found = await readBarcodes(image, { formats: ["QRCode"], maxNumberOfSymbols: 255 });
     const texts = found.filter((r) => r.isValid && r.text).map((r) => r.text);
     const text = texts.find(isReceiptQr) ?? texts[0];
     return text ? { data: text } : null;

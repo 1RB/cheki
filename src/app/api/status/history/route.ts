@@ -8,7 +8,10 @@ import { loadHistory } from "@/lib/status/source";
  * where "o" answered as expected, "u" got no answer and "x" an unexpected one.
  */
 // Refreshed by /api/status/refresh when the data changes; the timer is the backup.
-// The s-maxage below has to match: at build time it wins over this number.
+// The s-maxage below is shorter on purpose. If GitHub can't be read during a
+// build, Next serves this route without its cache tag until the next deploy, and
+// the refresh call can't clear the CDN's copy: 5 minutes is then the longest it
+// stays. The read from GitHub is still kept for an hour.
 export const revalidate = 3600;
 
 export async function GET() {
@@ -17,6 +20,6 @@ export async function GET() {
     return NextResponse.json({ success: false, error: "History is not available right now." }, { status: 503, headers: { "retry-after": "300" } });
   }
   return NextResponse.json(history, {
-    headers: { "Cache-Control": "public, max-age=60, s-maxage=3600, stale-while-revalidate=600" },
+    headers: { "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600" },
   });
 }

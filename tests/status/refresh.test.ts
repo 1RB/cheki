@@ -76,6 +76,22 @@ it("reads once when GitHub answers, and asks for a 5-minute timer when it does n
   expect(timers(down)).toEqual([3600, 300, 3600, 300]);
 });
 
+it("/api/health reads GitHub once, so a slow answer leaves time for its probes", async () => {
+  const down = vi.fn(async () => new Response("busy", { status: 503 }));
+  vi.stubGlobal("fetch", down);
+  expect((await loadStatus({ tryAgain: false })).source).toBe("bundled");
+  expect(down).toHaveBeenCalledOnce();
+  expect(readFileSync("src/app/api/health/route.ts", "utf8")).toContain("loadStatus({ tryAgain: false })");
+});
+
+it("/status-history.json leaves the CDN after 5 minutes, since the refresh call may not reach it", async () => {
+  const { GET } = await import("@/app/api/status/history/route");
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ schemaVersion: 1, windowDays: 7, runs: [] })));
+  const res = await GET();
+  expect(res.status).toBe(200);
+  expect(res.headers.get("cache-control")).toContain("s-maxage=300,");
+});
+
 it("/status.json is kept for an hour when live, 5 minutes when it is the bundled stand-in", async () => {
   const { GET } = await import("@/app/api/status/route");
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...bundledStatus, generatedAt: new Date().toISOString() })));

@@ -211,7 +211,7 @@ jobs:
   # Tells cheki.et to rebuild the pages that show this data. GitHub serves the
   # old file for up to 5 minutes after a push, so it waits that out first: a
   # rebuild before then would keep the old results. If this fails, timers
-  # take over and the pages can be up to about two hours behind.
+  # take over: with regular visits the pages are up to about two hours behind.
   refresh:
     needs: commit
     if: github.repository == '1RB/cheki' && github.ref == 'refs/heads/main'

@@ -63,7 +63,7 @@ function reading(b: { geoBlocked?: boolean }, r: ProbeResult): string {
 async function probeAllBanks(): Promise<HealthBody> {
   const banks = getAllBanks();
   const [{ status: model }, targets] = await Promise.all([
-    loadStatus(),
+    loadStatus({ tryAgain: false }),
     // Geo-restricted banks are probed too: from a cloud IP they are expected
     // to fail, which reads "geo-blocked", not a problem.
     Promise.resolve(buildProbeTargets({ checkGeoRestricted: true })),

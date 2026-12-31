@@ -6,7 +6,7 @@ Every cheki SDK ships the same version: npm `cheki-verify` (and `@1rb/cheki-veri
 
 **Photos: small QR codes are read, with less work** (31 December 2026)
 - `/api/ocr` reads QR codes with ZXing (WebAssembly) at the screenshot's own size. It used to shrink the picture first, which made small codes unreadable. jsQR stays as the fallback.
-- `/status`, `/endpoints` and `/status.json` are rebuilt when a health check has new results instead of every 5 minutes. A self-hosted copy has no such call and uses timers: the pages can be up to about two hours behind.
+- `/status`, `/endpoints` and `/status.json` are rebuilt when a health check has new results instead of every 5 minutes. A self-hosted copy has no such call and uses timers: with regular visits the pages are up to about two hours behind.
 
 **Telebirr: `reason` is now the payer's note** (28 December 2026)
 - `reason` now carries the receipt's Customer Note, the payer's own text, as it does on other banks. It used to carry Telebirr's "Payment Reason", which is the kind of payment ("Send Money to Registered Customer"); that is now `transactionType`. If you read the payment type from `reason` on Telebirr receipts, read `transactionType` instead. A receipt with no note has no `reason`.

@@ -142,12 +142,12 @@ async function fetchJson(url: string, revalidate: number): Promise<unknown> {
  * A file from the branch, tried twice. Next gives a page the shortest timer of
  * the reads made for it, so when the first read fails, the second one's timer
  * makes the page try again in 5 minutes instead of keeping the fallback for
- * an hour.
+ * an hour. A route that is not kept has no use for the second try.
  */
-async function readBranchFile<T>(name: string, valid: (j: unknown) => j is T): Promise<T | undefined> {
+async function readBranchFile<T>(name: string, valid: (j: unknown) => j is T, tryAgain = true): Promise<T | undefined> {
   const base = statusDataBase();
   if (!base) return undefined;
-  for (const revalidate of [STATUS_REVALIDATE_SECONDS, RETRY_SECONDS]) {
+  for (const revalidate of tryAgain ? [STATUS_REVALIDATE_SECONDS, RETRY_SECONDS] : [STATUS_REVALIDATE_SECONDS]) {
     try {
       const j = await fetchJson(`${base}/${name}`, revalidate);
       if (valid(j)) return j;
@@ -164,9 +164,12 @@ export interface LoadedStatus {
   source: "remote" | "bundled";
 }
 
-/** The current status model. Never throws. */
-export async function loadStatus(): Promise<LoadedStatus> {
-  const j = await readBranchFile("status.json", isStatusFile);
+/**
+ * The current status model. Never throws. `tryAgain: false` reads the branch
+ * once, for /api/health, which has to fit its probes in the time that is left.
+ */
+export async function loadStatus({ tryAgain = true } = {}): Promise<LoadedStatus> {
+  const j = await readBranchFile("status.json", isStatusFile, tryAgain);
   // Only a newer file than the bundled one wins, so a stale branch never
   // hides a fresher snapshot shipped with the code.
   if (j && Date.parse(j.generatedAt) >= Date.parse(bundledStatus.generatedAt)) return { status: j, source: "remote" };
