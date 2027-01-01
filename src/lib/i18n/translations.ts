@@ -262,6 +262,7 @@ export const translations = {
         read: "Read from your photo: check it matches the receipt, then press Check.",
         noRef: "Couldn't find a reference in that image. Try a clearer screenshot or type the reference.",
         failed: "Couldn't read that image.",
+        respelled: "The photo read as {read}. The bank has no such receipt, but it confirms {found} for an amount shown in your photo.",
       },
       qr: {
         telebirr: "Transaction number read from the Telebirr receipt QR. The QR is not proof of payment: only Telebirr's own receipt confirms it.",

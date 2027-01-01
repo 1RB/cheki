@@ -53,6 +53,8 @@ export interface BatchRow {
   verdict?: Verdict;
   /** Read from the image when it could not be checked on its own. */
   reference?: string;
+  /** What the photo read as, when the bank confirmed another spelling of it. */
+  readAs?: string;
   bankCode?: string;
   /** Index of the earlier row that holds the same receipt. */
   duplicateOf?: number;

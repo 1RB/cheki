@@ -29,6 +29,7 @@ import { detectBankFromUrl, isUrl } from "@/lib/adapters/url-detector";
 import { isQrPayload, readQrPayload } from "@/lib/qr/chain";
 import { accountFieldKeys, browserReceiptUrl, detectInput, extraFieldProblem, liveBanks, shouldShowCanonical, type Detection } from "@/lib/verify/detect";
 import { postJson } from "@/lib/verify/client";
+import { confirmOtherSpelling, type PhotoReading } from "@/lib/verify/spellings";
 import { presentVerdict, type FraudCheck } from "@/lib/verify/verdict";
 import { addVerified, clearRecent, findPrevious, loadRecent, removeRecent, type RecentCheck } from "@/lib/verify/history";
 import { secondaryFormats, DEFAULT_ACCOUNT_DIGITS } from "@/lib/manifest/formats";
@@ -115,6 +116,11 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
    * form, so a "not found" can still tell that it was typed in lowercase.
    */
   const typedRef = useRef("");
+  /**
+   * The photo the reference in the field was read from. Cleared as soon as the
+   * field is filled any other way, so a typed reference is checked as typed.
+   */
+  const photoRef = useRef<PhotoReading | null>(null);
 
   const detection = useReceiptDetection(input, { lockedBank, overrideBank });
   const lockedName = lockedBank ? liveBanks.find((b) => b.code === lockedBank)?.shortName : undefined;
@@ -244,18 +250,34 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
       setOutcome(null);
       setBatch(null);
       let result: VerifyResult;
+      // The reference the answer is about: d.value, or another spelling of it.
+      let checkedRef = d.value;
       try {
         result = await postJson("/api/verify", body, ctrl.signal);
+        const photo = photoRef.current;
+        if (d.kind === "reference" && photo && canonicalReference(d.bank.code, photo.reference) === d.value) {
+          const other = await confirmOtherSpelling(d.bank.code, photo, result, (reference) =>
+            postJson("/api/verify", { ...body, reference }, ctrl.signal)
+          );
+          if (other) {
+            result = other.result;
+            checkedRef = other.reference;
+          }
+        }
       } catch {
         return false; // aborted by a newer check
       }
       if (ctrl.signal.aborted) return false;
+      if (checkedRef !== d.value) {
+        setInput(checkedRef);
+        setNotice(t("verify.photo.respelled", { read: d.value, found: checkedRef }));
+      }
       const checkedAt = new Date();
       const checks: FraudCheck[] = [];
       const bankCode = d.bank.code;
       // Local reuse signal: this device already saw the same receipt confirmed.
       // A BOA QR is remembered by the bank's reference, never by its payload.
-      const savedRef = d.kind === "boaQr" ? (typeof result.reference === "string" ? result.reference.trim() : "") : d.value;
+      const savedRef = d.kind === "boaQr" ? (typeof result.reference === "string" ? result.reference.trim() : "") : checkedRef;
       const earlier = savedRef ? findPrevious(historyRef.current, bankCode, savedRef) : undefined;
       if (earlier && verificationState(result) === "verified") {
         checks.push({
@@ -270,8 +292,8 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
       const nextHistory = addVerified(historyRef.current, result, { bank: bankCode, ref: savedRef }, checkedAt);
       historyRef.current = nextHistory;
       setHistory(nextHistory);
-      const enteredRef = d.kind === "url" ? d.urlReference : d.kind === "reference" || d.kind === "telebirrQr" || d.kind === "dashenQr" || d.kind === "wegagenQr" || d.kind === "amharaQr" ? d.value : undefined;
-      const share: ShareInput = { input: d.value, bank: bankCode, ...(d.needsAccount || d.needsPhone ? { extra: extraValue } : {}) };
+      const enteredRef = d.kind === "url" ? d.urlReference : d.kind === "reference" || d.kind === "telebirrQr" || d.kind === "dashenQr" || d.kind === "wegagenQr" || d.kind === "amharaQr" ? checkedRef : undefined;
+      const share: ShareInput = { input: checkedRef, bank: bankCode, ...(d.needsAccount || d.needsPhone ? { extra: extraValue } : {}) };
       // What the user typed, if it is still the reference being checked (the
       // field may have been changed since by a scan, a recent check or a link).
       const typed = typedRef.current.trim() && canonicalReference(bankCode, typedRef.current) === d.value ? typedRef.current : value;
@@ -298,6 +320,7 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
   const acceptScanned = useCallback(
     async (raw: string, fromQr = false) => {
       const text = raw.trim();
+      photoRef.current = null;
       // The shared chain (src/lib/qr/chain.ts) decides what this payload is,
       // in the order the detector and the verifier read it too.
       const qr = readQrPayload(text);
@@ -341,6 +364,7 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
     async (files: File[]) => {
       setCamera(false);
       setNotice(null);
+      photoRef.current = null;
       if (files.length > 1) {
         setOutcome(null);
         setPhase("idle");
@@ -364,6 +388,7 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
         const { parsed } = await extractTextFromImage(file);
         setPhase("idle");
         if (parsed?.reference) {
+          photoRef.current = { reference: parsed.reference, text: parsed.rawText };
           setInput(parsed.reference);
           if (!lockedBank && parsed.bank) setOverrideBank(canonicalBankCode(parsed.bank));
           setNotice(t("verify.photo.read"));
@@ -433,6 +458,7 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
     }
     setInput("");
     typedRef.current = "";
+    photoRef.current = null;
     setExtra("");
     setOverrideBank("");
     setOutcome(null);
@@ -453,6 +479,7 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
       const shared = parseShareHash(window.location.hash);
       if (!shared) return;
       if (lockedBank && shared.bank && shared.bank !== lockedBank) return;
+      photoRef.current = null;
       setInput(shared.input);
       if (!lockedBank && shared.bank) setOverrideBank(shared.bank);
       setExtra(shared.extra ?? "");
@@ -541,6 +568,7 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
           onChange={(v) => {
             setInput(v);
             typedRef.current = v;
+            photoRef.current = null;
             setNotice(null);
             setForced(false);
             if (phase === "done") setPhase("idle");
@@ -657,6 +685,7 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
           t={t}
           onClear={() => setBatch(null)}
           onPick={(reference, bankCode) => {
+            photoRef.current = null;
             setInput(reference);
             if (!lockedBank && bankCode) setOverrideBank(bankCode);
             focusInput();
@@ -674,6 +703,7 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
             // has CBE's shape) goes back to the same bank. A bank-locked page
             // always checks with its own bank.
             const bank = lockedBank ? "" : item.bank;
+            photoRef.current = null;
             setInput(item.ref);
             if (!lockedBank) setOverrideBank(bank);
             runCheck(item.ref, { override: bank });

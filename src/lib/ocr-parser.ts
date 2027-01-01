@@ -90,9 +90,37 @@ const REFERENCE_LABELS = [
 // or a letter prefix, and not a common English word.
 function looksLikeReference(token: string): boolean {
   if (!token || token.length < 4) return false;
-  if (/^[A-Z]+$/i.test(token)) return false; // bare word like "here"
+  if (!/\d/.test(token)) return false; // words like "here" or "Service-Charge"
   if (/^\d+$/.test(token) && token.length < 10) return false; // small number
   return /^[A-Z0-9/\-]+$/i.test(token);
+}
+
+/** Most stray marks seen between a label and its value on a real screenshot. */
+const MAX_STRAY_MARKS = 3;
+
+const cleanToken = (raw: string) => raw.replace(/[^A-Z0-9/\-]/gi, "");
+
+/**
+ * The value after a label on the same line. OCR leaves stray marks in the gap
+ * between the two ("FT Ref:   ( 2N   B22W..."), so up to MAX_STRAY_MARKS pieces
+ * of one or two characters are skipped. Anything longer is the value itself: a
+ * sentence is not searched for something that looks like a reference.
+ */
+function valueAfterLabel(rest: string): string {
+  const tokens = rest.split(/\s+/).map(cleanToken);
+  let i = 0;
+  while (i < MAX_STRAY_MARKS && i < tokens.length - 1 && tokens[i].length <= 2) i++;
+  return tokens[i];
+}
+
+/**
+ * The value printed on the line below its label. "VAT(15%): 0.00" is the
+ * receipt's next row, not a value, so a token with a bracket inside it or a
+ * percent sign is refused.
+ */
+function valueOnNextLine(line: string): string {
+  const raw = line.split(/\s+/)[0];
+  return /\w\(|%/.test(raw) ? "" : cleanToken(raw);
 }
 
 function extractReferenceByLabel(text: string, labels = REFERENCE_LABELS): string | null {
@@ -115,8 +143,7 @@ function extractReferenceByLabel(text: string, labels = REFERENCE_LABELS): strin
       const match = line.match(labelRegex);
       if (match) {
         const afterLabel = line.slice(match.index! + match[0].length).trim();
-        // Take the first alphanumeric token after the delimiter
-        const token = afterLabel.split(/\s+/)[0].replace(/[^A-Z0-9/\-]/gi, "");
+        const token = valueAfterLabel(afterLabel);
         if (looksLikeReference(token)) return token.toUpperCase();
       }
 
@@ -124,7 +151,7 @@ function extractReferenceByLabel(text: string, labels = REFERENCE_LABELS): strin
       if (i > 0) {
         const prevMatch = lines[i - 1].match(labelRegex);
         if (prevMatch) {
-          const token = line.split(/\s+/)[0].replace(/[^A-Z0-9/\-]/gi, "");
+          const token = valueOnNextLine(line);
           if (looksLikeReference(token)) return token.toUpperCase();
         }
       }
@@ -307,7 +334,10 @@ function parseReceiptTextInternal(text: string): OcrParseResult | null {
     const labelRef = extractReferenceByLabel(text, labels);
     if (labelRef) {
       const detectedFromRef = detectBank(labelRef);
-      const bank = detectedFromRef && detectedFromRef !== bankFromText ? detectedFromRef : bankFromText;
+      // "B14W..." misread as "BI4W..." has the shape of a BOA reference, but
+      // only Dashen's own are this long and start with a branch and a product.
+      const dashenRef = bankFromText === "dashen" && /^[A-Z][A-Z0-9]{2}[A-Z01]{4}[A-Z0-9]{9}$/i.test(labelRef);
+      const bank = detectedFromRef && !dashenRef ? detectedFromRef : bankFromText;
       return {
         reference: labelRef.toUpperCase(),
         bank,
