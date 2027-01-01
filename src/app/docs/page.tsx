@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink } from "@/components/IntentLink";
 import { Nav, Footer } from "@/components/Chrome";
 import { CodeBlock } from "@/components/CodeBlock";
 import { DocsSidebar } from "@/components/docs/DocsSidebar";
@@ -564,9 +564,9 @@ docker-compose up -d
               marginBottom: "20px",
             }}
           >
-            <Link href="/" style={{ color: "var(--ink-3)" }}>
+            <IntentLink href="/" style={{ color: "var(--ink-3)" }}>
               Home
-            </Link>
+            </IntentLink>
             <span style={{ margin: "0 6px" }}>/</span>
             <span style={{ color: "var(--ink)" }}>API Docs</span>
           </nav>
@@ -1077,7 +1077,7 @@ docker-compose up -d
               {/* Bank endpoints */}
               <SectionTitle id="bank-endpoints">Bank endpoints</SectionTitle>
               <p style={{ fontSize: "15px", color: "var(--ink-2)", lineHeight: 1.7, marginBottom: "12px" }}>
-                The <Link href="/endpoints" style={{ color: "var(--green-dark)", fontWeight: 600 }}>endpoint reference</Link> lists every bank receipt URL cheki reads, with placeholders, unknown-reference error shapes and a dated changelog. It is generated from the manifest. Hourly health checks, with 7-day uptime, are on the <Link href="/status" style={{ color: "var(--green-dark)", fontWeight: 600 }}>status page</Link>.
+                The <IntentLink href="/endpoints" style={{ color: "var(--green-dark)", fontWeight: 600 }}>endpoint reference</IntentLink> lists every bank receipt URL cheki reads, with placeholders, unknown-reference error shapes and a dated changelog. It is generated from the manifest. Hourly health checks, with 7-day uptime, are on the <IntentLink href="/status" style={{ color: "var(--green-dark)", fontWeight: 600 }}>status page</IntentLink>.
               </p>
 
               {/* Self-hosting */}

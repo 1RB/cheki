@@ -1,6 +1,7 @@
 import sharp from "sharp";
-import type { QRCode } from "jsqr";
+import { detectBankFromUrl, isUrl } from "./adapters/url-detector";
 import { readQrPayload } from "./qr/chain";
+import { readQrTexts, zxingWorks } from "./qr/reader-thread";
 
 /**
  * Decode a QR code from an image buffer.
@@ -25,20 +26,49 @@ export function isSupportedImage(buffer: Buffer): boolean {
   return false;
 }
 
-export async function decodeQrFromImage(buffer: Buffer): Promise<QRCode | null> {
-  const { default: jsQR } = await import("jsqr");
+/**
+ * The longer side the image is read at. A phone screenshot (up to 2400 px) is
+ * read as it is: shrinking it is what made small codes unreadable.
+ */
+const MIN_EDGE = 1200;
+const MAX_EDGE = 2400;
+
+/** True when the text is a receipt link or a reference cheki can read. */
+function isReceiptQr(text: string): boolean {
+  return Boolean((isUrl(text) && detectBankFromUrl(text)) || parseQrReference(text));
+}
+
+/**
+ * The QR code in an image, or null. When there are several (a receipt next to
+ * an app download code, say), one that is a receipt wins.
+ *
+ * ZXing rather than jsQR because this is where most of the site's CPU time
+ * went. On a full-size screenshot it takes a fraction of the time jsQR took on
+ * a shrunken one, and it reads the small codes jsQR missed.
+ */
+export async function decodeQrFromImage(buffer: Buffer): Promise<{ data: string } | null> {
   if (!isSupportedImage(buffer)) return null;
-  const img = sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS })
-    .resize(1200, 1200, { fit: "inside" })
+  const source = sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS });
+  const { width = 0, height = 0 } = await source.metadata();
+  const zxing = await zxingWorks();
+  // jsQR's time grows with the pixels, so as the fallback it gets the small copy.
+  const edge = zxing ? Math.min(Math.max(width, height, MIN_EDGE), MAX_EDGE) : MIN_EDGE;
+  const img = source
+    .resize(edge, edge, { fit: "inside" })
     .toColorspace("srgb")
     .ensureAlpha();
   const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
+  const pixels = new Uint8ClampedArray(data);
 
-  const code = jsQR(new Uint8ClampedArray(data), info.width, info.height, {
-    inversionAttempts: "attemptBoth",
-  });
+  if (zxing) {
+    const texts = await readQrTexts({ data: pixels, width: info.width, height: info.height });
+    const text = texts.find(isReceiptQr) ?? texts[0];
+    return text ? { data: text } : null;
+  }
 
-  return code || null;
+  const { default: jsQR } = await import("jsqr");
+  const code = jsQR(pixels, info.width, info.height, { inversionAttempts: "attemptBoth" });
+  return code?.data ? { data: code.data } : null;
 }
 
 /**

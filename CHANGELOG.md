@@ -4,6 +4,10 @@ Every cheki SDK ships the same version: npm `cheki-verify` (and `@1rb/cheki-veri
 
 ## Unreleased
 
+**Photos: small QR codes are read, with less work** (31 December 2026)
+- `/api/ocr` reads QR codes with ZXing (WebAssembly) at the screenshot's own size. It used to shrink the picture first, which made small codes unreadable. jsQR stays as the fallback.
+- `/status`, `/endpoints` and `/status.json` are rebuilt when a health check has new results instead of every 5 minutes. A self-hosted copy has no such call and uses timers: with regular visits the pages are up to about two hours behind.
+
 **Telebirr: `reason` is now the payer's note** (28 December 2026)
 - `reason` now carries the receipt's Customer Note, the payer's own text, as it does on other banks. It used to carry Telebirr's "Payment Reason", which is the kind of payment ("Send Money to Registered Customer"); that is now `transactionType`. If you read the payment type from `reason` on Telebirr receipts, read `transactionType` instead. A receipt with no note has no `reason`.
 - `/api/parse` returns `transactionType`.
@@ -36,7 +40,7 @@ Every cheki SDK ships the same version: npm `cheki-verify` (and `@1rb/cheki-veri
 **Endpoint status v2: hourly, with retries, hysteresis and history**
 - The endpoint check runs hourly instead of daily. Each bank gets up to 3 attempts (0 s, 3 s, 10 s apart), and every failure is recorded with a machine code: `ECONNRESET`, `ECONNREFUSED`, `ETIMEDOUT`, a TLS code, `HTTP_<status>` or `SHAPE_CHANGED`, never a message body.
 - Hysteresis: one failed run shows a bank as degraded, two in a row as down, one good run brings it back. A bank our checker gets no answer from shows as "unreachable from our checker", not "down", since it may be the network path rather than the bank.
-- A rolling 7-day history (`/status-history.json`) gives each bank its uptime and last failure on `/status`. Results go to the `status-data` branch, not `main`, so the hourly run never redeploys; `/status`, `/endpoints`, `/status.json` and `/api/health` read it at runtime (5-minute revalidation) with the bundled `public/status.json` as fallback.
+- A rolling 7-day history (`/status-history.json`) gives each bank its uptime and last failure on `/status`. Results go to the `status-data` branch, not `main`, so the hourly run never redeploys; `/status`, `/endpoints`, `/status.json` and `/api/health` read it at runtime (refreshed after each run, with a timer as backup) with the bundled `public/status.json` as fallback.
 - Optional real-traffic signal: with `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN` (or Vercel KV's names) set, `/api/verify` and `/api/verify/batch` count per bank per hour whether the bank answered (ok, not found, endpoint error, timeout). Bank, outcome and hour only; fire-and-forget; a no-op without a store.
 - `GET /api/health` uses the same probe and rule: per bank it adds `attempts`, `state` (the /status state with this probe applied), `errorCode` on a failure, and `unexpected-response` as a status; the envelope adds `statusGeneratedAt`. Additive: existing fields are unchanged. The TypeScript SDK types gain the new optional fields.
 - An optional self-hosted runner labelled `addis` can probe Telebirr and M-Pesa from an Ethiopian network (`docs/status.md`). It runs as its own workflow; the hourly run uses its newest result only when it is at most 2 hours old and never waits for it, so an offline runner can't stop status updates.

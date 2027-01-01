@@ -10,6 +10,7 @@ import { createPublicKey, verify as verifySignature, type JsonWebKey } from "nod
 const ISSUER = "https://token.actions.githubusercontent.com";
 const JWKS_URL = `${ISSUER}/.well-known/jwks`;
 export const ALERT_AUDIENCE = "https://cheki.et/api/status/alert";
+export const REFRESH_AUDIENCE = "https://cheki.et/api/status/refresh";
 const REPOSITORY = "1RB/cheki";
 const REF = "refs/heads/main";
 const WORKFLOW_REF = `${REPOSITORY}/.github/workflows/endpoint-health.yml@${REF}`;
@@ -36,7 +37,12 @@ async function githubKeys(): Promise<Jwk[]> {
 }
 
 /** True only for an unexpired token GitHub signed for the health check on main. */
-export async function isHealthCheckToken(token: string, now = Date.now(), keys: () => Promise<Jwk[]> = githubKeys): Promise<boolean> {
+export async function isHealthCheckToken(
+  token: string,
+  now = Date.now(),
+  keys: () => Promise<Jwk[]> = githubKeys,
+  audience: typeof ALERT_AUDIENCE | typeof REFRESH_AUDIENCE = ALERT_AUDIENCE,
+): Promise<boolean> {
   if (!token || token.length > MAX_TOKEN) return false;
   const parts = token.split(".");
   if (parts.length !== 3) return false;
@@ -46,7 +52,7 @@ export async function isHealthCheckToken(token: string, now = Date.now(), keys: 
 
   // The cheap checks first, so a made-up token costs no request to GitHub.
   const s = now / 1000;
-  if (claims.iss !== ISSUER || claims.aud !== ALERT_AUDIENCE) return false;
+  if (claims.iss !== ISSUER || claims.aud !== audience) return false;
   if (claims.repository !== REPOSITORY || claims.ref !== REF || claims.workflow_ref !== WORKFLOW_REF) return false;
   if (typeof claims.exp !== "number" || claims.exp < s - SKEW_S) return false;
   if (typeof claims.nbf === "number" && claims.nbf > s + SKEW_S) return false;

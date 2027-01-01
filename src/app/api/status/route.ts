@@ -7,13 +7,16 @@ import { loadStatus } from "@/lib/status/source";
  * public/status.json). Read from the status-data branch the hourly check
  * writes, falling back to the bundled file (src/lib/status/source.ts).
  */
-export const revalidate = 300;
+// Refreshed by /api/status/refresh when the data changes; the timer is the backup.
+// The s-maxage below has to match: at build time it wins over this number.
+export const revalidate = 3600;
 
 export async function GET() {
   const { status, source } = await loadStatus();
   return NextResponse.json(status, {
     headers: {
-      "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
+      // The bundled file is only a stand-in: look for the live one again soon.
+      "Cache-Control": `public, max-age=60, s-maxage=${source === "remote" ? 3600 : 300}, stale-while-revalidate=600`,
       "x-cheki-status-source": source,
     },
   });
