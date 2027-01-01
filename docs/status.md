@@ -10,7 +10,7 @@ How [cheki.et/status](https://cheki.et/status), `/status.json`, `/status-history
 | Probe + retry | `src/lib/status/probe.ts` | Up to 3 attempts per bank, 0 s, 3 s and 10 s apart (20 s timeout each). Records every attempt, the final outcome, an error code and the latency |
 | Status model | `src/lib/status/model.ts` | Hysteresis and the 7-day history (below) |
 | Storage | `status-data` branch | `status.json` and `status-history.json`, force-pushed as one orphan commit every run |
-| Reading | `src/lib/status/source.ts` | `/status`, `/endpoints`, `/status.json`, `/status-history.json` and `/api/health` read the branch, revalidating every 5 minutes; bundled `public/status.json` is the fallback |
+| Reading | `src/lib/status/source.ts` | `/status`, `/endpoints`, `/status.json`, `/status-history.json` and `/api/health` read the branch, again after each run (`refresh` job, `POST /api/status/refresh`) with a timer as backup; bundled `public/status.json` is the fallback |
 | Passive signal | `src/lib/status/traffic.ts` | Per-bank outcome counters from real `/api/verify` and `/api/verify/batch` checks, per clock hour (optional) |
 
 ## States
@@ -48,7 +48,7 @@ The history changes every hour. Committing it to `main` would redeploy productio
 - the commit job (which runs no repo code) builds one orphan commit with the two files and force-pushes it to `status-data`, so the branch never grows and nothing notifies;
 - `vercel.json` only deploys `main`, so the push never builds;
 - the next run reads the branch back (`git ls-remote --exit-code`, then `git fetch`). Only a branch that does not exist starts fresh from the bundled file and an empty history; if the branch exists but can't be fetched, or its files don't validate (`--require-previous`), the run fails and publishes nothing, so a GitHub hiccup never wipes the 7-day history or a failure streak;
-- the site reads `https://raw.githubusercontent.com/1RB/cheki/status-data/status.json` (and `status-history.json`) through Next's data cache, at most once per 5 minutes per file. `/status.json` and `/status-history.json` are `beforeFiles` rewrites to `/api/status` and `/api/status/history`, so the live file wins over the bundled one.
+- the site reads `https://raw.githubusercontent.com/1RB/cheki/status-data/status.json` (and `status-history.json`) through Next's data cache. After each run the workflow's `refresh` job waits 5.5 minutes (GitHub serves the old file for up to 5) and calls `POST /api/status/refresh` with a token GitHub signs for that run; the pages are rebuilt on their next visit. Without that call (it failed, or this is a self-hosted copy, which never gets it) timers take over: with regular visits the pages are up to about two hours behind, and after a quiet spell the first visitor gets the older page and the next one the new data. `/status.json` and `/status-history.json` are `beforeFiles` rewrites to `/api/status` and `/api/status/history`, so the live file wins over the bundled one.
 
 Alternatives considered: the Actions cache is not readable from Vercel; artifacts need an authenticated API call and expire; committing to `main` only on state changes still redeploys on every flap and leaves the uptime stale. A file on a branch is public, needs no token, and is one `git show` away for the next run.
 

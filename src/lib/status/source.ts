@@ -6,7 +6,10 @@
  * every hour. It force-pushes status.json and status-history.json as a single
  * commit to the `status-data` branch instead (with its own vercel.json that
  * turns Vercel's Git deployments off for it), and /status, /status.json and
- * /api/health read them from there, revalidating every 5 minutes.
+ * /api/health read them from there. The data changes a few times a day, so
+ * pages are not rebuilt on a short timer: the workflow calls
+ * /api/status/refresh after each run, which marks everything carrying
+ * STATUS_TAG as out of date. The timer is only for a call that never came.
  *
  * public/status.json, bundled with the build, is the fallback when the
  * branch can't be read (offline build, GitHub down, a self-host that opted
@@ -22,7 +25,9 @@ import { HEALTH_STATUSES, type BankHealth, type StatusFile } from "../health";
 import type { StatusHistory } from "./model";
 
 export const DEFAULT_STATUS_DATA_URL = "https://raw.githubusercontent.com/1RB/cheki/status-data";
-export const STATUS_REVALIDATE_SECONDS = 300;
+export const STATUS_REVALIDATE_SECONDS = 3600;
+/** On every read of the status branch, so one call refreshes all that show it. */
+export const STATUS_TAG = "status-data";
 const FETCH_TIMEOUT_MS = 3000;
 
 export const bundledStatus = bundled as StatusFile;
@@ -121,14 +126,36 @@ export function isStatusHistory(j: unknown): j is StatusHistory {
   });
 }
 
-async function fetchJson(url: string): Promise<unknown> {
+/** After a failed read: how soon a page built without the live file tries again. */
+const RETRY_SECONDS = 300;
+
+async function fetchJson(url: string, revalidate: number): Promise<unknown> {
   const resp = await fetch(url, {
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    // Next's data cache: at most one GitHub read per 5 minutes per file.
-    next: { revalidate: STATUS_REVALIDATE_SECONDS },
+    next: { revalidate, tags: [STATUS_TAG] },
   } as RequestInit);
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   return resp.json();
+}
+
+/**
+ * A file from the branch, tried twice. Next gives a page the shortest timer of
+ * the reads made for it, so when the first read fails, the second one's timer
+ * makes the page try again in 5 minutes instead of keeping the fallback for
+ * an hour. A route that is not kept has no use for the second try.
+ */
+async function readBranchFile<T>(name: string, valid: (j: unknown) => j is T, tryAgain = true): Promise<T | undefined> {
+  const base = statusDataBase();
+  if (!base) return undefined;
+  for (const revalidate of tryAgain ? [STATUS_REVALIDATE_SECONDS, RETRY_SECONDS] : [STATUS_REVALIDATE_SECONDS]) {
+    try {
+      const j = await fetchJson(`${base}/${name}`, revalidate);
+      if (valid(j)) return j;
+    } catch {
+      // Try again, then let the caller fall back.
+    }
+  }
+  return undefined;
 }
 
 export interface LoadedStatus {
@@ -137,32 +164,19 @@ export interface LoadedStatus {
   source: "remote" | "bundled";
 }
 
-/** The current status model. Never throws. */
-export async function loadStatus(): Promise<LoadedStatus> {
-  const base = statusDataBase();
-  if (base) {
-    try {
-      const j = await fetchJson(`${base}/status.json`);
-      // Only a newer file than the bundled one wins, so a stale branch never
-      // hides a fresher snapshot shipped with the code.
-      if (isStatusFile(j) && Date.parse(j.generatedAt) >= Date.parse(bundledStatus.generatedAt)) {
-        return { status: j, source: "remote" };
-      }
-    } catch {
-      // Fall through to the bundled file.
-    }
-  }
+/**
+ * The current status model. Never throws. `tryAgain: false` reads the branch
+ * once, for /api/health, which has to fit its probes in the time that is left.
+ */
+export async function loadStatus({ tryAgain = true } = {}): Promise<LoadedStatus> {
+  const j = await readBranchFile("status.json", isStatusFile, tryAgain);
+  // Only a newer file than the bundled one wins, so a stale branch never
+  // hides a fresher snapshot shipped with the code.
+  if (j && Date.parse(j.generatedAt) >= Date.parse(bundledStatus.generatedAt)) return { status: j, source: "remote" };
   return { status: bundledStatus, source: "bundled" };
 }
 
 /** The 7-day history, or undefined when it can't be read. Never throws. */
 export async function loadHistory(): Promise<StatusHistory | undefined> {
-  const base = statusDataBase();
-  if (!base) return undefined;
-  try {
-    const j = await fetchJson(`${base}/status-history.json`);
-    return isStatusHistory(j) ? j : undefined;
-  } catch {
-    return undefined;
-  }
+  return readBranchFile("status-history.json", isStatusHistory);
 }

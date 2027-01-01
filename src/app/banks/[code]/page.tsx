@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { IntentLink } from "@/components/IntentLink";
 import { banks, getBank } from "@/lib/banks";
 import { Nav, Footer } from "@/components/Chrome";
 import { BouncyAccordion } from "@/components/motion/bouncy-accordion";
@@ -93,9 +94,9 @@ export default async function BankPage({ params }: { params: Promise<{ code: str
       ))}
       <main className="container" style={{ paddingTop: "48px", paddingBottom: "48px" }}>
         <nav aria-label="Breadcrumb" style={{ fontSize: "13px", color: "var(--ink-3)", marginBottom: "16px" }}>
-          <Link href="/" style={{ color: "var(--ink-3)" }}>Home</Link>
+          <IntentLink href="/" style={{ color: "var(--ink-3)" }}>Home</IntentLink>
           <span style={{ margin: "0 6px"}}>/</span>
-          <Link href="/banks" style={{ color: "var(--ink-3)" }}>Banks</Link>
+          <IntentLink href="/banks" style={{ color: "var(--ink-3)" }}>Banks</IntentLink>
           <span style={{ margin: "0 6px"}}>/</span>
           <span style={{ color: "var(--ink)" }}>{bank.shortName}</span>
         </nav>
@@ -116,7 +117,7 @@ export default async function BankPage({ params }: { params: Promise<{ code: str
         {/* The official receipt host, high on the page: CBE's and Telebirr's hostnames are top queries. */}
         {host && (
           <p style={{ color: "var(--ink-2)", fontSize: "15px", lineHeight: 1.6, maxWidth: "680px", marginBottom: "8px" }}>
-            {host.text} <Link href={`#${host.anchor.id}`}>{host.anchor.text}</Link>
+            {host.text} <Link href={`#${host.anchor.id}`} prefetch={false}>{host.anchor.text}</Link>
           </p>
         )}
         <p style={{ color: "var(--ink-3)", fontSize: "13px", marginBottom: "24px" }}>
@@ -124,7 +125,7 @@ export default async function BankPage({ params }: { params: Promise<{ code: str
           {isLive && (
             <>
               {" · "}
-              <Link href="/status" style={{ color: "var(--ink-3)" }}>Endpoint status, checked daily</Link>
+              <IntentLink href="/status" style={{ color: "var(--ink-3)" }}>Endpoint status, checked daily</IntentLink>
             </>
           )}
         </p>
@@ -210,7 +211,7 @@ export default async function BankPage({ params }: { params: Promise<{ code: str
 
             <h2>How {bank.shortName} receipt verification works</h2>
             <p>The {bank.shortName} receipt endpoint is: <code>{bank.endpointFormat}</code>{olderFormats.length > 0 ? " (current format)" : ""}</p>
-            <p>Placeholders, error shapes and gotchas are in the <Link href={`/endpoints#${bank.code}`}>{bank.shortName} endpoint reference</Link>.</p>
+            <p>Placeholders, error shapes and gotchas are in the <IntentLink href={`/endpoints#${bank.code}`}>{bank.shortName} endpoint reference</IntentLink>.</p>
             <p>This is a public URL that returns {withArticle(receiptTypeLabel(bank))} containing the official transaction data. {bank.endpointAuth ?? "No authentication is required."}</p>
             {geoNote && (
               <p><strong>Note:</strong> {linkOutLine(bank.shortName)} A cheki server self-hosted on an Ethiopian network checks it directly.</p>
@@ -240,7 +241,7 @@ export default async function BankPage({ params }: { params: Promise<{ code: str
             {bank.geoBlocked && (
               <p>From cheki.et this returns <code>success: false</code> with a <code>fallbackUrl</code>: the official receipt page, to open in the user&apos;s browser. A self-hosted server on an Ethiopian network returns the parsed receipt.</p>
             )}
-            <p>See the <Link href="/docs">API documentation</Link> for full details.</p>
+            <p>See the <IntentLink href="/docs">API documentation</IntentLink> for full details.</p>
 
             {extraSections.map((sec) => (
               <div key={sec.heading}>
@@ -257,7 +258,7 @@ export default async function BankPage({ params }: { params: Promise<{ code: str
                     {sec.bullets.map((b, j) => <li key={j}>{b}</li>)}
                   </ul>
                 )}
-                {sec.link && <p><Link href={sec.link.href}>{sec.link.text}</Link></p>}
+                {sec.link && <p><IntentLink href={sec.link.href}>{sec.link.text}</IntentLink></p>}
               </div>
             ))}
 
@@ -266,7 +267,7 @@ export default async function BankPage({ params }: { params: Promise<{ code: str
                 <h2>More about {bank.shortName} receipts</h2>
                 <ul>
                   {relatedGuides.map((g) => (
-                    <li key={g.slug}><Link href={`/guides/${g.slug}`}>{g.title}</Link></li>
+                    <li key={g.slug}><IntentLink href={`/guides/${g.slug}`}>{g.title}</IntentLink></li>
                   ))}
                 </ul>
               </>

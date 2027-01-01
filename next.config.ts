@@ -29,6 +29,26 @@ const nextConfig: NextConfig = {
   // validates the size. There are no server actions, so no serverActions config.
   // Keep native/self-contained packages external so QR decoding and sharp work.
   serverExternalPackages: ["sharp", "jsqr"],
+  // The QR reader's thread loads these from disk (src/lib/qr/reader-thread.ts).
+  outputFileTracingIncludes: {
+    "/api/ocr": [
+      "./node_modules/zxing-wasm/dist/cjs/package.json",
+      "./node_modules/zxing-wasm/dist/cjs/share.js",
+      "./node_modules/zxing-wasm/dist/cjs/reader/index.js",
+      "./node_modules/zxing-wasm/dist/reader/zxing_reader.wasm",
+    ],
+  },
+  // Browsers ask for the icons and the manifest on every page view, and were
+  // told to check with the server each time. The icon links in the page carry a
+  // content hash, so a new icon shows at once; the plain addresses in the
+  // manifest can show the old one for a week.
+  async headers() {
+    const keep = (days: number) => [{ key: "Cache-Control", value: `public, max-age=${days * 86400}` }];
+    return [
+      { source: "/:icon(icon.png|apple-icon.png|favicon.ico)", headers: keep(7) },
+      { source: "/manifest.webmanifest", headers: keep(1) },
+    ];
+  },
   // Share-link A/B test for the home card (src/lib/og/ab.ts): "/?v=a" serves
   // /ab/a, whose only difference is its og:image. beforeFiles so it wins over
   // the "/" page; the address bar keeps "/?v=a".

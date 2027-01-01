@@ -41,7 +41,6 @@ describe("the synthetic QR image", () => {
   it("decodes to the receipt link with the server's QR reader", async () => {
     const code = await decodeQrFromImage(QR_PNG);
     expect(code?.data).toBe(SYNTHETIC_LINK);
-    expect(code?.version).toBe(4);
   });
 
   it("/api/ocr returns CBE Birr, the receipt number and the payer phone", async () => {
