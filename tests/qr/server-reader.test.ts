@@ -7,7 +7,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import sharp, { type Sharp } from "sharp";
 import { prepareZXingModule, writeBarcode } from "zxing-wasm/writer";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import nextConfig from "../../next.config";
 import { detectBankFromUrl } from "@/lib/adapters/url-detector";
 import { readQrTexts } from "@/lib/qr/reader-thread";
@@ -72,17 +72,27 @@ describe("decodeQrFromImage", () => {
     expect(await Promise.all(imgs.map(decodeQrFromImage))).toEqual(texts.map((data) => ({ data })));
   });
 
+  const picture = async () => {
+    const img = sharp(await screenshot([{ text: LINK, size: 420, left: 330, top: 1700 }])).ensureAlpha();
+    const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
+    return { data: new Uint8ClampedArray(data), width: info.width, height: info.height };
+  };
+
   it("gives up on a read that takes too long, and reads the next picture", async () => {
-    const picture = async () => {
-      const img = sharp(await screenshot([{ text: LINK, size: 420, left: 330, top: 1700 }])).ensureAlpha();
-      const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
-      return { data: new Uint8ClampedArray(data), width: info.width, height: info.height };
-    };
     const [first, second] = [await picture(), await picture()];
     // No time at all stands in for a picture that needs a minute.
     const [stopped, next] = await Promise.all([readQrTexts(first, 0), readQrTexts(second)]);
     expect(stopped).toEqual([]);
     expect(next).toEqual([LINK]);
+  });
+
+  it("leaves out a picture that waited too long behind others", async () => {
+    const late = await picture();
+    const clock = vi.spyOn(Date, "now").mockReturnValueOnce(Date.now() - 11_000);
+    const texts = await readQrTexts(late);
+    clock.mockRestore();
+    expect(texts).toEqual([]);
+    expect(await readQrTexts(await picture())).toEqual([LINK]);
   });
 
   it("keeps a hidden control character out of the reference", async () => {
@@ -98,19 +108,36 @@ describe("decodeQrFromImage", () => {
   });
 });
 
-it("reads the code with jsQR when the WebAssembly reader cannot start", async () => {
-  const img = await screenshot([{ text: LINK, size: 420, left: 330, top: 1700 }]);
-  vi.resetModules();
-  const cwd = vi.spyOn(process, "cwd").mockReturnValue("/nowhere");
-  const log = vi.spyOn(console, "error").mockImplementation(() => {});
-  try {
+describe("without the ZXing thread", () => {
+  afterEach(() => {
+    vi.doUnmock("node:worker_threads");
+    vi.restoreAllMocks();
+    vi.resetModules();
+  });
+
+  it.each([
+    ["its files are missing", () => void vi.spyOn(process, "cwd").mockReturnValue("/nowhere")],
+    [
+      "the system refuses a thread",
+      () =>
+        void vi.doMock("node:worker_threads", () => ({
+          Worker: class {
+            constructor() {
+              throw new Error("EAGAIN");
+            }
+          },
+        })),
+    ],
+  ])("reads every photo with jsQR, and tries the thread once: %s", async (_name, breakIt) => {
+    const img = await screenshot([{ text: LINK, size: 420, left: 330, top: 1700 }]);
+    vi.resetModules();
+    breakIt();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const { decodeQrFromImage: read } = await import("@/lib/server-ocr");
     expect(await read(img)).toEqual({ data: LINK });
+    expect(await read(img)).toEqual({ data: LINK });
     expect(log).toHaveBeenCalledOnce();
-  } finally {
-    cwd.mockRestore();
-    log.mockRestore();
-  }
+  });
 });
 
 it("every file the reader's thread opens is shipped with /api/ocr", () => {

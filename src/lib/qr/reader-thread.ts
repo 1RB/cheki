@@ -8,9 +8,11 @@ import { Worker } from "node:worker_threads";
  * for most of a minute. No check of the picture beforehand tells them apart
  * reliably, and a read can only be stopped from outside, so each one gets
  * READ_LIMIT_MS and then the thread is ended. An ordinary photo takes a tenth of
- * a second. Other requests are answered while the thread works.
+ * a second. Other requests are answered while the thread works; other photos
+ * wait their turn, up to WAIT_LIMIT_MS.
  */
-export const READ_LIMIT_MS = 5000;
+const READ_LIMIT_MS = 5000;
+const WAIT_LIMIT_MS = 10_000;
 
 export interface Picture {
   data: Uint8ClampedArray<ArrayBuffer>;
@@ -48,15 +50,23 @@ let thread: Promise<Worker | null> | undefined;
  */
 function start(): Promise<Worker | null> {
   if (thread) return thread;
+  const failed = (e: unknown) => console.error("The ZXing thread stopped:", e instanceof Error ? e.message : "unknown error");
   const mine = new Promise<Worker | null>((resolve) => {
-    const worker = new Worker(THREAD, { eval: true, workerData: join(process.cwd(), "node_modules/zxing-wasm/dist") });
+    let worker: Worker;
+    try {
+      worker = new Worker(THREAD, { eval: true, workerData: join(process.cwd(), "node_modules/zxing-wasm/dist") });
+    } catch (e) {
+      // The system has no thread to give.
+      failed(e);
+      return resolve(null);
+    }
     worker.once("message", () => {
       // Once idle, it must not keep the process alive.
       worker.unref();
       worker.once("exit", () => forget(mine));
       resolve(worker);
     });
-    worker.once("error", (e) => console.error("The ZXing thread stopped:", e instanceof Error ? e.message : "unknown error"));
+    worker.once("error", failed);
     worker.once("exit", () => resolve(null));
   });
   thread = mine;
@@ -84,6 +94,7 @@ async function read(picture: Picture, limitMs: number): Promise<string[]> {
     const timer = setTimeout(() => {
       forget(thread); // so that the next picture gets a new one
       void worker.terminate();
+      done([]);
     }, limitMs);
     worker.on("message", done);
     worker.on("exit", stopped);
@@ -95,11 +106,12 @@ let last: Promise<unknown> = Promise.resolve();
 
 /**
  * The text of every QR code in the picture, whose pixels are handed over and
- * can't be used afterwards. Empty when there is none or the time ran out.
- * One picture at a time, so that the limit covers the read and not the queue.
+ * can't be used afterwards. Empty when there is none or a limit was reached.
+ * One picture at a time, so that the read's limit leaves out the queue.
  */
 export function readQrTexts(picture: Picture, limitMs = READ_LIMIT_MS): Promise<string[]> {
-  const mine = last.then(() => read(picture, limitMs));
+  const asked = Date.now();
+  const mine = last.then(() => (Date.now() - asked > WAIT_LIMIT_MS ? [] : read(picture, limitMs)));
   last = mine.catch(() => {});
   return mine;
 }
