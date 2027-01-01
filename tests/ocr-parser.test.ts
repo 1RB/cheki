@@ -26,6 +26,34 @@ describe("ocr parser", () => {
     expect(result!.bank).toBe("dashen");
   });
 
+  // A Dashen app screenshot sent through a chat app: small, so the OCR leaves
+  // stray marks where the background pattern shows between label and value.
+  const dashenApp = (ftRef: string, transactionRef: string, next = "Service-Charge: 0.00 ETB") =>
+    `Dashen Bank\nMoney Successfully Sent!\nService Type Transfer to Dashen Bank\nDate: Dec 31, 2026 09:27 PM\n${ftRef}\n${transactionRef}\n${next}\nTotal: 6,300.00 ETB`;
+
+  it.each(["FT Ref:", "FT Ref:   (  ", "FT Ref:   2N  ", "FT Ref:  - |  "])("reads the Dashen FT Ref after %j", (label) => {
+    const result = parseReceiptText(dashenApp(`${label} B22WDTI00SAMPLE1`, "Transaction Ref:   - | WDTI43300000000000000000"));
+    expect(result).toMatchObject({ bank: "dashen", reference: "B22WDTI00SAMPLE1" });
+  });
+
+  it.each(["Service-Charge: 0.00 ETB", "Service-Charge 0.00 ETB", "VAT(15%): 0.00 ETB", "VAT(15%) 0.00 ETB"])(
+    "never takes the row below for the reference: %s",
+    (next) => {
+      const result = parseReceiptText(dashenApp("FT Ref:", "Transaction Ref:", next));
+      expect(result?.reference ?? null).toBeNull();
+    }
+  );
+
+  it("still reads a reference printed on the line below its label", () => {
+    const result = parseReceiptText("Dashen Bank\nFT Ref:\nB22WDTI00SAMPLE1 Date: Dec 31, 2026");
+    expect(result).toMatchObject({ bank: "dashen", reference: "B22WDTI00SAMPLE1" });
+  });
+
+  it("does not search a sentence after a label for something like a reference", () => {
+    const result = parseReceiptText("Dashen Bank\nReference: payment to account 1000000000001\nAmount: 500 ETB");
+    expect(result?.reference ?? null).not.toBe("1000000000001");
+  });
+
   it("returns null when no reference is found", () => {
     const text = "Thank you for your payment. No transaction number here.";
     const result = parseReceiptText(text);

@@ -10,6 +10,9 @@ Every cheki SDK ships the same version: npm `cheki-verify` (and `@1rb/cheki-veri
 - Security: text typed into the note can no longer fill other fields. On a receipt with no bank account row, a note reading "Bank account number 1000..." came back as `bankAccountNumber` and `bankAccountName`.
 - Thanks to Ax ([@axialhash](https://github.com/axialhash)), who found that the note was never returned ([#100](https://github.com/1RB/cheki/pull/100)).
 
+**Dashen: the right reference is read from a smaller screenshot** (1 January 2027)
+- On a Dashen app screenshot that a chat app had shrunk, cheki could take "SERVICE-CHARGE", or the Transaction Ref that Dashen's receipt page does not accept, for the reference. It now skips the stray marks text recognition leaves after "FT Ref:", and never takes the row below for the value.
+
 **Amhara and Siinqee: an outage no longer reads as a missing receipt** (25 December 2026)
 - Amhara: since 22 December its service times out or answers HTTP 400 "Unable to verify transaction." cheki read every Amhara error as "no receipt for this reference", so a real payment could look made up. Only "Invalid input." is now not found; the others are `unconfirmed`, with a message that says a real receipt can get the same answer.
 - Siinqee: since 18 December its receipt port often answers in plain HTTP, so the secure connection fails before cheki has asked anything. cheki now tries the connection up to three more times. A receipt is still asked for only once, because Siinqee limits how often a receipt link opens.
