@@ -12,6 +12,7 @@ Every cheki SDK ships the same version: npm `cheki-verify` (and `@1rb/cheki-veri
 
 **Dashen: the right reference is read from a smaller screenshot** (1 January 2027)
 - On a Dashen app screenshot that a chat app had shrunk, cheki could take "SERVICE-CHARGE", or the Transaction Ref that Dashen's receipt page does not accept, for the reference. It now skips the stray marks text recognition leaves after "FT Ref:", and never takes the row below for the value.
+- A photo's reference with O read as 0, or I as 1, no longer ends at "not found". When Dashen, CBE, BOA or Amhara has no receipt for it, the checker page asks for up to three other spellings. One is accepted only when the bank's amount is also printed in the photo, because a near-identical reference can be someone else's receipt. The page says which spelling the bank confirmed. Typed references are checked as typed.
 
 **Amhara and Siinqee: an outage no longer reads as a missing receipt** (25 December 2026)
 - Amhara: since 22 December its service times out or answers HTTP 400 "Unable to verify transaction." cheki read every Amhara error as "no receipt for this reference", so a real payment could look made up. Only "Invalid input." is now not found; the others are `unconfirmed`, with a message that says a real receipt can get the same answer.

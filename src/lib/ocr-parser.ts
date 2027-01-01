@@ -334,7 +334,10 @@ function parseReceiptTextInternal(text: string): OcrParseResult | null {
     const labelRef = extractReferenceByLabel(text, labels);
     if (labelRef) {
       const detectedFromRef = detectBank(labelRef);
-      const bank = detectedFromRef && detectedFromRef !== bankFromText ? detectedFromRef : bankFromText;
+      // "B14W..." misread as "BI4W..." has the shape of a BOA reference, but
+      // only Dashen's own are this long and start with a branch and a product.
+      const dashenRef = bankFromText === "dashen" && /^[A-Z][A-Z0-9]{2}[A-Z01]{4}[A-Z0-9]{9}$/i.test(labelRef);
+      const bank = detectedFromRef && !dashenRef ? detectedFromRef : bankFromText;
       return {
         reference: labelRef.toUpperCase(),
         bank,

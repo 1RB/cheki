@@ -44,6 +44,11 @@ describe("ocr parser", () => {
     }
   );
 
+  it("a misread FT Ref that looks like a BOA reference is still Dashen's", () => {
+    const result = parseReceiptText(dashenApp("FT Ref: BI4WDTI2600100W0", "Transaction Ref: WDTI43300000000000000000"));
+    expect(result).toMatchObject({ bank: "dashen", reference: "BI4WDTI2600100W0" });
+  });
+
   it("still reads a reference printed on the line below its label", () => {
     const result = parseReceiptText("Dashen Bank\nFT Ref:\nB22WDTI00SAMPLE1 Date: Dec 31, 2026");
     expect(result).toMatchObject({ bank: "dashen", reference: "B22WDTI00SAMPLE1" });

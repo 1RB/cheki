@@ -19,6 +19,7 @@ import { decodeQrFromImage } from "@/lib/qr/decode";
 import { detectInput } from "@/lib/verify/detect";
 import { canonicalBankCode } from "@/lib/bank-ids";
 import { postJson } from "@/lib/verify/client";
+import { confirmOtherSpelling } from "@/lib/verify/spellings";
 import { presentVerdict } from "@/lib/verify/verdict";
 import {
   batchCsv,
@@ -94,15 +95,22 @@ export default function BatchPanel({ files, t, onClear, onPick }: Props) {
   );
 
   const check = useCallback(
-    async (i: number, raw: string, bankHint?: string) => {
+    async (i: number, raw: string, bankHint?: string, photoText?: string) => {
       const name = files[i].name;
       const d = detectInput(raw, bankHint ? { overrideBank: bankHint } : {});
       if (!d.bank || d.kind === "unknownUrl" || d.kind === "empty") return set(i, { name, status: "noReceipt" });
       if (d.needsAccount || d.needsPhone) return set(i, { name, status: "needsAccount", reference: d.value, bankCode: d.bank.code });
       set(i, { name, status: "checking", reference: d.value, bankCode: d.bank.code });
       const body = { bank: d.bank.code, ...(d.kind === "boaQr" ? { qrData: d.value } : { reference: d.value }) };
-      const result = await postJson("/api/verify", body);
-      set(i, { name, status: "done", reference: d.value, bankCode: d.bank.code, verdict: presentVerdict(result, { bankCode: d.bank.code, t }) });
+      let result = await postJson("/api/verify", body);
+      let reference = d.value;
+      if (photoText && d.kind === "reference") {
+        const other = await confirmOtherSpelling(d.bank.code, { reference, text: photoText }, result, (r) =>
+          postJson("/api/verify", { ...body, reference: r })
+        );
+        if (other) ({ reference, result } = other);
+      }
+      set(i, { name, status: "done", reference, bankCode: d.bank.code, verdict: presentVerdict(result, { bankCode: d.bank.code, t }) });
     },
     [files, set, t]
   );
@@ -127,7 +135,7 @@ export default function BatchPanel({ files, t, onClear, onPick }: Props) {
         const { extractTextFromImage } = await import("@/lib/ocr");
         const { parsed } = await extractTextFromImage(files[i]);
         if (!parsed?.reference) return set(i, { name, status: "noReceipt" });
-        return check(i, parsed.reference, parsed.bank ? canonicalBankCode(parsed.bank) : undefined);
+        return check(i, parsed.reference, parsed.bank ? canonicalBankCode(parsed.bank) : undefined, parsed.rawText);
       } catch {
         set(i, { name, status: "noReceipt" });
       }
