@@ -90,6 +90,15 @@ describe("a misread reference from a photo", () => {
     expect(sent(fetchMock)).toEqual(["B22WDTI2600100V0"]);
   });
 
+  it("the same reference typed by hand after the photo is checked as typed", async () => {
+    const { input, submit } = await readPhoto();
+    fireEvent.change(input, { target: { value: "B22" } });
+    fireEvent.change(input, { target: { value: READ } });
+    await submit();
+    await waitFor(() => expect(document.querySelector("#vc-title")).toBeTruthy());
+    expect(sent(fetchMock)).toEqual([READ]);
+  });
+
   it("works for several photos at once", async () => {
     const t = ((k: string) => k) as never;
     const files = [image()];
@@ -101,5 +110,6 @@ describe("a misread reference from a photo", () => {
     await waitFor(() => expect(sent(fetchMock)).toEqual([READ, REAL]));
     await waitFor(() => expect(container.textContent).toContain(REAL));
     expect(container.textContent).toContain("6,300");
+    expect(container.querySelector(".bp-note")?.textContent).toBe("verify.photo.respelled");
   });
 });

@@ -37,7 +37,10 @@ describe("otherSpellings", () => {
 
 describe("amountsIn", () => {
   it("reads printed amounts and leaves zero out", () => {
-    expect(amountsIn("ETB 300.00 debited, ETB0.00 fee, total 1,234,567.50")).toEqual([300, 1234567.5]);
+    expect(amountsIn("ETB 300.00 debited, ETB0.00 fee, total 1,234,567.50.")).toEqual([300, 1234567.5]);
+  });
+  it.each(["31.12.2026", "2026.12.31", "09.27", "11.45 PM", "11.45pm", "1.2.3.45", "12,34.50", "300.005", "192.168.10.25"])("does not take %s for an amount", (other) => {
+    expect(amountsIn(`Date: ${other}\nAmount: 6,300.00ETB`)).toEqual([6300]);
   });
 });
 

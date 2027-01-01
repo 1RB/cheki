@@ -110,7 +110,7 @@ export default function BatchPanel({ files, t, onClear, onPick }: Props) {
         );
         if (other) ({ reference, result } = other);
       }
-      set(i, { name, status: "done", reference, bankCode: d.bank.code, verdict: presentVerdict(result, { bankCode: d.bank.code, t }) });
+      set(i, { name, status: "done", reference, ...(reference !== d.value ? { readAs: d.value } : {}), bankCode: d.bank.code, verdict: presentVerdict(result, { bankCode: d.bank.code, t }) });
     },
     [files, set, t]
   );
@@ -284,7 +284,9 @@ export default function BatchPanel({ files, t, onClear, onPick }: Props) {
               ? [v.subtitle, v.nextStep].filter(Boolean).join(" ")
               : r.status === "needsAccount" || r.status === "noQr" || r.status === "noReceipt"
                 ? t(`verify.batch.${r.status}Note`)
-                : null;
+                : r.readAs && r.reference
+                  ? t("verify.photo.respelled", { read: r.readAs, found: r.reference })
+                  : null;
           return (
             <li key={i} className="bp-row" data-tone={rowTone(r)} data-open={isOpen || undefined}>
               <button

@@ -64,10 +64,23 @@ export function otherSpellings(bank: string, reference: string): string[] {
   return [...new Set(all)].filter((s) => s !== ref).slice(0, MAX_SPELLINGS);
 }
 
-/** Money amounts printed in the text: "6,300.00", "ETB300.00". Zero is left out. */
+const MONEY_RE = /^(?:0|[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)\.\d{2}$/;
+
+/**
+ * Money amounts printed in the text: "6,300.00", "ETB300.00". Zero is left
+ * out. The whole number has to be an amount: part of a dotted date
+ * ("31.12.2026") or a time ("09.27", "11.45 PM") is not one.
+ */
 export function amountsIn(text: string): number[] {
-  const found = text.match(/\d[\d,]*\.\d{2}(?!\d)/g) ?? [];
-  return [...new Set(found.map((a) => Number(a.replace(/,/g, ""))).filter((n) => n > 0))];
+  const amounts = new Set<number>();
+  for (const m of text.matchAll(/[\d.,]+/g)) {
+    const token = m[0].replace(/^[.,]+|[.,]+$/g, "");
+    const after = text.slice(m.index + m[0].length, m.index + m[0].length + 4);
+    if (!MONEY_RE.test(token) || /^\s?[ap]m\b/i.test(after)) continue;
+    const value = Number(token.replace(/,/g, ""));
+    if (value > 0) amounts.add(value);
+  }
+  return [...amounts];
 }
 
 export interface PhotoReading {

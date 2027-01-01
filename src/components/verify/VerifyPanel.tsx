@@ -116,7 +116,10 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
    * form, so a "not found" can still tell that it was typed in lowercase.
    */
   const typedRef = useRef("");
-  /** The last photo whose text was read, while its reference is what gets checked. */
+  /**
+   * The photo the reference in the field was read from. Cleared as soon as the
+   * field is filled any other way, so a typed reference is checked as typed.
+   */
   const photoRef = useRef<PhotoReading | null>(null);
 
   const detection = useReceiptDetection(input, { lockedBank, overrideBank });
@@ -317,6 +320,7 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
   const acceptScanned = useCallback(
     async (raw: string, fromQr = false) => {
       const text = raw.trim();
+      photoRef.current = null;
       // The shared chain (src/lib/qr/chain.ts) decides what this payload is,
       // in the order the detector and the verifier read it too.
       const qr = readQrPayload(text);
@@ -360,6 +364,7 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
     async (files: File[]) => {
       setCamera(false);
       setNotice(null);
+      photoRef.current = null;
       if (files.length > 1) {
         setOutcome(null);
         setPhase("idle");
@@ -368,7 +373,6 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
       }
       const file = files[0];
       if (!file) return;
-      photoRef.current = null;
       setBatch(null);
       setOutcome(null);
       setPhase("reading");
@@ -454,6 +458,7 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
     }
     setInput("");
     typedRef.current = "";
+    photoRef.current = null;
     setExtra("");
     setOverrideBank("");
     setOutcome(null);
@@ -474,6 +479,7 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
       const shared = parseShareHash(window.location.hash);
       if (!shared) return;
       if (lockedBank && shared.bank && shared.bank !== lockedBank) return;
+      photoRef.current = null;
       setInput(shared.input);
       if (!lockedBank && shared.bank) setOverrideBank(shared.bank);
       setExtra(shared.extra ?? "");
@@ -562,6 +568,7 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
           onChange={(v) => {
             setInput(v);
             typedRef.current = v;
+            photoRef.current = null;
             setNotice(null);
             setForced(false);
             if (phase === "done") setPhase("idle");
@@ -678,6 +685,7 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
           t={t}
           onClear={() => setBatch(null)}
           onPick={(reference, bankCode) => {
+            photoRef.current = null;
             setInput(reference);
             if (!lockedBank && bankCode) setOverrideBank(bankCode);
             focusInput();
@@ -695,6 +703,7 @@ export function VerifyPanel({ lockedBank, inputId = "verify-reference" }: Props)
             // has CBE's shape) goes back to the same bank. A bank-locked page
             // always checks with its own bank.
             const bank = lockedBank ? "" : item.bank;
+            photoRef.current = null;
             setInput(item.ref);
             if (!lockedBank) setOverrideBank(bank);
             runCheck(item.ref, { override: bank });
